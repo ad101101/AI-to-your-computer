@@ -1,5 +1,24 @@
-# Alfred: your voice butler
+<h1 align="center">Alfred</h1>
 
+<p align="center">
+  <a href="https://ad101101.github.io/AI-to-your-computer/">
+    <img src="https://img.shields.io/badge/%E2%96%B6%20Open%20the%20Alfred%20website-2a0b11?style=for-the-badge&labelColor=8a1c2b" alt="Open the Alfred website" height="48">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://ad101101.github.io/AI-to-your-computer/">
+    <img src="Alfred%20website%20screenshot.png" alt="Alfred website: click to open" width="100%">
+  </a>
+</p>
+
+<p align="center"><b>Click the picture or the button to open the website.</b> The website's files live in the <a href="docs/">docs</a> folder.</p>
+
+---
+
+## What is Alfred?
+
+**Alfred** is your voice butler for your computer.
 Say "Alfred, open Spotify" and he does it, then tells you so in a calm British voice (Microsoft's "Ryan" voice via edge-tts, free).
 
 ## How it fits together

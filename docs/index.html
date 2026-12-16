@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alfred voice butler</title>
+<meta name="claude:search" content="A landing page for Alfred, a voice assistant with a calm British butler persona that controls your computer: opening apps, searching the web, managing files, typing and adjusting volume. The page shows a demo video in a laptop on a silver tray, how the assistant works, example commands, safety features, setup steps and running costs. Deep oxblood and silver styling, like a product website for a desktop app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#2a0b11;--bg2:#3a121a;--deep:#1c070b;--ink:#f6eee2;--soft:#d9cbbd;--silver:#c9d0d6;--acc:#fff1d6;--line:#ffffff1f}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Work Sans",system-ui,sans-serif;overflow-x:clip}
+img,video{max-width:100%;display:block}
+a{color:var(--acc)}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;font-weight:700;line-height:1.05;margin:0 0 .4em}
+h1{font-size:clamp(40px,5.4vw,64px)}
+h2{font-size:clamp(34px,4vw,48px)}
+h3{font-size:26px}
+p{margin:0 0 1em;max-width:62ch}
+.band{padding-block:clamp(48px,7vw,96px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin-inline:auto}
+.lede{font-size:19px;color:var(--soft)}
+.small{font-size:14px;color:var(--soft)}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:999px;font-weight:600;text-decoration:none;border:1.5px solid var(--acc);color:var(--acc)}
+.btn.main{background:var(--acc);color:var(--deep)}
+.btn:focus-visible,button:focus-visible,nav a:focus-visible{outline:3px solid var(--silver);outline-offset:3px}
+
+/* nav */
+header{position:sticky;top:0;z-index:5;background:#2a0b11e6;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header .in{display:flex;align-items:center;gap:20px;min-height:64px;padding-inline:max(5vw,16px);max-width:none}
+.logo{display:flex;align-items:center;gap:10px;font:700 28px "Cormorant Garamond",Georgia,serif;color:var(--ink);text-decoration:none;margin-right:auto}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;color:var(--soft);text-decoration:none;font-size:15px;padding:10px 12px;border-radius:8px}
+nav a:hover{color:var(--ink);background:var(--bg2)}
+@media(max-width:820px){nav a.opt{display:none}}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,64px);align-items:center;padding-top:clamp(36px,5vw,72px)}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0 18px}
+.stage{position:relative;padding-bottom:40px}
+.laptop{position:relative;z-index:2;margin-inline:6%}
+.lid{background:linear-gradient(#3b3f45,#202327);border-radius:16px 16px 6px 6px;padding:2.2% 2.2% 3%;box-shadow:0 30px 60px #0008,inset 0 1px 0 #ffffff30}
+.lid video{width:100%;aspect-ratio:16/9;border-radius:4px;background:#111318}
+.base{height:16px;margin-inline:-7%;background:linear-gradient(#d8dde1,#8d949b);border-radius:2px 2px 14px 14px;position:relative}
+.base:after{content:"";position:absolute;left:42%;right:42%;top:0;height:6px;background:#6f767d;border-radius:0 0 8px 8px}
+.tray{position:absolute;left:0;right:0;bottom:0;z-index:1;width:100%;height:auto}
+.cap{margin-top:14px;text-align:center}
+
+/* steps */
+.deep{background:var(--deep)}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:36px;counter-reset:s}
+@media(max-width:860px){.flow{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:28px}}
+@media(max-width:480px){.flow{grid-template-columns:minmax(0,1fr)}}
+.step{padding:0 22px 0 0;position:relative}
+.step svg{width:64px;height:64px;margin-bottom:14px}
+.step b{display:block;font:700 28px "Cormorant Garamond",Georgia,serif}
+.step i{display:block;font-style:normal;color:var(--silver);font-size:15px;margin-bottom:8px}
+.step p{font-size:16px;color:var(--soft)}
+.rail{height:2px;background:linear-gradient(90deg,var(--silver),#c9d0d600);margin:-6px 0 22px}
+
+/* commands */
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:36px;margin-top:32px}
+.groups h3{color:var(--silver);font-size:24px}
+.say{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.say li{background:var(--bg2);border-radius:14px 14px 14px 4px;padding:12px 16px;font-size:16px}
+.say li:before{content:"“Alfred, ";color:var(--silver)}
+.say li:after{content:"”";color:var(--silver)}
+
+/* safety */
+.safe{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,72px);align-items:start}
+@media(max-width:860px){.safe{grid-template-columns:minmax(0,1fr)}}
+.keys{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 10px;font-size:22px;color:var(--silver)}
+kbd{font:600 22px "Work Sans",sans-serif;color:var(--deep);background:linear-gradient(#ffffff,#cfd5da);border-radius:10px;padding:14px 20px;box-shadow:0 5px 0 #8d949b,0 8px 16px #0006;min-width:64px;text-align:center}
+.asks{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.asks li{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.asks li b{color:var(--acc);font-weight:600}
+@media(max-width:480px){.asks li{grid-template-columns:minmax(0,1fr);gap:2px}}
+
+/* setup */
+.setup{display:grid;gap:22px;margin-top:28px;counter-reset:n}
+.row{display:grid;grid-template-columns:56px minmax(0,1fr);gap:16px}
+.row:before{counter-increment:n;content:counter(n);font:700 34px/1 "Cormorant Garamond",serif;color:var(--silver)}
+.code{position:relative;background:var(--deep);border:1px solid var(--line);border-radius:10px;margin-top:8px}
+.code pre{overflow-x:auto;margin:0;padding:16px 92px 16px 16px;font:14.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#e9e3d8}
+.code button{position:absolute;top:8px;right:8px;min-height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font:500 14px "Work Sans",sans-serif;cursor:pointer}
+.row p{margin:0}
+
+/* costs */
+.costs{display:grid;gap:18px;margin-top:30px;max-width:900px}
+.bar{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:center}
+@media(max-width:560px){.bar{grid-template-columns:minmax(0,1fr);gap:6px}}
+.bar .t{height:44px;background:#ffffff14;border-radius:8px;overflow:hidden}
+.bar .f{height:100%;background:var(--silver);border-radius:8px;display:flex;align-items:center;padding-inline:14px;color:var(--deep);font-weight:600;font-size:15px;white-space:nowrap;min-width:max-content}
+.bar .f.z{background:none;color:var(--acc)}
+
+/* roadmap + footer */
+.next{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:28px;margin-top:28px}
+.next div{border-top:2px solid var(--silver);padding-top:14px}
+.next b{display:block;font:700 24px "Cormorant Garamond",serif;margin-bottom:4px}
+.next p{font-size:16px;color:var(--soft)}
+footer{background:var(--deep);border-top:1px solid var(--line)}
+footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <a class="logo" href="#top" aria-label="Alfred, back to top">
+    <svg width="34" height="20" viewBox="0 0 34 20" aria-hidden="true"><path d="M1 2 L14 8 L14 12 L1 18 Q-1 10 1 2Z M33 2 L20 8 L20 12 L33 18 Q35 10 33 2Z" fill="#c9d0d6"/><rect x="13" y="6.5" width="8" height="7" rx="2" fill="#fff1d6"/></svg>
+    Alfred</a>
+  <nav aria-label="Sections">
+    <a href="#how">How it works</a>
+    <a href="#commands" class="opt">What he does</a>
+    <a href="#safety" class="opt">Safety</a>
+    <a href="#setup">Set up</a>
+  </nav>
+</div></header>
+
+<main id="top">
+<section class="band"><div class="in hero">
+  <div>
+    <h1>A voice butler for your computer</h1>
+    <p class="lede">Say “Alfred, open Spotify” and it is done, followed by a calm confirmation in a British voice. Alfred listens on your own machine, thinks with Claude, and acts with real hands on your apps, files and keyboard.</p>
+    <div class="ctas">
+      <a class="btn main" href="https://github.com/ad101101/AI-to-your-computer">
+        <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        Get Alfred on GitHub</a>
+      <a class="btn" href="#setup">Set him up</a>
+    </div>
+    <p class="small">Windows, Mac and Linux. Python 3.10 or newer. Free listening and speaking; only the thinking costs a cent or two.</p>
+  </div>
+  <div class="stage">
+    <div class="laptop">
+      <div class="lid"><video id="demo" src="demo.mp4" poster="poster.jpg" controls playsinline preload="metadata" aria-label="Alfred demo: a terminal conversation where Alfred tells the time, writes a shopping list and searches the web"></video></div>
+      <div class="base"></div>
+    </div>
+    <svg class="tray" viewBox="0 0 700 120" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef1f3"/><stop offset="1" stop-color="#7d858c"/></linearGradient>
+        <linearGradient id="ti" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#aeb6bd"/><stop offset=".5" stop-color="#f5f7f8"/><stop offset="1" stop-color="#9aa2a9"/></linearGradient>
+      </defs>
+      <ellipse cx="350" cy="96" rx="340" ry="22" fill="#00000055"/>
+      <ellipse cx="350" cy="72" rx="345" ry="40" fill="url(#tg)"/>
+      <ellipse cx="350" cy="66" rx="318" ry="30" fill="url(#ti)"/>
+      <ellipse cx="350" cy="62" rx="300" ry="22" fill="#e3e7ea"/>
+    </svg>
+  </div>
+  <p class="small cap" style="grid-column:-2/-1;margin:-8px auto 0">Demo: the real Alfred code and tools running. Claude’s replies were scripted for this recording, and the voice here is a stand-in for the Ryan voice.</p>
+</div>
+</section>
+
+<section class="band deep" id="how"><div class="in">
+  <h2>Four parts, one butler</h2>
+  <p class="lede">Each part is a small Python file you can read in a few minutes and change to suit you.</p>
+  <div class="flow" id="flow"></div>
+</div></section>
+
+<section class="band" id="commands"><div class="in">
+  <h2>Things to ask him</h2>
+  <p class="lede">After he answers you have eight seconds to follow up without saying “Alfred” again. “Goodbye Alfred” sends him off duty.</p>
+  <div class="groups" id="groups"></div>
+</div></section>
+
+<section class="band deep" id="safety"><div class="in safe">
+  <div>
+    <h2>He stops the moment you say so</h2>
+    <p class="lede">Press the panic keys at any time and Alfred stops talking, stops acting and forgets the task at hand.</p>
+    <div class="keys" aria-label="Control plus Shift plus X"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd></div>
+    <p class="small">Saying “stop”, “cancel” or “that will be all” works too, and so does slamming the mouse into a screen corner while he is typing.</p>
+  </div>
+  <div>
+    <h3>And he asks before anything serious</h3>
+    <ul class="asks" id="asks"></ul>
+  </div>
+</div></section>
+
+<section class="band" id="setup"><div class="in">
+  <h2>Set him up in about ten minutes</h2>
+  <p class="lede">Once only. After that it is one command.</p>
+  <div class="setup" id="steps"></div>
+</div></section>
+
+<section class="band deep" id="costs"><div class="in">
+  <h2>Listening and speaking are free</h2>
+  <p class="lede">Whisper runs on your computer and the Ryan voice needs no key. Only Claude, the brain, is paid, per request. Set a monthly limit in the Claude Console to be safe.</p>
+  <div class="costs" id="bars"></div>
+  <p class="small" style="margin-top:18px">Rough figures from the project’s own notes. Alfred clears his memory after 40 messages so each request stays small.</p>
+</div></section>
+
+<section class="band" id="next"><div class="in">
+  <h2>Coming to the manor</h2>
+  <div class="next" id="roadmap"></div>
+</div></section>
+</main>
+
+<footer class="band" style="padding-block:28px"><div class="in">
+  <a class="logo" href="#top" style="margin:0">Alfred</a>
+  <span class="small">A personal project powered by Claude. Alfred is a fan homage, not affiliated with DC.</span>
+  <a href="https://github.com/ad101101/AI-to-your-computer">Source on GitHub</a>
+</div></footer>
+
+<script>
+{
+const ic={
+ear:'<path d="M22 40c0-14 8-26 20-26s18 10 18 20c0 9-6 12-9 16s-3 12-11 12c-6 0-8-4-8-6" fill="none" stroke="#c9d0d6" stroke-width="4" stroke-linecap="round"/><path d="M34 36c0-6 4-10 8-10s8 4 8 8" fill="none" stroke="#fff1d6" stroke-width="4" stroke-linecap="round"/><path d="M6 30v8M12 24v20M18 28v12" stroke="#fff1d6" stroke-width="3" stroke-linecap="round"/>',
+brain:'<circle cx="32" cy="32" r="22" fill="none" stroke="#c9d0d6" stroke-width="4"/><path d="M32 14v36M18 24c6 4 10 4 14 0M46 24c-6 4-10 4-14 0M18 40c6-4 10-4 14 0M46 40c-6-4-10-4-14 0" fill="none" stroke="#fff1d6" stroke-width="3" stroke-linecap="round"/>',
+hand:'<rect x="10" y="38" width="44" height="16" rx="4" fill="none" stroke="#c9d0d6" stroke-width="4"/><path d="M18 46h4M28 46h4M38 46h8" stroke="#fff1d6" stroke-width="3" stroke-linecap="round"/><path d="M26 30V12a4 4 0 018 0v14l10 2a5 5 0 014 6l-2 4" fill="none" stroke="#fff1d6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>',
+mouth:'<path d="M10 26h10l14-12v36L20 38H10z" fill="none" stroke="#c9d0d6" stroke-width="4" stroke-linejoin="round"/><path d="M42 24c4 4 4 12 0 16M48 18c8 8 8 20 0 28" fill="none" stroke="#fff1d6" stroke-width="3.5" stroke-linecap="round"/>'};
+const flow=[
+['ear','Ears','Whisper, on your computer','Listens for “Alfred” and turns what you say into text. Runs locally and costs nothing.'],
+['brain','Brain','Claude with Alfred’s manners','Decides what to do and what to say back: courteous, brief, with a dry wit used sparingly.'],
+['hand','Hands','15 tools on your machine','Opens apps and websites, searches, sets the volume, reads and writes files, types and presses keys.'],
+['mouth','Mouth','Microsoft’s “Ryan” voice','A natural British voice through edge-tts, with your system voice as a backup when you are offline.']];
+document.getElementById('flow').innerHTML=flow.map(f=>`<div class="step"><svg viewBox="0 0 64 64" aria-hidden="true">${ic[f[0]]}</svg><div class="rail"></div><b>${f[1]}</b><i>${f[2]}</i><p>${f[3]}</p></div>`).join('');
+
+const groups=[
+['Apps and the web',['open Notepad','open Spotify','search the web for weather in London','open YouTube']],
+['Files',['what’s on my Desktop?','make a file on my Desktop called shopping.txt with eggs and milk','find my budget spreadsheet','read me my notes file']],
+['Sound, keys and time',['set the volume to 30','mute the sound','type hello world','what time is it?']]];
+document.getElementById('groups').innerHTML=groups.map(g=>`<div><h3>${g[0]}</h3><ul class="say">${g[1].map(s=>`<li>${s}</li>`).join('')}</ul></div>`).join('');
+
+const asks=[
+['Deleting','Files go to the Recycle Bin, never gone for good.'],
+['Overwriting','He checks before replacing a file that already exists.'],
+['Pressing Enter','So nothing gets submitted by accident.'],
+['Sending or buying','Messages, posts and purchases always need your yes.'],
+['Your folders only','File tools stay inside your home folder unless you widen it.']];
+document.getElementById('asks').innerHTML=asks.map(a=>`<li><b>${a[0]}</b><span>${a[1]}</span></li>`).join('')+'<li><b>Only a clear yes</b><span>Anything other than a plain “yes” counts as no.</span></li>';
+
+const steps=[
+['Install Python 3.10 or newer from python.org. On Windows, tick “Add Python to PATH”.',null],
+['Open a terminal in the Alfred folder and install the parts.','python -m venv .venv\n.venv\\Scripts\\activate          # Windows\nsource .venv/bin/activate       # Mac / Linux\npip install -r requirements.txt'],
+['Give Alfred his brain: sign in with the ant CLI, or set an API key from the Claude Console.','ant auth login\n# or\nsetx ANTHROPIC_API_KEY "sk-ant-..."     # Windows\nexport ANTHROPIC_API_KEY="sk-ant-..."   # Mac / Linux'],
+['On a Mac, allow your terminal under Microphone and Accessibility in Privacy & Security. On Linux, install espeak-ng and libportaudio2.',null],
+['Wake him. Try typing first, then switch to voice.','python alfred.py --text   # you type, he talks back\npython alfred.py          # full voice mode']];
+document.getElementById('steps').innerHTML=steps.map((s,i)=>`<div class="row"><div><p>${s[0]}</p>${s[1]?`<div class="code"><button type="button" id="copy${i}" data-i="${i}">Copy</button><pre><code></code></pre></div>`:''}</div></div>`).join('');
+steps.forEach((s,i)=>{if(!s[1])return;const b=document.getElementById('copy'+i);b.nextElementSibling.firstChild.textContent=s[1];
+b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(s[1]);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}setTimeout(()=>b.textContent='Copy',1800)})});
+
+const bars=[['Listening (Whisper)',0,'Free'],['Speaking (Ryan voice)',0,'Free'],['Thinking, Claude Haiku 5.5',3,'About 40x cheaper'],['Thinking, Claude Opus 5.5 (default)',100,'About 1 to 2 cents per command']];
+document.getElementById('bars').innerHTML=bars.map(b=>`<div class="bar"><span>${b[0]}</span><div class="t"><div class="f${b[1]?'':' z'}" style="width:${b[1]}%">${b[2]}</div></div></div>`).join('');
+
+const next=[['A real wake word','So Whisper isn’t transcribing every sound in the room.'],['More tools','Media play and pause, window switching, reminders and calendar.'],['A richer voice','Optional ElevenLabs voice for an even more lifelike Alfred.'],['He sees the screen','Screenshot-based computer use, so he can look and click.']];
+document.getElementById('roadmap').innerHTML=next.map(n=>`<div><b>${n[0]}</b><p>${n[1]}</p></div>`).join('');
+}
+</script>
+</body>
+</html>
