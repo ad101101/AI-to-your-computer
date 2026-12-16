@@ -39,11 +39,11 @@ SPEECH_SENSITIVITY = 2.0
 # With "edge", Alfred falls back to the system voice automatically if edge-tts fails.
 VOICE_ENGINE = "edge"
 
-# Other good British male voices: "en-GB-ThomasNeural", "en-GB-OliverNeural".
+# Aria is a natural American voice. For a British butler try "en-GB-RyanNeural" or "en-GB-ThomasNeural".
 # See them all with:  edge-tts --list-voices
-EDGE_VOICE = "en-GB-RyanNeural"
-EDGE_RATE = "-5%"    # a touch slower, more butler-like. "+0%" is normal speed.
-EDGE_PITCH = "-4Hz"  # slightly deeper
+EDGE_VOICE = "en-US-AriaNeural"
+EDGE_RATE = "+0%"    # speed: "-10%" slower, "+10%" faster
+EDGE_PITCH = "+0Hz"  # pitch: "-4Hz" deeper, "+4Hz" higher
 
 SPEAKING_RATE = 175  # system voice speed, words per minute
 

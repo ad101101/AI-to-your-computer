@@ -134,7 +134,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
 <section class="band"><div class="in hero">
   <div>
     <h1>A voice butler for your computer</h1>
-    <p class="lede">Say “Alfred, open Spotify” and it is done, followed by a calm confirmation in a British voice. Alfred listens on your own machine, thinks with Claude, and acts with real hands on your apps, files and keyboard.</p>
+    <p class="lede">Say “Alfred, open Spotify” and it is done, followed by a calm spoken confirmation. Alfred listens on your own machine, thinks with Claude, and acts with real hands on your apps, files and keyboard.</p>
     <div class="ctas">
       <a class="btn main" href="download/Alfred.zip" download><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Download Alfred</a>
       <a class="btn" href="#setup">How to set up</a>
@@ -157,7 +157,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
       <ellipse cx="350" cy="62" rx="300" ry="22" fill="#e3e7ea"/>
     </svg>
   </div>
-  <p class="small cap" style="grid-column:-2/-1;margin:-8px auto 0">Demo: the real Alfred code and tools running. Claude’s replies were scripted for this recording, and the voice here is a stand-in for the Ryan voice.</p>
+  <p class="small cap" style="grid-column:-2/-1;margin:-8px auto 0">Demo: the real Alfred code and tools running. Claude’s replies were scripted for this recording, and the voice here is a stand-in for the Aria voice.</p>
 </div>
 </section>
 
@@ -199,7 +199,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
 
 <section class="band deep" id="costs"><div class="in">
   <h2>Listening and speaking are free</h2>
-  <p class="lede">Whisper runs on your computer and the Ryan voice needs no key. Only Claude, the brain, is paid, per request. Set a monthly limit in the Claude Console to be safe.</p>
+  <p class="lede">Whisper runs on your computer and the Aria voice needs no key. Only Claude, the brain, is paid, per request. Set a monthly limit in the Claude Console to be safe.</p>
   <div class="costs" id="bars"></div>
   <p class="small" style="margin-top:18px">Rough figures from the project’s own notes. Alfred clears his memory after 40 messages so each request stays small.</p>
 </div></section>
@@ -226,7 +226,7 @@ const flow=[
 ['ear','Ears','Whisper, on your computer','Listens for “Alfred” and turns what you say into text. Runs locally and costs nothing.'],
 ['brain','Brain','Claude with Alfred’s manners','Decides what to do and what to say back: courteous, brief, with a dry wit used sparingly.'],
 ['hand','Hands','15 tools on your machine','Opens apps and websites, searches, sets the volume, reads and writes files, types and presses keys.'],
-['mouth','Mouth','Microsoft’s “Ryan” voice','A natural British voice through edge-tts, with your system voice as a backup when you are offline.']];
+['mouth','Mouth','Microsoft’s “Aria” voice','A natural, warm voice through edge-tts, with your system voice as a backup when you are offline.']];
 document.getElementById('flow').innerHTML=flow.map(f=>`<div class="step"><svg viewBox="0 0 64 64" aria-hidden="true">${ic[f[0]]}</svg><div class="rail"></div><b>${f[1]}</b><i>${f[2]}</i><p>${f[3]}</p></div>`).join('');
 
 const groups=[
@@ -260,7 +260,7 @@ document.getElementById('msteps').innerHTML=msteps.map((s,i)=>`<div class="row">
 msteps.forEach((s,i)=>{if(!s[1])return;const b=document.getElementById('copy'+i);b.nextElementSibling.firstChild.textContent=s[1];
 b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(s[1]);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}setTimeout(()=>b.textContent='Copy',1800)})});
 
-const bars=[['Listening (Whisper)',0,'Free'],['Speaking (Ryan voice)',0,'Free'],['Thinking, Claude Haiku 5.5',3,'About 40x cheaper'],['Thinking, Claude Opus 5.5 (default)',100,'About 1 to 2 cents per command']];
+const bars=[['Listening (Whisper)',0,'Free'],['Speaking (Aria voice)',0,'Free'],['Thinking, Claude Haiku 5.5',3,'About 40x cheaper'],['Thinking, Claude Opus 5.5 (default)',100,'About 1 to 2 cents per command']];
 document.getElementById('bars').innerHTML=bars.map(b=>`<div class="bar"><span>${b[0]}</span><div class="t"><div class="f${b[1]?'':' z'}" style="width:${b[1]}%">${b[2]}</div></div></div>`).join('');
 
 const next=[['A real wake word','So Whisper isn’t transcribing every sound in the room.'],['More tools','Media play and pause, window switching, reminders and calendar.'],['A richer voice','Optional ElevenLabs voice for an even more lifelike Alfred.'],['He sees the screen','Screenshot-based computer use, so he can look and click.']];
