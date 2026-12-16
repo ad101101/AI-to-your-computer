@@ -1,0 +1,8 @@
+// Cloudflare Workers config: serves the website in ./docs as static files.
+{
+  "name": "steward-ai",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./docs"
+  }
+}
