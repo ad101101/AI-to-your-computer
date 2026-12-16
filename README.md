@@ -1,2 +1,83 @@
-# AI-to-your-computer
-AI that can complete all your tasks on computer
+# Alfred: your voice butler
+
+Say "Alfred, open Spotify" and he does it, then tells you so in a calm British voice.
+
+## How it fits together
+
+```
+ your voice ──► EARS (Whisper, on your computer, free)
+                  │  text
+                  ▼
+               BRAIN (Claude API + Alfred personality)  ◄──► HANDS (tools.py: apps, files, volume, typing)
+                  │  reply text                                   risky ones ask you first
+                  ▼
+               MOUTH (your computer's built-in voice, free)
+```
+
+| File | What it does |
+|---|---|
+| `alfred.py` | The main loop: listen for "Alfred", think, act, speak. Start here. |
+| `voice.py` | Ears (microphone + Whisper) and mouth (text-to-speech). |
+| `brain.py` | Talks to Claude. Contains Alfred's personality and the tool loop. |
+| `tools.py` | Everything Alfred can do on your computer. Add new abilities here. |
+| `safety.py` | Panic stop and yes/no confirmations. |
+| `config.py` | Settings you can change: model, your title, sensitivity, hotkey. |
+
+## Setup (about 10 minutes, once)
+
+1. **Install Python 3.10 or newer** from python.org. On Windows, tick "Add Python to PATH" during install.
+2. **Open a terminal in this folder** (Windows: right-click the folder → "Open in Terminal").
+3. **Make a private Python space and install the parts:**
+   ```
+   python -m venv .venv
+   .venv\Scripts\activate        (Windows)
+   source .venv/bin/activate     (Mac / Linux)
+   pip install -r requirements.txt
+   ```
+   Linux only: also run `sudo apt install espeak-ng libportaudio2`.
+4. **Give Alfred his brain.** Easiest: install the `ant` CLI and run `ant auth login` (it signs you in through the browser, no key to copy). Or create an API key at console.anthropic.com → API Keys, then:
+   ```
+   setx ANTHROPIC_API_KEY "sk-ant-..."      (Windows, then open a new terminal)
+   export ANTHROPIC_API_KEY="sk-ant-..."    (Mac / Linux)
+   ```
+5. **Mac only:** the first time, allow your terminal under System Settings → Privacy & Security → Microphone and → Accessibility (needed for typing/hotkeys).
+
+## Running him
+
+```
+python alfred.py --text     # try this first: you type, he talks back and acts
+python alfred.py            # full voice mode: say "Alfred, what time is it?"
+```
+
+Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world".
+
+After he answers you have 8 seconds to follow up without saying "Alfred" again. Say "goodbye Alfred" to quit.
+
+## Safety
+
+- **Panic stop:** press **Ctrl+Shift+X** at any time. Alfred stops talking, stops acting, and forgets the current task. Ctrl+C in the terminal also quits him.
+- While he is moving the mouse or typing, slamming the mouse into a screen corner aborts too.
+- He **asks first** before deleting (files go to the Recycle Bin, not gone forever), overwriting a file, pressing Enter, or sending, posting, or buying anything. Only a clear "yes" counts; anything else is a no.
+- File tools only work inside your home folder (change `ALLOWED_FOLDERS` in `config.py`).
+
+## Costs
+
+Listening and speaking are free and run on your computer. Only the brain costs money, per request.
+- Default is Claude Opus 5.5 at "low" effort: roughly a cent or two per command.
+- For much cheaper, set `MODEL = "claude-haiku-5-5"` in `config.py` (about 40x cheaper; fine for simple commands).
+- Alfred clears his memory after 40 messages so requests stay small. Set a monthly limit in the Claude Console to be safe.
+- Opus and Sonnet models use Anthropic's automatic "refusal fallback": if the model declines something, another model tries once. Remove the two `fallbacks` lines in `brain.py` if you don't want that.
+
+## If something goes wrong
+
+- **He doesn't hear you:** lower `SPEECH_SENSITIVITY` in `config.py` (e.g. 1.5). **He reacts to noise:** raise it (e.g. 3.0).
+- **He mishears "Alfred":** add the word Whisper hears to `WAKE_WORDS` (it prints what it heard as `You: ...`).
+- **Slow to understand:** use `WHISPER_MODEL = "tiny.en"`.
+- **"API key appears to be missing":** step 4 above, then open a new terminal.
+
+## What's next (planned)
+
+1. A proper wake-word detector so Whisper isn't running on every sound.
+2. More tools: media play/pause, window switching, reminders, calendar.
+3. Optional ElevenLabs voice for a more realistic Alfred (paid).
+4. Screenshot-based computer use, so he can see the screen and click things.

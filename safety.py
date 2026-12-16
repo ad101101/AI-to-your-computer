@@ -1,0 +1,68 @@
+"""
+Safety: the panic stop and the "are you sure?" confirmations.
+
+- PANIC is a flag. When it is set, Alfred stops talking, stops running tools,
+  and drops whatever he was doing.
+- You can set it with the hotkey in config.py (Ctrl+Shift+X by default),
+  by saying "stop", or by slamming the mouse into a screen corner while
+  Alfred is moving/typing (that one comes from pyautogui).
+"""
+import re
+import threading
+
+import config
+
+PANIC = threading.Event()
+
+# main.py replaces this with a function that asks you (by voice or keyboard)
+# and returns True only if you clearly said yes.
+_ask_user = None
+
+
+def set_confirm_function(fn):
+    global _ask_user
+    _ask_user = fn
+
+
+def confirm(question: str) -> bool:
+    """Ask the user a yes/no question. Anything other than a clear yes means no."""
+    if _ask_user is None:
+        return False
+    return bool(_ask_user(question))
+
+
+def panic(reason: str = "hotkey"):
+    print(f"\n[PANIC STOP] ({reason}) Alfred is stopping everything.")
+    PANIC.set()
+
+
+def start_panic_hotkey():
+    """Listen for the panic hotkey in the background. Works even when another window is focused."""
+    try:
+        from pynput import keyboard
+    except Exception as e:  # pynput can fail on some Linux setups (e.g. Wayland)
+        print(f"[warning] Panic hotkey not available ({e}). You can still say 'stop' or press Ctrl+C.")
+        return None
+    listener = keyboard.GlobalHotKeys({config.PANIC_HOTKEY: lambda: panic("hotkey")})
+    listener.daemon = True
+    listener.start()
+    print(f"[safety] Panic stop ready: press {config.PANIC_HOTKEY} any time.")
+    return listener
+
+
+YES_WORDS = {"yes", "yeah", "yep", "yup", "sure", "confirm", "confirmed", "do it", "go ahead", "please do", "affirmative", "correct", "proceed"}
+NO_WORDS = {"no", "nope", "don't", "do not", "cancel", "stop", "wait", "never mind"}
+
+
+def _has(phrase: str, text: str) -> bool:
+    return re.search(r"\b" + re.escape(phrase) + r"\b", text) is not None
+
+
+def is_yes(answer: str) -> bool:
+    """Strict: a 'no' word anywhere wins, and a yes word must be present."""
+    a = (answer or "").lower()
+    if not a.strip():
+        return False
+    if any(_has(w, a) for w in NO_WORDS):
+        return False
+    return any(_has(w, a) for w in YES_WORDS)

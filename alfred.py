@@ -1,0 +1,126 @@
+"""
+Alfred, your voice butler. Start him with:
+
+    python alfred.py            # talk to him (say "Alfred, ...")
+    python alfred.py --text     # type instead of talking (good for testing)
+    python alfred.py --text --quiet   # type, and he answers in text only
+
+Panic stop: Ctrl+Shift+X (or say "stop", or Ctrl+C in this window).
+"""
+import argparse
+import re
+import sys
+
+import config
+import safety
+from brain import Brain
+
+
+def find_command(heard: str):
+    """If the wake word is in what was heard, return what came after it ('' if nothing). Else None."""
+    text = re.sub(r"[^\w\s']", " ", heard.lower())
+    text = re.sub(r"\s+", " ", text).strip()
+    for wake in config.WAKE_WORDS:
+        m = re.search(rf"\b{re.escape(wake)}\b", text)
+        if m:
+            return text[m.end():].strip()
+    return None
+
+
+def is_stop(cmd: str) -> bool:
+    return re.sub(r"[^\w\s]", "", cmd.lower()).strip() in config.STOP_PHRASES
+
+
+def is_goodbye(cmd: str) -> bool:
+    c = cmd.lower()
+    return any(p in c for p in ("goodbye", "good bye", "shut down alfred", "go to sleep"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Alfred, your voice butler")
+    parser.add_argument("--text", action="store_true", help="type instead of speaking")
+    parser.add_argument("--quiet", action="store_true", help="no spoken voice, text only")
+    args = parser.parse_args()
+
+    from voice import Ears, Mouth, TypedEars
+
+    safety.start_panic_hotkey()
+    mouth = Mouth(silent=args.quiet)
+    ears = TypedEars() if args.text else Ears()
+    brain = Brain()
+
+    def ask_yes_no(question: str) -> bool:
+        if safety.PANIC.is_set():
+            return False  # a panic always means "no"
+        mouth.say(question)
+        answer = ears.listen(timeout=10)
+        ok = safety.is_yes(answer)
+        print(f"  [confirm] {'YES' if ok else 'NO'} ({answer!r})")
+        return ok
+
+    safety.set_confirm_function(ask_yes_no)
+
+    def handle(cmd: str) -> bool:
+        """Deal with one command. Returns False when Alfred should shut down."""
+        if is_goodbye(cmd):
+            mouth.say(f"Very good, {config.YOUR_TITLE}. I'll be here if you need me.")
+            return False
+        if is_stop(cmd):
+            brain.reset()
+            mouth.say("Very good, sir.")
+            return True
+        reply = brain.think(cmd)
+        if safety.PANIC.is_set():
+            brain.reset()
+            safety.PANIC.clear()
+            print("[safety] Panic stop handled. Alfred is idle again.")
+            mouth.say("Stopped, sir.")
+            return True
+        mouth.say(reply)
+        return True
+
+    if args.text:
+        mouth.say(f"Good evening, {config.YOUR_TITLE}. What can I do for you?")
+    else:
+        mouth.say(f"Good evening, {config.YOUR_TITLE}. Just say my name when you need me.")
+
+    try:
+        while True:
+            safety.PANIC.clear()
+            heard = ears.listen()
+            if not heard:
+                continue
+
+            if args.text:
+                cmd = find_command(heard)
+                cmd = heard if cmd is None else (cmd or heard)  # wake word optional when typing
+            else:
+                cmd = find_command(heard)
+                if cmd is None:
+                    continue  # not talking to Alfred
+                if cmd == "":
+                    mouth.say("Yes, sir?")
+                    cmd = ears.listen(timeout=8)
+                    if not cmd:
+                        continue
+
+            if not handle(cmd):
+                break
+
+            # Follow-up window: keep listening briefly without needing the wake word.
+            while not args.text and config.FOLLOW_UP_SECONDS > 0:
+                safety.PANIC.clear()
+                follow = ears.listen(timeout=config.FOLLOW_UP_SECONDS)
+                if not follow:
+                    break
+                after_wake = find_command(follow)
+                follow = after_wake if after_wake else follow
+                if not handle(follow):
+                    return
+    except KeyboardInterrupt:
+        print("\n[Ctrl+C] Alfred signing off.")
+        sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()

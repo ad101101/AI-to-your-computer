@@ -1,0 +1,274 @@
+"""
+Alfred's hands: the things he can actually do on your computer.
+
+How it works:
+1. TOOLS is a list of descriptions that we send to Claude, so it knows what it can ask for.
+2. When Claude wants to do something, it replies with a "tool_use" naming one tool + inputs.
+3. run_tool() below looks up the matching Python function and runs it.
+4. Risky tools (delete, overwrite, pressing Enter) ask you first via safety.confirm().
+
+To add a new ability: write a function, add a description to TOOLS, and add it to HANDLERS.
+"""
+import datetime
+import os
+import platform
+import shutil
+import subprocess
+import time
+import urllib.parse
+import webbrowser
+from pathlib import Path
+
+import config
+import safety
+
+SYSTEM = platform.system()  # "Windows", "Darwin" (Mac), or "Linux"
+
+
+def _pyautogui():
+    import pyautogui
+    pyautogui.FAILSAFE = True  # slam the mouse into a screen corner to abort
+    pyautogui.PAUSE = 0.05
+    return pyautogui
+
+
+# ---------------------------------------------------------------- helpers ---
+
+def _safe_path(path: str) -> Path:
+    """Turn a path into a full path, and refuse anything outside the allowed folders."""
+    p = Path(os.path.expandvars(os.path.expanduser(path))).resolve()
+    for folder in config.ALLOWED_FOLDERS:
+        root = Path(os.path.expanduser(folder)).resolve()
+        if p == root or root in p.parents:
+            return p
+    raise PermissionError(f"{p} is outside the folders I'm allowed to touch (see ALLOWED_FOLDERS in config.py).")
+
+
+# ------------------------------------------------------------------ tools ---
+
+def get_time():
+    now = datetime.datetime.now()
+    return now.strftime("It is %I:%M %p on %A, %d %B %Y.")
+
+
+def open_app(name: str):
+    if SYSTEM == "Darwin":
+        r = subprocess.run(["open", "-a", name], capture_output=True, text=True)
+        if r.returncode != 0:
+            return f"Could not open {name}: {r.stderr.strip()}"
+        return f"Opened {name}."
+    if SYSTEM == "Windows":
+        # Same as pressing the Windows key, typing the app name and pressing Enter.
+        # This finds almost anything in the Start menu.
+        gui = _pyautogui()
+        gui.press("win")
+        time.sleep(0.6)
+        gui.write(name, interval=0.03)
+        time.sleep(0.8)
+        gui.press("enter")
+        return f"Asked Windows to open {name}."
+    # Linux
+    exe = shutil.which(name.lower()) or shutil.which(name.lower().replace(" ", "-"))
+    if exe:
+        subprocess.Popen([exe], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return f"Opened {name}."
+    r = subprocess.run(["gtk-launch", name.lower()], capture_output=True, text=True)
+    return f"Opened {name}." if r.returncode == 0 else f"Could not find an app called {name}."
+
+
+def search_web(query: str):
+    webbrowser.open("https://www.google.com/search?q=" + urllib.parse.quote_plus(query))
+    return f"Opened a web search for: {query}"
+
+
+def open_website(url: str):
+    if not url.startswith(("http://", "https://")):
+        url = "https://" + url
+    webbrowser.open(url)
+    return f"Opened {url}"
+
+
+def set_volume(level: int):
+    level = max(0, min(100, int(level)))
+    if SYSTEM == "Darwin":
+        subprocess.run(["osascript", "-e", f"set volume output volume {level}"])
+    elif SYSTEM == "Linux":
+        if shutil.which("pactl"):
+            subprocess.run(["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{level}%"])
+        else:
+            subprocess.run(["amixer", "-q", "sset", "Master", f"{level}%"])
+    else:
+        # Windows: each volume key press moves 2%. Go to zero, then step up.
+        gui = _pyautogui()
+        gui.press("volumedown", presses=50)
+        gui.press("volumeup", presses=level // 2)
+    return f"Volume set to {level}%."
+
+
+def mute_toggle():
+    if SYSTEM == "Darwin":
+        muted = subprocess.run(["osascript", "-e", "output muted of (get volume settings)"],
+                               capture_output=True, text=True).stdout.strip() == "true"
+        subprocess.run(["osascript", "-e", f"set volume output muted {str(not muted).lower()}"])
+    elif SYSTEM == "Linux":
+        subprocess.run(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"])
+    else:
+        _pyautogui().press("volumemute")
+    return "Toggled mute."
+
+
+def list_files(folder: str = "~", pattern: str = "*"):
+    p = _safe_path(folder)
+    if not p.is_dir():
+        return f"{p} is not a folder."
+    items = sorted(p.glob(pattern), key=lambda x: x.name.lower())[:60]
+    lines = [("[folder] " if i.is_dir() else "") + i.name for i in items]
+    return f"Contents of {p} ({len(lines)} shown):\n" + "\n".join(lines) if lines else f"{p} has nothing matching {pattern}."
+
+
+def find_files(name_contains: str, folder: str = "~"):
+    root = _safe_path(folder)
+    hits = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if not d.startswith(".") and d not in ("node_modules", "AppData", "Library")]
+        for f in filenames:
+            if name_contains.lower() in f.lower():
+                hits.append(os.path.join(dirpath, f))
+                if len(hits) >= 20:
+                    return "Found (first 20):\n" + "\n".join(hits)
+        if safety.PANIC.is_set():
+            break
+    return "Found:\n" + "\n".join(hits) if hits else f"No files with '{name_contains}' in the name under {root}."
+
+
+def open_file(path: str):
+    p = _safe_path(path)
+    if not p.exists():
+        return f"{p} does not exist."
+    if SYSTEM == "Windows":
+        os.startfile(p)  # type: ignore[attr-defined]
+    elif SYSTEM == "Darwin":
+        subprocess.run(["open", str(p)])
+    else:
+        subprocess.Popen(["xdg-open", str(p)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return f"Opened {p}."
+
+
+def read_text_file(path: str):
+    p = _safe_path(path)
+    if p.stat().st_size > 200_000:
+        return "That file is too large for me to read aloud, sir."
+    return p.read_text(errors="replace")[:8000]
+
+
+def write_text_file(path: str, content: str):
+    p = _safe_path(path)
+    if p.exists() and not safety.confirm(f"{p.name} already exists. Shall I overwrite it?"):
+        return "User declined. File left unchanged."
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(content)
+    return f"Saved {p}."
+
+
+def delete_file(path: str):
+    p = _safe_path(path)
+    if not p.exists():
+        return f"{p} does not exist."
+    if not safety.confirm(f"Shall I move {p.name} to the recycle bin?"):
+        return "User declined. Nothing was deleted."
+    from send2trash import send2trash  # goes to Recycle Bin / Trash, so it can be undone
+    send2trash(str(p))
+    return f"Moved {p} to the recycle bin."
+
+
+def type_text(text: str):
+    if len(text) > 2000:
+        return "That is too much to type in one go."
+    _pyautogui().write(text, interval=0.01)
+    return "Typed the text."
+
+
+def press_keys(keys: list):
+    keys = [k.lower() for k in keys]
+    if "enter" in keys or "return" in keys:
+        if not safety.confirm("Pressing Enter might send or submit something. Shall I go ahead?"):
+            return "User declined. Did not press the keys."
+    gui = _pyautogui()
+    if len(keys) == 1:
+        gui.press(keys[0])
+    else:
+        gui.hotkey(*keys)
+    return f"Pressed {'+'.join(keys)}."
+
+
+def ask_user_to_confirm(question: str):
+    """Claude calls this before anything that sends, posts, buys, or can't be undone."""
+    ok = safety.confirm(question)
+    return "User said YES." if ok else "User said NO. Do not do it."
+
+
+# ------------------------------------------------- descriptions for Claude ---
+
+def _tool(name, description, properties=None, required=None):
+    return {
+        "name": name,
+        "description": description,
+        "input_schema": {
+            "type": "object",
+            "properties": properties or {},
+            "required": required or [],
+            "additionalProperties": False,
+        },
+    }
+
+
+S = {"type": "string"}
+TOOLS = [
+    _tool("get_time", "Get the current local date and time."),
+    _tool("open_app", "Open an application on the computer by its name, e.g. 'Spotify', 'Notepad', 'Google Chrome'.",
+          {"name": S}, ["name"]),
+    _tool("search_web", "Open a Google search in the default browser.", {"query": S}, ["query"]),
+    _tool("open_website", "Open a website in the default browser.", {"url": S}, ["url"]),
+    _tool("set_volume", "Set the system volume, 0 to 100.",
+          {"level": {"type": "integer", "minimum": 0, "maximum": 100}}, ["level"]),
+    _tool("mute_toggle", "Mute or unmute the system sound."),
+    _tool("list_files", "List what is inside a folder. Use '~' for the home folder, e.g. '~/Desktop' or '~/Documents'.",
+          {"folder": S, "pattern": {"type": "string", "description": "Glob like '*.pdf'. Default '*'."}}, ["folder"]),
+    _tool("find_files", "Search for files whose name contains some text, under a folder (default home).",
+          {"name_contains": S, "folder": S}, ["name_contains"]),
+    _tool("open_file", "Open a file with its default program.", {"path": S}, ["path"]),
+    _tool("read_text_file", "Read a plain text file (txt, md, csv, code).", {"path": S}, ["path"]),
+    _tool("write_text_file", "Create or save a plain text file. Asks the user before overwriting.",
+          {"path": S, "content": S}, ["path", "content"]),
+    _tool("delete_file", "Move a file to the recycle bin. Always asks the user first.", {"path": S}, ["path"]),
+    _tool("type_text", "Type text into whatever window is currently focused, as if on the keyboard.",
+          {"text": S}, ["text"]),
+    _tool("press_keys", "Press a key or a shortcut, e.g. ['ctrl','s'] or ['alt','tab'] or ['space'].",
+          {"keys": {"type": "array", "items": S}}, ["keys"]),
+    _tool("ask_user_to_confirm",
+          "Ask the user a yes/no question out loud and get their answer. You MUST use this before anything "
+          "that sends a message or email, posts, buys or pays for something, or can't be undone.",
+          {"question": S}, ["question"]),
+]
+
+HANDLERS = {
+    "get_time": get_time, "open_app": open_app, "search_web": search_web, "open_website": open_website,
+    "set_volume": set_volume, "mute_toggle": mute_toggle, "list_files": list_files, "find_files": find_files,
+    "open_file": open_file, "read_text_file": read_text_file, "write_text_file": write_text_file,
+    "delete_file": delete_file, "type_text": type_text, "press_keys": press_keys,
+    "ask_user_to_confirm": ask_user_to_confirm,
+}
+
+
+def run_tool(name: str, args: dict):
+    """Run one tool. Returns (result_text, is_error)."""
+    if safety.PANIC.is_set():
+        return "Stopped by the user's panic stop.", True
+    fn = HANDLERS.get(name)
+    if fn is None:
+        return f"Unknown tool {name}", True
+    print(f"  [tool] {name}({args})")
+    try:
+        return str(fn(**args)), False
+    except Exception as e:  # report the problem back to Claude instead of crashing
+        return f"{type(e).__name__}: {e}", True
