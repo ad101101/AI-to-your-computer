@@ -1,7 +1,8 @@
 @echo off
-rem Double-click this file to start Alfred. The first run sets everything up (a few minutes).
-title Alfred
+rem Double-click this file to start Steward. The first run sets everything up (a few minutes).
+title Steward
 cd /d "%~dp0"
+if exist "app\alfred.py" cd app
 
 set "PY="
 py -3 --version >nul 2>nul && set "PY=py -3"
@@ -9,7 +10,7 @@ if not defined PY python --version >nul 2>nul && set "PY=python"
 if not defined PY goto nopython
 
 if exist ".venv\Scripts\python.exe" goto venvready
-echo First run: getting Alfred ready. This takes a few minutes, once.
+echo First run: getting Steward ready. This takes a few minutes, once.
 %PY% -m venv .venv
 if errorlevel 1 goto fail
 :venvready
@@ -41,7 +42,7 @@ pause
 exit /b
 
 :nopython
-echo Alfred needs Python 3.10 or newer.
+echo Steward needs Python 3.10 or newer.
 echo Opening python.org now. Install it, tick "Add Python to PATH", then double-click this file again.
 start "" "https://www.python.org/downloads/"
 pause
