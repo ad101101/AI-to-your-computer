@@ -1,13 +1,13 @@
 <h1 align="center">Alfred</h1>
 
 <p align="center">
-  <a href="https://ad101101.github.io/AI-to-your-computer/">
+  <a href="https://alfred-butler.pages.dev/">
     <img src="https://img.shields.io/badge/%E2%96%B6%20Open%20the%20Alfred%20website-2a0b11?style=for-the-badge&labelColor=8a1c2b" alt="Open the Alfred website" height="48">
   </a>
 </p>
 
 <p align="center">
-  <a href="https://ad101101.github.io/AI-to-your-computer/">
+  <a href="https://alfred-butler.pages.dev/">
     <img src="Alfred%20website%20screenshot.png" alt="Alfred website: click to open" width="100%">
   </a>
 </p>
