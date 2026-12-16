@@ -19,7 +19,7 @@
 ## What is Alfred?
 
 **Alfred** is your voice butler for your computer.
-Say "Alfred, open Spotify" and he does it, then tells you so in a calm British voice (Microsoft's "Ryan" voice via edge-tts, free).
+Say "Alfred, open Spotify" and he does it, then tells you so in a calm, natural voice (Microsoft's "Aria" voice via edge-tts, free).
 
 ## How it fits together
 
@@ -30,7 +30,7 @@ Say "Alfred, open Spotify" and he does it, then tells you so in a calm British v
                BRAIN (Claude API + Alfred personality)  ◄──► HANDS (tools.py: apps, files, volume, typing)
                   │  reply text                                   risky ones ask you first
                   ▼
-               MOUTH (edge-tts "Ryan" voice, free; built-in voice when offline)
+               MOUTH (edge-tts "Aria" voice, free; built-in voice when offline)
 ```
 
 | File | What it does |
@@ -100,7 +100,7 @@ Listening (Whisper) and speaking (edge-tts, no key needed) are free. Only the br
 - **He doesn't hear you:** lower `SPEECH_SENSITIVITY` in `config.py` (e.g. 1.5). **He reacts to noise:** raise it (e.g. 3.0).
 - **He mishears "Alfred":** add the word Whisper hears to `WAKE_WORDS` (it prints what it heard as `You: ...`).
 - **Slow to understand:** use `WHISPER_MODEL = "tiny.en"`.
-- **Robotic voice instead of Ryan:** edge-tts needs internet. The terminal shows `[mouth] edge-tts failed (...)` with the reason. To always use the offline voice, set `VOICE_ENGINE = "system"` in `config.py`.
+- **Robotic voice instead of Aria:** edge-tts needs internet. The terminal shows `[mouth] edge-tts failed (...)` with the reason. To always use the offline voice, set `VOICE_ENGINE = "system"` in `config.py`.
 - **Try other voices:** run `edge-tts --list-voices`, then set `EDGE_VOICE` in `config.py` (e.g. `en-GB-ThomasNeural`).
 - **"API key appears to be missing":** step 4 above, then open a new terminal.
 
