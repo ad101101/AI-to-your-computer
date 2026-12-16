@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alfred voice butler</title>
-<meta name="claude:search" content="A landing page for Alfred, a voice assistant with a calm British butler persona that controls your computer: opening apps, searching the web, managing files, typing and adjusting volume. The page shows a demo video in a laptop on a silver tray, how the assistant works, example commands, safety features, setup steps and running costs. Deep oxblood and silver styling, like a product website for a desktop app.">
+<meta name="claude:search" content="A landing page for Alfred, a voice assistant with a calm British butler persona that controls your computer: opening apps, searching the web, managing files, typing and adjusting volume. The page shows a demo video in a laptop on a silver tray, how the assistant works, example commands, safety features, a Download button with double-click setup steps, and running costs. Deep oxblood and silver styling, like a product website for a desktop app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -91,6 +91,14 @@ kbd{font:600 22px "Work Sans",sans-serif;color:var(--deep);background:linear-gra
 .code pre{overflow-x:auto;margin:0;padding:16px 92px 16px 16px;font:14.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#e9e3d8}
 .code button{position:absolute;top:8px;right:8px;min-height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font:500 14px "Work Sans",sans-serif;cursor:pointer}
 .row p{margin:0}
+.dlbox{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;margin:28px 0 8px;padding:24px;background:var(--bg2);border-radius:16px}
+.btn.big{min-height:60px;padding:0 30px;font-size:19px}
+.os{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}
+.os div{background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:15px}
+.os b{display:block;color:var(--acc);font-weight:600}
+.manual{margin-top:36px;border-top:1px solid var(--line);padding-top:18px}
+.manual summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--silver)}
+.manual .setup{counter-reset:n}
 
 /* costs */
 .costs{display:grid;gap:18px;margin-top:30px;max-width:900px}
@@ -128,10 +136,10 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
     <h1>A voice butler for your computer</h1>
     <p class="lede">Say “Alfred, open Spotify” and it is done, followed by a calm confirmation in a British voice. Alfred listens on your own machine, thinks with Claude, and acts with real hands on your apps, files and keyboard.</p>
     <div class="ctas">
-      <a class="btn main" href="#setup">Set him up</a>
-      <a class="btn" href="#how">How he works</a>
+      <a class="btn main" href="download/Alfred.zip" download><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Download Alfred</a>
+      <a class="btn" href="#setup">How to set up</a>
     </div>
-    <p class="small">Windows, Mac and Linux. Python 3.10 or newer. Free listening and speaking; only the thinking costs a cent or two.</p>
+    <p class="small">Free download for Windows, Mac and Linux. Listening and speaking are free; only the thinking costs a cent or two.</p>
   </div>
   <div class="stage">
     <div class="laptop">
@@ -179,9 +187,14 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
 </div></section>
 
 <section class="band" id="setup"><div class="in">
-  <h2>Set him up in about ten minutes</h2>
-  <p class="lede">Once only. After that it is one command.</p>
+  <h2>Download, unzip, double-click</h2>
+  <p class="lede">The first start takes a few minutes while Alfred gets himself ready. After that he starts in seconds.</p>
+  <div class="dlbox">
+    <a class="btn main big" href="download/Alfred.zip" download><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Download Alfred</a>
+    <span class="small">Alfred.zip, about 20 KB. One download for Windows, Mac and Linux.</span>
+  </div>
   <div class="setup" id="steps"></div>
+  <details class="manual"><summary>Prefer the terminal? Manual setup</summary><div class="setup" id="msteps"></div></details>
 </div></section>
 
 <section class="band deep" id="costs"><div class="in">
@@ -230,14 +243,21 @@ const asks=[
 ['Your folders only','File tools stay inside your home folder unless you widen it.']];
 document.getElementById('asks').innerHTML=asks.map(a=>`<li><b>${a[0]}</b><span>${a[1]}</span></li>`).join('')+'<li><b>Only a clear yes</b><span>Anything other than a plain “yes” counts as no.</span></li>';
 
-const steps=[
+const easy=[
+['Install Python 3.10 or newer from <a href="https://www.python.org/downloads/">python.org</a>. On Windows, tick “Add Python to PATH” on the first screen of the installer.'],
+['Download Alfred with the button above and unzip it. On Windows, right-click the zip and choose Extract All. On a Mac, double-click it.'],
+['Open the Alfred folder and double-click the start file for your computer.<div class="os"><div><b>Windows</b>Start Alfred (Windows).bat</div><div><b>Mac</b>Start Alfred (Mac).command<br><span class="small">First time: right-click it, choose Open, then Open again.</span></div><div><b>Linux</b>start-alfred.sh, run from a terminal</div></div>'],
+['The first time, paste your Claude API key when asked. Get one from <a href="https://console.anthropic.com">console.anthropic.com</a> under API Keys. It is saved in the folder so you only do this once.'],
+['On a Mac, allow the Terminal under Microphone and Accessibility in Privacy & Security when asked. Then say “Alfred, what time is it?”']];
+document.getElementById('steps').innerHTML=easy.map(e=>`<div class="row"><div><p>${e[0]}</p></div></div>`).join('');
+const msteps=[
 ['Install Python 3.10 or newer from python.org. On Windows, tick “Add Python to PATH”.',null],
 ['Open a terminal in the Alfred folder and install the parts.','python -m venv .venv\n.venv\\Scripts\\activate          # Windows\nsource .venv/bin/activate       # Mac / Linux\npip install -r requirements.txt'],
 ['Give Alfred his brain: sign in with the ant CLI, or set an API key from the Claude Console.','ant auth login\n# or\nsetx ANTHROPIC_API_KEY "sk-ant-..."     # Windows\nexport ANTHROPIC_API_KEY="sk-ant-..."   # Mac / Linux'],
 ['On a Mac, allow your terminal under Microphone and Accessibility in Privacy & Security. On Linux, install espeak-ng and libportaudio2.',null],
 ['Wake him. Try typing first, then switch to voice.','python alfred.py --text   # you type, he talks back\npython alfred.py          # full voice mode']];
-document.getElementById('steps').innerHTML=steps.map((s,i)=>`<div class="row"><div><p>${s[0]}</p>${s[1]?`<div class="code"><button type="button" id="copy${i}" data-i="${i}">Copy</button><pre><code></code></pre></div>`:''}</div></div>`).join('');
-steps.forEach((s,i)=>{if(!s[1])return;const b=document.getElementById('copy'+i);b.nextElementSibling.firstChild.textContent=s[1];
+document.getElementById('msteps').innerHTML=msteps.map((s,i)=>`<div class="row"><div><p>${s[0]}</p>${s[1]?`<div class="code"><button type="button" id="copy${i}" data-i="${i}">Copy</button><pre><code></code></pre></div>`:''}</div></div>`).join('');
+msteps.forEach((s,i)=>{if(!s[1])return;const b=document.getElementById('copy'+i);b.nextElementSibling.firstChild.textContent=s[1];
 b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(s[1]);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}setTimeout(()=>b.textContent='Copy',1800)})});
 
 const bars=[['Listening (Whisper)',0,'Free'],['Speaking (Ryan voice)',0,'Free'],['Thinking, Claude Haiku 5.5',3,'About 40x cheaper'],['Thinking, Claude Opus 5.5 (default)',100,'About 1 to 2 cents per command']];

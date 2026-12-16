@@ -1,0 +1,54 @@
+@echo off
+rem Double-click this file to start Alfred. The first run sets everything up (a few minutes).
+title Alfred
+cd /d "%~dp0"
+
+set "PY="
+py -3 --version >nul 2>nul && set "PY=py -3"
+if not defined PY python --version >nul 2>nul && set "PY=python"
+if not defined PY goto nopython
+
+if exist ".venv\Scripts\python.exe" goto venvready
+echo First run: getting Alfred ready. This takes a few minutes, once.
+%PY% -m venv .venv
+if errorlevel 1 goto fail
+:venvready
+call ".venv\Scripts\activate.bat"
+
+if exist ".venv\alfred-installed.txt" goto installed
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+if errorlevel 1 goto fail
+echo done> ".venv\alfred-installed.txt"
+:installed
+
+if defined ANTHROPIC_API_KEY goto run
+if exist "api_key.txt" set /p ANTHROPIC_API_KEY=<"api_key.txt"
+if defined ANTHROPIC_API_KEY goto run
+echo.
+echo Alfred needs a Claude API key for his brain.
+echo Get one at https://console.anthropic.com  (API Keys, then Create Key).
+echo Paste it below and press Enter. It is saved in api_key.txt in this folder.
+echo (Signed in with "ant auth login" instead? Just press Enter.)
+set /p ANTHROPIC_API_KEY=API key: 
+if defined ANTHROPIC_API_KEY (>"api_key.txt" echo %ANTHROPIC_API_KEY%)
+
+:run
+echo.
+echo Starting Alfred. Say "Alfred" to wake him. Press Ctrl+Shift+X to stop him at any time.
+python alfred.py %*
+pause
+exit /b
+
+:nopython
+echo Alfred needs Python 3.10 or newer.
+echo Opening python.org now. Install it, tick "Add Python to PATH", then double-click this file again.
+start "" "https://www.python.org/downloads/"
+pause
+exit /b 1
+
+:fail
+echo.
+echo Something went wrong during setup. Scroll up to see the error, or delete the .venv folder and try again.
+pause
+exit /b 1
