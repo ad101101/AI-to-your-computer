@@ -33,8 +33,19 @@ FOLLOW_UP_SECONDS = 8
 # Raise it (e.g. 3.0) if Alfred reacts to background noise; lower it (e.g. 1.5) if he doesn't hear you.
 SPEECH_SENSITIVITY = 2.0
 
-# --- Voice (text-to-speech, runs on your computer, free) --------------------
-SPEAKING_RATE = 175  # words per minute
+# --- Voice (text-to-speech) --------------------------------------------------
+# "edge"   = Microsoft's natural online voices via edge-tts (free, no key, needs internet)
+# "system" = your computer's built-in voice (works offline, more robotic)
+# With "edge", Alfred falls back to the system voice automatically if edge-tts fails.
+VOICE_ENGINE = "edge"
+
+# Other good British male voices: "en-GB-ThomasNeural", "en-GB-OliverNeural".
+# See them all with:  edge-tts --list-voices
+EDGE_VOICE = "en-GB-RyanNeural"
+EDGE_RATE = "-5%"    # a touch slower, more butler-like. "+0%" is normal speed.
+EDGE_PITCH = "-4Hz"  # slightly deeper
+
+SPEAKING_RATE = 175  # system voice speed, words per minute
 
 # --- Safety -----------------------------------------------------------------
 # Press this key combo at any time to stop Alfred immediately (the panic stop).

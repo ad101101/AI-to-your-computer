@@ -98,38 +98,58 @@ class TypedEars:
 # ==================================================================== MOUTH ===
 
 class Mouth:
-    """Speaks with a built-in system voice. Picks a British one if available."""
+    """Speaks Alfred's replies.
+
+    First choice: edge-tts, Microsoft's natural online voices (free, no key).
+    Backup: your computer's built-in voice, used automatically when you're
+    offline or edge-tts fails.
+    """
 
     def __init__(self, silent=False):
         self.silent = silent
         self.system = platform.system()
         self.mac_voice = None
         self.engine = None
+        self.edge_ok = config.VOICE_ENGINE == "edge"
+        self.edge_failures = 0
         if silent:
             return
+        if self.edge_ok:
+            try:
+                import edge_tts  # noqa: F401
+                import miniaudio  # noqa: F401
+                import sounddevice  # noqa: F401
+                print(f"[mouth] Using edge-tts voice {config.EDGE_VOICE} (system voice as backup).")
+            except ImportError as e:
+                print(f"[mouth] edge-tts not installed ({e}); using the system voice.")
+                self.edge_ok = False
+        try:
+            self._init_system_voice()
+        except Exception as e:
+            print(f"[mouth] System voice not available ({e}).")
+
+    # ---- backup: the computer's own voice ----
+    def _init_system_voice(self):
         if self.system == "Darwin" and shutil.which("say"):
             # Mac's own `say` command is more reliable than pyttsx3 there. "Daniel" is British.
             voices = subprocess.run(["say", "-v", "?"], capture_output=True, text=True).stdout
-            self.mac_voice = next((v for v in ("Daniel", "Arthur", "Oliver") if re.search(rf"^{v}\b", voices, re.M)), None)
-        else:
-            import pyttsx3
-            self.engine = pyttsx3.init()
-            self.engine.setProperty("rate", config.SPEAKING_RATE)
-            for v in self.engine.getProperty("voices"):
-                desc = f"{v.id} {v.name} {getattr(v, 'languages', '')}".lower()
-                if any(k in desc for k in ("en-gb", "en_gb", "george", "hazel", "united kingdom", "british")):
-                    self.engine.setProperty("voice", v.id)
-                    break
-
-    def say(self, text: str):
-        print(f"Alfred: {text}")
-        if self.silent or not text:
+            self.mac_voice = next((v for v in ("Daniel", "Arthur", "Oliver") if re.search(rf"^{v}\b", voices, re.M)), "")
             return
+        import pyttsx3
+        self.engine = pyttsx3.init()
+        self.engine.setProperty("rate", config.SPEAKING_RATE)
+        for v in self.engine.getProperty("voices"):
+            desc = f"{v.id} {v.name} {getattr(v, 'languages', '')}".lower()
+            if any(k in desc for k in ("en-gb", "en_gb", "george", "hazel", "united kingdom", "british")):
+                self.engine.setProperty("voice", v.id)
+                break
+
+    def _system_say(self, text: str):
         # Speak sentence by sentence so the panic stop can cut in between.
         for sentence in re.split(r"(?<=[.!?])\s+", text):
             if safety.PANIC.is_set():
                 return
-            if self.mac_voice is not None or self.engine is None:
+            if self.mac_voice is not None:
                 cmd = ["say", "-r", str(config.SPEAKING_RATE)] + (["-v", self.mac_voice] if self.mac_voice else [])
                 proc = subprocess.Popen(cmd + [sentence])
                 while proc.poll() is None:
@@ -137,6 +157,49 @@ class Mouth:
                         proc.terminate()
                         return
                     time.sleep(0.05)
-            else:
+            elif self.engine is not None:
                 self.engine.say(sentence)
                 self.engine.runAndWait()
+
+    # ---- first choice: edge-tts ----
+    def _edge_say(self, text: str):
+        import edge_tts
+        import miniaudio
+        import numpy as np
+        import sounddevice as sd
+
+        # 1. Ask Microsoft's service for the speech as an MP3.
+        tts = edge_tts.Communicate(text, config.EDGE_VOICE, rate=config.EDGE_RATE, pitch=config.EDGE_PITCH)
+        mp3 = b"".join(chunk["data"] for chunk in tts.stream_sync() if chunk["type"] == "audio")
+        if not mp3:
+            raise RuntimeError("edge-tts returned no audio")
+        # 2. Turn the MP3 into raw sound samples.
+        rate = 24000
+        decoded = miniaudio.decode(mp3, output_format=miniaudio.SampleFormat.SIGNED16, nchannels=1, sample_rate=rate)
+        samples = np.frombuffer(decoded.samples, dtype=np.int16)
+        # 3. Play it, checking the panic stop every 50 ms.
+        sd.play(samples, rate)
+        end = time.time() + len(samples) / rate + 0.3
+        while time.time() < end:
+            if safety.PANIC.is_set():
+                sd.stop()
+                return
+            time.sleep(0.05)
+        sd.wait()
+
+    def say(self, text: str):
+        print(f"Alfred: {text}")
+        if self.silent or not text or safety.PANIC.is_set():
+            return
+        if self.edge_ok:
+            try:
+                self._edge_say(text)
+                self.edge_failures = 0
+                return
+            except Exception as e:
+                self.edge_failures += 1
+                print(f"[mouth] edge-tts failed ({type(e).__name__}: {e}); using the system voice.")
+                if self.edge_failures >= 3:
+                    print("[mouth] edge-tts keeps failing, sticking with the system voice for now.")
+                    self.edge_ok = False
+        self._system_say(text)

@@ -1,6 +1,6 @@
 # Alfred: your voice butler
 
-Say "Alfred, open Spotify" and he does it, then tells you so in a calm British voice.
+Say "Alfred, open Spotify" and he does it, then tells you so in a calm British voice (Microsoft's "Ryan" voice via edge-tts, free).
 
 ## How it fits together
 
@@ -11,13 +11,13 @@ Say "Alfred, open Spotify" and he does it, then tells you so in a calm British v
                BRAIN (Claude API + Alfred personality)  ◄──► HANDS (tools.py: apps, files, volume, typing)
                   │  reply text                                   risky ones ask you first
                   ▼
-               MOUTH (your computer's built-in voice, free)
+               MOUTH (edge-tts "Ryan" voice, free; built-in voice when offline)
 ```
 
 | File | What it does |
 |---|---|
 | `alfred.py` | The main loop: listen for "Alfred", think, act, speak. Start here. |
-| `voice.py` | Ears (microphone + Whisper) and mouth (text-to-speech). |
+| `voice.py` | Ears (microphone + Whisper) and mouth (edge-tts, with your system voice as backup). |
 | `brain.py` | Talks to Claude. Contains Alfred's personality and the tool loop. |
 | `tools.py` | Everything Alfred can do on your computer. Add new abilities here. |
 | `safety.py` | Panic stop and yes/no confirmations. |
@@ -62,7 +62,7 @@ After he answers you have 8 seconds to follow up without saying "Alfred" again. 
 
 ## Costs
 
-Listening and speaking are free and run on your computer. Only the brain costs money, per request.
+Listening (Whisper) and speaking (edge-tts, no key needed) are free. Only the brain costs money, per request.
 - Default is Claude Opus 5.5 at "low" effort: roughly a cent or two per command.
 - For much cheaper, set `MODEL = "claude-haiku-5-5"` in `config.py` (about 40x cheaper; fine for simple commands).
 - Alfred clears his memory after 40 messages so requests stay small. Set a monthly limit in the Claude Console to be safe.
@@ -73,11 +73,13 @@ Listening and speaking are free and run on your computer. Only the brain costs m
 - **He doesn't hear you:** lower `SPEECH_SENSITIVITY` in `config.py` (e.g. 1.5). **He reacts to noise:** raise it (e.g. 3.0).
 - **He mishears "Alfred":** add the word Whisper hears to `WAKE_WORDS` (it prints what it heard as `You: ...`).
 - **Slow to understand:** use `WHISPER_MODEL = "tiny.en"`.
+- **Robotic voice instead of Ryan:** edge-tts needs internet. The terminal shows `[mouth] edge-tts failed (...)` with the reason. To always use the offline voice, set `VOICE_ENGINE = "system"` in `config.py`.
+- **Try other voices:** run `edge-tts --list-voices`, then set `EDGE_VOICE` in `config.py` (e.g. `en-GB-ThomasNeural`).
 - **"API key appears to be missing":** step 4 above, then open a new terminal.
 
 ## What's next (planned)
 
 1. A proper wake-word detector so Whisper isn't running on every sound.
 2. More tools: media play/pause, window switching, reminders, calendar.
-3. Optional ElevenLabs voice for a more realistic Alfred (paid).
+3. Optional ElevenLabs voice for an even more realistic Alfred (paid).
 4. Screenshot-based computer use, so he can see the screen and click things.
