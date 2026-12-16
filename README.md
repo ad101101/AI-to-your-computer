@@ -45,10 +45,10 @@ Say "Alfred, open Spotify" and he does it, then tells you so in a calm, natural 
 ## Easiest setup: double-click
 
 1. Install Python 3.10 or newer from python.org (Windows: tick "Add Python to PATH").
-2. Double-click **Start Alfred (Windows).bat**, or **Start Alfred (Mac).command** on a Mac (first time: right-click, Open). On Linux run `./start-alfred.sh`.
+2. Double-click **Start Steward (Windows).bat**, or **Start Steward (Mac).command** on a Mac (first time: right-click, Open). On Linux run `./start-steward.sh`.
 3. The first run installs everything (a few minutes) and asks for your Claude API key once. It is saved in `api_key.txt` next to the app, which git ignores.
 
-The website's Download button serves `docs/download/Alfred.zip`. After changing the app, run `python build_download.py` to rebuild it.
+The website's Download button serves `docs/download/Steward.zip`. After changing the app, run `python build_download.py` to rebuild it.
 
 ## Setup by hand (about 10 minutes, once)
 

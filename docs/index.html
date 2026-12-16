@@ -136,7 +136,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
     <h1>A voice butler for your computer</h1>
     <p class="lede">Say “Alfred, open Spotify” and it is done, followed by a calm spoken confirmation. Alfred listens on your own machine, thinks with Claude, and acts with real hands on your apps, files and keyboard.</p>
     <div class="ctas">
-      <a class="btn main" href="download/Alfred.zip" download><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Download Alfred</a>
+      <a class="btn main" href="download/Steward.zip" download><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Download Alfred</a>
       <a class="btn" href="#setup">How to set up</a>
     </div>
     <p class="small">Free download for Windows, Mac and Linux. Listening and speaking are free; only the thinking costs a cent or two.</p>
@@ -190,8 +190,8 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
   <h2>Download, unzip, double-click</h2>
   <p class="lede">The first start takes a few minutes while Alfred gets himself ready. After that he starts in seconds.</p>
   <div class="dlbox">
-    <a class="btn main big" href="download/Alfred.zip" download><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Download Alfred</a>
-    <span class="small">Alfred.zip, about 20 KB. One download for Windows, Mac and Linux.</span>
+    <a class="btn main big" href="download/Steward.zip" download><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Download Alfred</a>
+    <span class="small">Steward.zip, about 20 KB. One download for Windows, Mac and Linux.</span>
   </div>
   <div class="setup" id="steps"></div>
   <details class="manual"><summary>Prefer the terminal? Manual setup</summary><div class="setup" id="msteps"></div></details>
@@ -245,8 +245,8 @@ document.getElementById('asks').innerHTML=asks.map(a=>`<li><b>${a[0]}</b><span>$
 
 const easy=[
 ['Install Python 3.10 or newer from <a href="https://www.python.org/downloads/">python.org</a>. On Windows, tick “Add Python to PATH” on the first screen of the installer.'],
-['Download Alfred with the button above and unzip it. On Windows, right-click the zip and choose Extract All. On a Mac, double-click it.'],
-['Open the Alfred folder and double-click the start file for your computer.<div class="os"><div><b>Windows</b>Start Alfred (Windows).bat</div><div><b>Mac</b>Start Alfred (Mac).command<br><span class="small">First time: right-click it, choose Open, then Open again.</span></div><div><b>Linux</b>start-alfred.sh, run from a terminal</div></div>'],
+['Download with the button above and unzip it. On Windows, right-click the zip and choose Extract All. On a Mac, double-click it. You get a Steward folder.'],
+['Open the Steward folder. The start files are right at the top: double-click the one for your computer.<div class="os"><div><b>Windows</b>Start Steward (Windows).bat</div><div><b>Mac</b>Start Steward (Mac).command<br><span class="small">First time: right-click it, choose Open, then Open again.</span></div><div><b>Linux</b>start-steward.sh, run from a terminal</div></div>'],
 ['The first time, paste your Claude API key when asked. Get one from <a href="https://console.anthropic.com">console.anthropic.com</a> under API Keys. It is saved in the folder so you only do this once.'],
 ['On a Mac, allow the Terminal under Microphone and Accessibility in Privacy & Security when asked. Then say “Alfred, what time is it?”']];
 document.getElementById('steps').innerHTML=easy.map(e=>`<div class="row"><div><p>${e[0]}</p></div></div>`).join('');

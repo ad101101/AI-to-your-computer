@@ -1,23 +1,53 @@
-"""Rebuild docs/download/Alfred.zip (the website's Download button) from the app files.
+"""Rebuild docs/download/Steward.zip (the website's Download button) from the app files.
 Run after changing the app:  python build_download.py
+
+Inside the zip, the start files sit at the top so people see them right away,
+and the app itself is tucked into an "app" folder.
 """
 import os
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-FILES = ["alfred.py", "brain.py", "config.py", "safety.py", "tools.py", "voice.py",
-         "requirements.txt", "README.md",
-         "Start Alfred (Windows).bat", "Start Alfred (Mac).command", "start-alfred.sh"]
-EXECUTABLE = {"Start Alfred (Mac).command", "start-alfred.sh"}
+TOP = ["Start Steward (Windows).bat", "Start Steward (Mac).command", "start-steward.sh"]
+APP = ["alfred.py", "brain.py", "config.py", "safety.py", "tools.py", "voice.py",
+       "requirements.txt", "README.md"]
+EXECUTABLE = {"Start Steward (Mac).command", "start-steward.sh"}
 
-out = ROOT / "docs" / "download" / "Alfred.zip"
+READ_ME_FIRST = """HOW TO START STEWARD
+====================
+
+Windows:  double-click "Start Steward (Windows).bat"
+Mac:      double-click "Start Steward (Mac).command"
+          (first time only: right-click it, choose Open, then Open again)
+Linux:    run ./start-steward.sh in a terminal
+
+You need Python 3.10 or newer from https://www.python.org/downloads/
+(Windows: tick "Add Python to PATH" when installing).
+
+The first start takes a few minutes while everything installs, and asks
+for your Claude API key once (get one at https://console.anthropic.com).
+After that it starts in seconds. Say "Alfred" to wake him.
+Press Ctrl+Shift+X at any time to stop him.
+
+The "app" folder holds the program itself. You don't need to open it.
+""".replace("\n", "\r\n")
+
+
+def add(z, arcname, data, executable=False):
+    info = zipfile.ZipInfo(f"Steward/{arcname}", date_time=(2026, 1, 1, 0, 0, 0))
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.external_attr = (0o100755 if executable else 0o100644) << 16
+    info.create_system = 3  # unix, so a Mac keeps the double-click permission
+    z.writestr(info, data)
+
+
+out = ROOT / "docs" / "download" / "Steward.zip"
 out.parent.mkdir(parents=True, exist_ok=True)
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-    for name in FILES:
-        info = zipfile.ZipInfo(f"Alfred/{name}", date_time=(2026, 1, 1, 0, 0, 0))
-        info.compress_type = zipfile.ZIP_DEFLATED
-        info.external_attr = (0o100755 if name in EXECUTABLE else 0o100644) << 16
-        info.create_system = 3  # unix, so Mac keeps the double-click permission
-        z.writestr(info, (ROOT / name).read_bytes())
+    for name in TOP:
+        add(z, name, (ROOT / name).read_bytes(), name in EXECUTABLE)
+    add(z, "READ ME FIRST.txt", READ_ME_FIRST.encode())
+    for name in APP:
+        add(z, f"app/{name}", (ROOT / name).read_bytes())
 print(f"Wrote {out} ({os.path.getsize(out) // 1024} KB)")
