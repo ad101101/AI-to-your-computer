@@ -1,11 +1,13 @@
 """
-Steward's brain: sends what you said to Claude, runs any tools Claude asks for,
+Steward's brain: sends what you said to the AI (Claude or Google Gemini), runs any tools Claude asks for,
 and returns what Steward should say back.
 
 The "agent loop" in think() works like this:
   you speak -> Claude replies. If the reply asks for a tool, we run it,
   send the result back, and Claude continues. Repeat until Claude just talks.
 """
+import os
+
 import anthropic
 
 import config
@@ -34,7 +36,9 @@ _FALLBACK_MODELS = ("claude-opus", "claude-sonnet", "claude-fable")
 MAX_TOOL_ROUNDS = 12
 
 
-class Brain:
+class ClaudeBrain:
+    name = "Claude"
+
     def __init__(self):
         # Reads ANTHROPIC_API_KEY from the environment (or your `ant auth login` sign-in).
         self.client = anthropic.Anthropic()
@@ -111,3 +115,109 @@ class Brain:
             spoken.append("That took rather more steps than I'd like, sir. I've stopped there.")
 
         return " ".join(spoken).strip() or "Done, sir."
+
+
+# ====================================================================== GEMINI ===
+
+class GeminiBrain:
+    """The same loop as ClaudeBrain, but using Google's Gemini (free tier with a free key)."""
+
+    name = "Gemini"
+
+    def __init__(self):
+        from google import genai
+        from google.genai import types
+
+        self.types = types
+        # Reads GEMINI_API_KEY (or GOOGLE_API_KEY) from the environment.
+        self.client = genai.Client()
+        declarations = [
+            types.FunctionDeclaration(name=t["name"], description=t["description"],
+                                      parameters_json_schema=t["input_schema"])
+            for t in TOOLS
+        ]
+        self.config = types.GenerateContentConfig(
+            system_instruction=PERSONA,
+            tools=[types.Tool(function_declarations=declarations)],
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+        )
+        self.contents = []
+
+    def reset(self):
+        self.contents = []
+
+    def think(self, user_text: str) -> str:
+        from google.genai import errors
+
+        types = self.types
+        if len(self.contents) >= config.MAX_HISTORY_MESSAGES:
+            self.reset()
+        self.contents.append(types.Content(role="user", parts=[types.Part(text=user_text)]))
+        spoken = []
+
+        for _ in range(MAX_TOOL_ROUNDS):
+            if safety.PANIC.is_set():
+                self.reset()
+                return "Stopping at once, sir."
+            try:
+                response = self.client.models.generate_content(
+                    model=config.GEMINI_MODEL, contents=self.contents, config=self.config)
+            except errors.ClientError as e:
+                print(f"[gemini error] {e.code}: {e.message}")
+                self.contents.pop()
+                if e.code == 429:
+                    return ("I've used up my free thinking for the moment, sir. "
+                            "Google's free tier has a limit per minute and per day; try again shortly.")
+                if e.code in (400, 401, 403) and "key" in str(e.message).lower():
+                    return "I'm afraid I can't reach my thoughts, sir. The Gemini key appears to be missing or wrong."
+                return "Something went wrong on my end, sir. Please try again."
+            except errors.APIError as e:
+                print(f"[gemini error] {e.code}: {e.message}")
+                self.reset()
+                return "Google's servers seem to be having a moment, sir. Please try again."
+            except Exception as e:  # network trouble and the like
+                print(f"[gemini error] {type(e).__name__}: {e}")
+                self.contents.pop()
+                return "I seem to have lost the connection to the internet, sir."
+
+            if not response.candidates or response.candidates[0].content is None:
+                self.reset()
+                return "I'm afraid that's not something I can help with, sir."
+
+            # Keep the model's whole reply (it carries hidden "thought signatures" Gemini needs back).
+            content = response.candidates[0].content
+            self.contents.append(content)
+            parts = content.parts or []
+            spoken += [p.text for p in parts if p.text and not getattr(p, "thought", False) and p.text.strip()]
+
+            calls = [p.function_call for p in parts if p.function_call]
+            if not calls:
+                break
+
+            # Run every tool Gemini asked for, then send all results back together.
+            results = []
+            for call in calls:
+                output, is_error = run_tool(call.name, dict(call.args or {}))
+                key = "error" if is_error else "result"
+                results.append(types.Part.from_function_response(
+                    name=call.name, response={key: output}, id=call.id))
+            self.contents.append(types.Content(role="user", parts=results))
+        else:
+            self.reset()
+            spoken.append("That took rather more steps than I'd like, sir. I've stopped there.")
+
+        return " ".join(spoken).strip() or "Done, sir."
+
+
+# ======================================================================= PICK ===
+
+def make_brain():
+    """Choose the brain from config.BRAIN: "gemini", "claude", or "auto" (whichever key you have)."""
+    choice = config.BRAIN.lower()
+    if choice == "auto":
+        has_gemini = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+        has_claude = os.environ.get("ANTHROPIC_API_KEY")
+        choice = "gemini" if has_gemini and not has_claude else "claude"
+    brain = GeminiBrain() if choice == "gemini" else ClaudeBrain()
+    print(f"[brain] Thinking with {brain.name}.")
+    return brain

@@ -13,7 +13,7 @@ import sys
 
 import config
 import safety
-from brain import Brain
+from brain import make_brain
 
 
 def find_command(heard: str):
@@ -47,7 +47,7 @@ def main():
     safety.start_panic_hotkey()
     mouth = Mouth(silent=args.quiet)
     ears = TypedEars() if args.text else Ears()
-    brain = Brain()
+    brain = make_brain()
 
     def ask_yes_no(question: str) -> bool:
         if safety.PANIC.is_set():

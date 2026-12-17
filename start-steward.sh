@@ -29,18 +29,30 @@ if [ ! -f .venv/steward-installed.txt ]; then
   echo done > .venv/steward-installed.txt
 fi
 
-if [ -z "${ANTHROPIC_API_KEY:-}" ] && [ -f api_key.txt ]; then
-  ANTHROPIC_API_KEY="$(tr -d '\r\n' < api_key.txt)"; export ANTHROPIC_API_KEY
-fi
-if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
-  echo
-  echo "Steward needs a Claude API key for his brain."
-  echo "Get one at https://console.anthropic.com (API Keys, then Create Key)."
-  echo "Paste it below and press Enter. It is saved in api_key.txt in this folder."
-  echo "(Signed in with 'ant auth login' instead? Just press Enter.)"
-  read -r -p "API key: " ANTHROPIC_API_KEY
-  if [ -n "$ANTHROPIC_API_KEY" ]; then
-    (umask 077; printf '%s\n' "$ANTHROPIC_API_KEY" > api_key.txt); export ANTHROPIC_API_KEY
+if [ -z "${ANTHROPIC_API_KEY:-}" ] && [ -z "${GEMINI_API_KEY:-}" ]; then
+  if [ -f gemini_key.txt ]; then
+    GEMINI_API_KEY="$(tr -d '\r\n' < gemini_key.txt)"; export GEMINI_API_KEY
+  elif [ -f api_key.txt ]; then
+    ANTHROPIC_API_KEY="$(tr -d '\r\n' < api_key.txt)"; export ANTHROPIC_API_KEY
+  else
+    echo
+    echo "Steward needs a brain. Pick one (you only do this once):"
+    echo "  1 = Google Gemini: FREE key, daily limits. Google may use your requests to improve its products."
+    echo "  2 = Claude: paid, about 1 to 2 cents a command, the smartest."
+    read -r -p "Press 1 or 2, then Enter: " PICK
+    if [ "$PICK" = "2" ]; then
+      echo "Get a Claude key at https://console.anthropic.com (API Keys, then Create Key)."
+      echo "(Signed in with 'ant auth login' instead? Just press Enter.)"
+      read -r -p "API key: " ANTHROPIC_API_KEY
+      if [ -n "$ANTHROPIC_API_KEY" ]; then
+        (umask 077; printf '%s\n' "$ANTHROPIC_API_KEY" > api_key.txt); export ANTHROPIC_API_KEY
+      fi
+    else
+      echo "Opening Google AI Studio. Sign in with Google, click 'Create API key', and copy it."
+      if [ "$(uname)" = "Darwin" ]; then open "https://aistudio.google.com/apikey"; else xdg-open "https://aistudio.google.com/apikey" >/dev/null 2>&1 || true; fi
+      while [ -z "${GEMINI_API_KEY:-}" ]; do read -r -p "Paste your Gemini key here and press Enter: " GEMINI_API_KEY; done
+      (umask 077; printf '%s\n' "$GEMINI_API_KEY" > gemini_key.txt); export GEMINI_API_KEY
+    fi
   fi
 fi
 

@@ -25,8 +25,10 @@ Linux:    run ./start-steward.sh in a terminal
 You need Python 3.10 or newer from https://www.python.org/downloads/
 (Windows: tick "Add Python to PATH" when installing).
 
-The first start takes a few minutes while everything installs, and asks
-for your Claude API key once (get one at https://console.anthropic.com).
+The first start takes a few minutes while everything installs, then asks
+you to pick a brain, once: press 1 for Google Gemini (FREE key from
+https://aistudio.google.com/apikey) or 2 for Claude (paid, from
+https://console.anthropic.com).
 After that it starts in seconds. Say "Steward" to wake him.
 Press Ctrl+Shift+X at any time to stop him.
 
