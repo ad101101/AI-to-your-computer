@@ -43,14 +43,14 @@ if [ -z "${ANTHROPIC_API_KEY:-}" ] && [ -z "${GEMINI_API_KEY:-}" ]; then
     if [ "$PICK" = "2" ]; then
       echo "Get a Claude key at https://console.anthropic.com (API Keys, then Create Key)."
       echo "(Signed in with 'ant auth login' instead? Just press Enter.)"
-      read -r -p "API key: " ANTHROPIC_API_KEY
+      read -rs -p "API key (hidden): " ANTHROPIC_API_KEY; echo
       if [ -n "$ANTHROPIC_API_KEY" ]; then
         (umask 077; printf '%s\n' "$ANTHROPIC_API_KEY" > api_key.txt); export ANTHROPIC_API_KEY
       fi
     else
       echo "Opening Google AI Studio. Sign in with Google, click 'Create API key', and copy it."
       if [ "$(uname)" = "Darwin" ]; then open "https://aistudio.google.com/apikey"; else xdg-open "https://aistudio.google.com/apikey" >/dev/null 2>&1 || true; fi
-      while [ -z "${GEMINI_API_KEY:-}" ]; do read -r -p "Paste your Gemini key here and press Enter: " GEMINI_API_KEY; done
+      while [ -z "${GEMINI_API_KEY:-}" ]; do read -rs -p "Paste your Gemini key here and press Enter (it stays hidden): " GEMINI_API_KEY; echo; done
       (umask 077; printf '%s\n' "$GEMINI_API_KEY" > gemini_key.txt); export GEMINI_API_KEY
     fi
   fi

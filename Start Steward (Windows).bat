@@ -44,6 +44,8 @@ start "" "https://aistudio.google.com/apikey"
 set /p GEMINI_API_KEY=Paste your Gemini key here and press Enter: 
 if not defined GEMINI_API_KEY goto geminikey
 >"gemini_key.txt" echo %GEMINI_API_KEY%
+cls
+echo Key saved in gemini_key.txt (cleared from the screen so it stays private).
 goto run
 
 :claudekey
@@ -53,6 +55,7 @@ echo Paste it below and press Enter. It is saved in api_key.txt in this folder.
 echo (Signed in with "ant auth login" instead? Just press Enter.)
 set /p ANTHROPIC_API_KEY=API key: 
 if defined ANTHROPIC_API_KEY (>"api_key.txt" echo %ANTHROPIC_API_KEY%)
+cls
 
 :run
 echo.

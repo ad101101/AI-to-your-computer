@@ -148,6 +148,8 @@ class GeminiBrain:
             system_instruction=PERSONA,
             tools=[types.Tool(function_declarations=declarations)],
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+            # Think briefly: much faster answers for everyday commands.
+            thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW),
         )
         self.contents = []
 
@@ -195,7 +197,12 @@ class GeminiBrain:
             try:
                 return self.client.models.generate_content(
                     model=self.model, contents=self.contents, config=self.config)
-            except errors.ClientError:
+            except errors.ClientError as e:
+                # Older models don't know "thinking level": drop it and ask again.
+                if self.config.thinking_config is not None and "think" in str(e).lower():
+                    print("[gemini] This model doesn't take a thinking level; asking without it.")
+                    self.config.thinking_config = None
+                    continue
                 raise
             except Exception as e:  # 5xx from Google, or a timeout / dropped connection
                 code = getattr(e, "code", None)
