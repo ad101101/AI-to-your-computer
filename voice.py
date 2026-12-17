@@ -16,10 +16,82 @@ SAMPLE_RATE = 16000
 BLOCK = 480  # 30 ms of audio per block
 
 
+# ================================================================= KEYBOARD ===
+# In voice mode you can also press Enter to type a question instead of saying it.
+# Keys pressed while Steward is talking or thinking are thrown away.
+
+class Keyboard:
+    def __init__(self):
+        import sys
+        self.sys = sys
+        self.windows = platform.system() == "Windows"
+        self.ok = self.windows or sys.stdin.isatty()
+        self.buffer = ""
+
+    def enter_pressed(self):
+        """None if Enter hasn't been pressed. Otherwise the text typed before it ("" if none).
+        Never waits."""
+        if not self.ok:
+            return None
+        if self.windows:
+            import msvcrt
+            while msvcrt.kbhit():
+                ch = msvcrt.getwch()
+                if ch in ("\r", "\n"):
+                    text, self.buffer = self.buffer, ""
+                    print()
+                    return text.strip()
+                if ch == "\b":
+                    if self.buffer:
+                        self.buffer = self.buffer[:-1]
+                        print("\b \b", end="", flush=True)
+                elif ch in ("\x00", "\xe0"):
+                    msvcrt.getwch()  # arrow/function keys come as two characters; skip them
+                elif ch.isprintable():
+                    if not self.buffer:
+                        print("Typing: ", end="", flush=True)
+                    self.buffer += ch
+                    print(ch, end="", flush=True)
+            return None
+        import select
+        ready, _, _ = select.select([self.sys.stdin], [], [], 0)
+        if ready:
+            return self.sys.stdin.readline().strip()  # the terminal hands us the line on Enter
+        return None
+
+    def flush(self):
+        """Throw away anything typed so far."""
+        if not self.ok:
+            return
+        try:
+            self.buffer = ""
+            if self.windows:
+                import msvcrt
+                while msvcrt.kbhit():
+                    msvcrt.getwch()
+            else:
+                import termios
+                termios.tcflush(self.sys.stdin, termios.TCIFLUSH)
+        except Exception:
+            pass
+
+
+KEYBOARD = Keyboard()
+
+
+def read_typed(prompt="Type: ") -> str:
+    try:
+        return input(prompt).strip()
+    except EOFError:
+        return ""
+
+
 # ===================================================================== EARS ===
 
 class Ears:
     """Listens on the microphone and turns speech into text with Whisper."""
+
+    last_typed = False
 
     def __init__(self):
         import numpy as np
@@ -50,12 +122,16 @@ class Ears:
 
         preroll, chunks = [], []
         loud_run, silent_blocks, started = 0, 0, False
+        KEYBOARD.flush()  # ignore keys pressed while Steward was talking or thinking
         start_time = time.time()
         with self.sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
                                  blocksize=BLOCK, callback=callback):
             while True:
                 if safety.PANIC.is_set():
                     return None
+                typed = KEYBOARD.enter_pressed()
+                if typed is not None:
+                    return typed  # a string: what was typed ("" if just Enter)
                 try:
                     block = q.get(timeout=0.5)
                 except queue.Empty:
@@ -75,7 +151,13 @@ class Ears:
                     return np.concatenate(chunks)
 
     def listen(self, timeout=None) -> str:
+        self.last_typed = False
         audio = self._record_utterance(timeout=timeout)
+        if isinstance(audio, str):  # Enter was pressed: type instead of talking
+            self.last_typed = True
+            text = audio or read_typed("Type your question (Enter to send): ")
+            KEYBOARD.flush()
+            return text
         if audio is None:
             return ""
         segments, _ = self.model.transcribe(audio, language="en", beam_size=1)
@@ -87,6 +169,8 @@ class Ears:
 
 class TypedEars:
     """Keyboard instead of microphone: handy for testing (python steward.py --text)."""
+
+    last_typed = True
 
     def listen(self, timeout=None) -> str:
         try:
