@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 TOP = ["Start Steward (Windows).bat", "Start Steward (Mac).command", "start-steward.sh"]
-APP = ["alfred.py", "brain.py", "config.py", "safety.py", "tools.py", "voice.py",
+APP = ["steward.py", "brain.py", "config.py", "safety.py", "tools.py", "voice.py",
        "requirements.txt", "README.md"]
 EXECUTABLE = {"Start Steward (Mac).command", "start-steward.sh"}
 
@@ -27,7 +27,7 @@ You need Python 3.10 or newer from https://www.python.org/downloads/
 
 The first start takes a few minutes while everything installs, and asks
 for your Claude API key once (get one at https://console.anthropic.com).
-After that it starts in seconds. Say "Alfred" to wake him.
+After that it starts in seconds. Say "Steward" to wake him.
 Press Ctrl+Shift+X at any time to stop him.
 
 The "app" folder holds the program itself. You don't need to open it.

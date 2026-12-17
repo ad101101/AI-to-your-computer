@@ -1,11 +1,11 @@
 """
 Safety: the panic stop and the "are you sure?" confirmations.
 
-- PANIC is a flag. When it is set, Alfred stops talking, stops running tools,
+- PANIC is a flag. When it is set, Steward stops talking, stops running tools,
   and drops whatever he was doing.
 - You can set it with the hotkey in config.py (Ctrl+Shift+X by default),
   by saying "stop", or by slamming the mouse into a screen corner while
-  Alfred is moving/typing (that one comes from pyautogui).
+  Steward is moving/typing (that one comes from pyautogui).
 """
 import re
 import threading
@@ -32,7 +32,7 @@ def confirm(question: str) -> bool:
 
 
 def panic(reason: str = "hotkey"):
-    print(f"\n[PANIC STOP] ({reason}) Alfred is stopping everything.")
+    print(f"\n[PANIC STOP] ({reason}) Steward is stopping everything.")
     PANIC.set()
 
 

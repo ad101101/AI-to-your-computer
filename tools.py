@@ -1,5 +1,5 @@
 """
-Alfred's hands: the things he can actually do on your computer.
+Steward's hands: the things he can actually do on your computer.
 
 How it works:
 1. TOOLS is a list of descriptions that we send to Claude, so it knows what it can ask for.

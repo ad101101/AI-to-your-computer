@@ -1,5 +1,5 @@
 """
-Alfred's ears (speech-to-text) and mouth (text-to-speech). Both run on your
+Steward's ears (speech-to-text) and mouth (text-to-speech). Both run on your
 computer for free: Whisper for listening, your system voice for speaking.
 """
 import platform
@@ -86,7 +86,7 @@ class Ears:
 
 
 class TypedEars:
-    """Keyboard instead of microphone: handy for testing (python alfred.py --text)."""
+    """Keyboard instead of microphone: handy for testing (python steward.py --text)."""
 
     def listen(self, timeout=None) -> str:
         try:
@@ -98,7 +98,7 @@ class TypedEars:
 # ==================================================================== MOUTH ===
 
 class Mouth:
-    """Speaks Alfred's replies.
+    """Speaks Steward's replies.
 
     First choice: edge-tts, Microsoft's natural online voices (free, no key).
     Backup: your computer's built-in voice, used automatically when you're
@@ -188,7 +188,7 @@ class Mouth:
         sd.wait()
 
     def say(self, text: str):
-        print(f"Alfred: {text}")
+        print(f"Steward: {text}")
         if self.silent or not text or safety.PANIC.is_set():
             return
         if self.edge_ok:

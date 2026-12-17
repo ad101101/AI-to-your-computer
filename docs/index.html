@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alfred voice butler</title>
-<meta name="claude:search" content="A landing page for Alfred, a voice assistant with a calm British butler persona that controls your computer: opening apps, searching the web, managing files, typing and adjusting volume. The page shows a demo video in a laptop on a silver tray, how the assistant works, example commands, safety features, a Download button with double-click setup steps, and running costs. Deep oxblood and silver styling, like a product website for a desktop app.">
+<title>Steward voice butler</title>
+<meta name="claude:search" content="A landing page for Steward, a voice assistant with a calm British butler persona that controls your computer: opening apps, searching the web, managing files, typing and adjusting volume. The page shows a demo video in a laptop on a silver tray, how the assistant works, example commands, safety features, a Download button with double-click setup steps, and running costs. Deep oxblood and silver styling, like a product website for a desktop app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -70,7 +70,7 @@ nav a:hover{color:var(--ink);background:var(--bg2)}
 .groups h3{color:var(--silver);font-size:24px}
 .say{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .say li{background:var(--bg2);border-radius:14px 14px 14px 4px;padding:12px 16px;font-size:16px}
-.say li:before{content:"“Alfred, ";color:var(--silver)}
+.say li:before{content:"“Steward, ";color:var(--silver)}
 .say li:after{content:"”";color:var(--silver)}
 
 /* safety */
@@ -119,9 +119,9 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
 </head>
 <body>
 <header><div class="in">
-  <a class="logo" href="#top" aria-label="Alfred, back to top">
+  <a class="logo" href="#top" aria-label="Steward, back to top">
     <svg width="34" height="20" viewBox="0 0 34 20" aria-hidden="true"><path d="M1 2 L14 8 L14 12 L1 18 Q-1 10 1 2Z M33 2 L20 8 L20 12 L33 18 Q35 10 33 2Z" fill="#c9d0d6"/><rect x="13" y="6.5" width="8" height="7" rx="2" fill="#fff1d6"/></svg>
-    Alfred</a>
+    Steward</a>
   <nav aria-label="Sections">
     <a href="#how">How it works</a>
     <a href="#commands" class="opt">What he does</a>
@@ -134,16 +134,16 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
 <section class="band"><div class="in hero">
   <div>
     <h1>A voice butler for your computer</h1>
-    <p class="lede">Say “Alfred, open Spotify” and it is done, followed by a calm spoken confirmation. Alfred listens on your own machine, thinks with Claude, and acts with real hands on your apps, files and keyboard.</p>
+    <p class="lede">Say “Steward, open Spotify” and it is done, followed by a calm spoken confirmation. Steward listens on your own machine, thinks with Claude, and acts with real hands on your apps, files and keyboard.</p>
     <div class="ctas">
-      <a class="btn main" href="download/Steward.zip" download><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Download Alfred</a>
+      <a class="btn main" href="download/Steward.zip" download><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Download Steward</a>
       <a class="btn" href="#setup">How to set up</a>
     </div>
     <p class="small">Free download for Windows, Mac and Linux. Listening and speaking are free; only the thinking costs a cent or two.</p>
   </div>
   <div class="stage">
     <div class="laptop">
-      <div class="lid"><video id="demo" src="demo.mp4" poster="poster.jpg" controls playsinline preload="metadata" aria-label="Alfred demo: a terminal conversation where Alfred tells the time, writes a shopping list and searches the web"></video></div>
+      <div class="lid"><video id="demo" src="demo.mp4" poster="poster.jpg" controls playsinline preload="metadata" aria-label="Steward demo: a terminal conversation where Steward tells the time, writes a shopping list and searches the web"></video></div>
       <div class="base"></div>
     </div>
     <svg class="tray" viewBox="0 0 700 120" preserveAspectRatio="none" aria-hidden="true">
@@ -157,7 +157,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
       <ellipse cx="350" cy="62" rx="300" ry="22" fill="#e3e7ea"/>
     </svg>
   </div>
-  <p class="small cap" style="grid-column:-2/-1;margin:-8px auto 0">Demo: the real Alfred code and tools running. Claude’s replies were scripted for this recording, and the voice here is a stand-in for the Aria voice.</p>
+  <p class="small cap" style="grid-column:-2/-1;margin:-8px auto 0">Demo: the real Steward code and tools running. Claude’s replies were scripted for this recording. The voice is the real Aria voice.</p>
 </div>
 </section>
 
@@ -169,14 +169,14 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
 
 <section class="band" id="commands"><div class="in">
   <h2>Things to ask him</h2>
-  <p class="lede">After he answers you have eight seconds to follow up without saying “Alfred” again. “Goodbye Alfred” sends him off duty.</p>
+  <p class="lede">After he answers you have eight seconds to follow up without saying “Steward” again. “Goodbye Steward” sends him off duty.</p>
   <div class="groups" id="groups"></div>
 </div></section>
 
 <section class="band deep" id="safety"><div class="in safe">
   <div>
     <h2>He stops the moment you say so</h2>
-    <p class="lede">Press the panic keys at any time and Alfred stops talking, stops acting and forgets the task at hand.</p>
+    <p class="lede">Press the panic keys at any time and Steward stops talking, stops acting and forgets the task at hand.</p>
     <div class="keys" aria-label="Control plus Shift plus X"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd></div>
     <p class="small">Saying “stop”, “cancel” or “that will be all” works too, and so does slamming the mouse into a screen corner while he is typing.</p>
   </div>
@@ -188,9 +188,9 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
 
 <section class="band" id="setup"><div class="in">
   <h2>Download, unzip, double-click</h2>
-  <p class="lede">The first start takes a few minutes while Alfred gets himself ready. After that he starts in seconds.</p>
+  <p class="lede">The first start takes a few minutes while Steward gets himself ready. After that he starts in seconds.</p>
   <div class="dlbox">
-    <a class="btn main big" href="download/Steward.zip" download><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Download Alfred</a>
+    <a class="btn main big" href="download/Steward.zip" download><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Download Steward</a>
     <span class="small">Steward.zip, about 20 KB. One download for Windows, Mac and Linux.</span>
   </div>
   <div class="setup" id="steps"></div>
@@ -201,7 +201,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
   <h2>Listening and speaking are free</h2>
   <p class="lede">Whisper runs on your computer and the Aria voice needs no key. Only Claude, the brain, is paid, per request. Set a monthly limit in the Claude Console to be safe.</p>
   <div class="costs" id="bars"></div>
-  <p class="small" style="margin-top:18px">Rough figures from the project’s own notes. Alfred clears his memory after 40 messages so each request stays small.</p>
+  <p class="small" style="margin-top:18px">Rough figures from the project’s own notes. Steward clears his memory after 40 messages so each request stays small.</p>
 </div></section>
 
 <section class="band" id="next"><div class="in">
@@ -211,8 +211,8 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
 </main>
 
 <footer class="band" style="padding-block:28px"><div class="in">
-  <a class="logo" href="#top" style="margin:0">Alfred</a>
-  <span class="small">Powered by Claude. Alfred is a fan homage, not affiliated with DC.</span>
+  <a class="logo" href="#top" style="margin:0">Steward</a>
+  <span class="small">Powered by Claude. Steward is a fan homage, not affiliated with DC.</span>
 </div></footer>
 
 <script>
@@ -223,8 +223,8 @@ brain:'<circle cx="32" cy="32" r="22" fill="none" stroke="#c9d0d6" stroke-width=
 hand:'<rect x="10" y="38" width="44" height="16" rx="4" fill="none" stroke="#c9d0d6" stroke-width="4"/><path d="M18 46h4M28 46h4M38 46h8" stroke="#fff1d6" stroke-width="3" stroke-linecap="round"/><path d="M26 30V12a4 4 0 018 0v14l10 2a5 5 0 014 6l-2 4" fill="none" stroke="#fff1d6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>',
 mouth:'<path d="M10 26h10l14-12v36L20 38H10z" fill="none" stroke="#c9d0d6" stroke-width="4" stroke-linejoin="round"/><path d="M42 24c4 4 4 12 0 16M48 18c8 8 8 20 0 28" fill="none" stroke="#fff1d6" stroke-width="3.5" stroke-linecap="round"/>'};
 const flow=[
-['ear','Ears','Whisper, on your computer','Listens for “Alfred” and turns what you say into text. Runs locally and costs nothing.'],
-['brain','Brain','Claude with Alfred’s manners','Decides what to do and what to say back: courteous, brief, with a dry wit used sparingly.'],
+['ear','Ears','Whisper, on your computer','Listens for “Steward” and turns what you say into text. Runs locally and costs nothing.'],
+['brain','Brain','Claude with Steward’s manners','Decides what to do and what to say back: courteous, brief, with a dry wit used sparingly.'],
 ['hand','Hands','15 tools on your machine','Opens apps and websites, searches, sets the volume, reads and writes files, types and presses keys.'],
 ['mouth','Mouth','Microsoft’s “Aria” voice','A natural, warm voice through edge-tts, with your system voice as a backup when you are offline.']];
 document.getElementById('flow').innerHTML=flow.map(f=>`<div class="step"><svg viewBox="0 0 64 64" aria-hidden="true">${ic[f[0]]}</svg><div class="rail"></div><b>${f[1]}</b><i>${f[2]}</i><p>${f[3]}</p></div>`).join('');
@@ -248,14 +248,14 @@ const easy=[
 ['Download with the button above and unzip it. On Windows, right-click the zip and choose Extract All. On a Mac, double-click it. You get a Steward folder.'],
 ['Open the Steward folder. The start files are right at the top: double-click the one for your computer.<div class="os"><div><b>Windows</b>Start Steward (Windows).bat</div><div><b>Mac</b>Start Steward (Mac).command<br><span class="small">First time: right-click it, choose Open, then Open again.</span></div><div><b>Linux</b>start-steward.sh, run from a terminal</div></div>'],
 ['The first time, paste your Claude API key when asked. Get one from <a href="https://console.anthropic.com">console.anthropic.com</a> under API Keys. It is saved in the folder so you only do this once.'],
-['On a Mac, allow the Terminal under Microphone and Accessibility in Privacy & Security when asked. Then say “Alfred, what time is it?”']];
+['On a Mac, allow the Terminal under Microphone and Accessibility in Privacy & Security when asked. Then say “Steward, what time is it?”']];
 document.getElementById('steps').innerHTML=easy.map(e=>`<div class="row"><div><p>${e[0]}</p></div></div>`).join('');
 const msteps=[
 ['Install Python 3.10 or newer from python.org. On Windows, tick “Add Python to PATH”.',null],
-['Open a terminal in the Alfred folder and install the parts.','python -m venv .venv\n.venv\\Scripts\\activate          # Windows\nsource .venv/bin/activate       # Mac / Linux\npip install -r requirements.txt'],
-['Give Alfred his brain: sign in with the ant CLI, or set an API key from the Claude Console.','ant auth login\n# or\nsetx ANTHROPIC_API_KEY "sk-ant-..."     # Windows\nexport ANTHROPIC_API_KEY="sk-ant-..."   # Mac / Linux'],
+['Open a terminal in the Steward folder and install the parts.','python -m venv .venv\n.venv\\Scripts\\activate          # Windows\nsource .venv/bin/activate       # Mac / Linux\npip install -r requirements.txt'],
+['Give Steward his brain: sign in with the ant CLI, or set an API key from the Claude Console.','ant auth login\n# or\nsetx ANTHROPIC_API_KEY "sk-ant-..."     # Windows\nexport ANTHROPIC_API_KEY="sk-ant-..."   # Mac / Linux'],
 ['On a Mac, allow your terminal under Microphone and Accessibility in Privacy & Security. On Linux, install espeak-ng and libportaudio2.',null],
-['Wake him. Try typing first, then switch to voice.','python alfred.py --text   # you type, he talks back\npython alfred.py          # full voice mode']];
+['Wake him. Try typing first, then switch to voice.','python steward.py --text   # you type, he talks back\npython steward.py          # full voice mode']];
 document.getElementById('msteps').innerHTML=msteps.map((s,i)=>`<div class="row"><div><p>${s[0]}</p>${s[1]?`<div class="code"><button type="button" id="copy${i}" data-i="${i}">Copy</button><pre><code></code></pre></div>`:''}</div></div>`).join('');
 msteps.forEach((s,i)=>{if(!s[1])return;const b=document.getElementById('copy'+i);b.nextElementSibling.firstChild.textContent=s[1];
 b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(s[1]);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}setTimeout(()=>b.textContent='Copy',1800)})});
@@ -263,7 +263,7 @@ b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(s[1
 const bars=[['Listening (Whisper)',0,'Free'],['Speaking (Aria voice)',0,'Free'],['Thinking, Claude Haiku 5.5',3,'About 40x cheaper'],['Thinking, Claude Opus 5.5 (default)',100,'About 1 to 2 cents per command']];
 document.getElementById('bars').innerHTML=bars.map(b=>`<div class="bar"><span>${b[0]}</span><div class="t"><div class="f${b[1]?'':' z'}" style="width:${b[1]}%">${b[2]}</div></div></div>`).join('');
 
-const next=[['A real wake word','So Whisper isn’t transcribing every sound in the room.'],['More tools','Media play and pause, window switching, reminders and calendar.'],['A richer voice','Optional ElevenLabs voice for an even more lifelike Alfred.'],['He sees the screen','Screenshot-based computer use, so he can look and click.']];
+const next=[['A real wake word','So Whisper isn’t transcribing every sound in the room.'],['More tools','Media play and pause, window switching, reminders and calendar.'],['A richer voice','Optional ElevenLabs voice for an even more lifelike Steward.'],['He sees the screen','Screenshot-based computer use, so he can look and click.']];
 document.getElementById('roadmap').innerHTML=next.map(n=>`<div><b>${n[0]}</b><p>${n[1]}</p></div>`).join('');
 }
 </script>
