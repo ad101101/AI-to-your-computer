@@ -84,6 +84,8 @@ Things to try: "open Notepad", "search the web for weather in London", "set the 
 
 After he answers you have 8 seconds to follow up without saying "Steward" again. Say "goodbye Steward" to quit.
 
+**Rather type?** In voice mode you can also just type your question in the Steward window and press Enter (no need to say "Steward"). Anything you type while Steward is talking or thinking is ignored.
+
 ## Safety
 
 - **Panic stop:** press **Ctrl+Shift+X** at any time. Steward stops talking, stops acting, and forgets the current task. Ctrl+C in the terminal also quits him.

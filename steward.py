@@ -83,6 +83,7 @@ def main():
         mouth.say(f"Good evening, {config.YOUR_TITLE}. What can I do for you?")
     else:
         mouth.say(f"Good evening, {config.YOUR_TITLE}. Just say my name when you need me.")
+        print("[tip] Rather type? Just type your question and press Enter. Keys pressed while Steward talks are ignored.")
 
     try:
         while True:
@@ -94,6 +95,8 @@ def main():
             if args.text:
                 cmd = find_command(heard)
                 cmd = heard if cmd is None else (cmd or heard)  # wake word optional when typing
+            elif ears.last_typed:
+                cmd = find_command(heard) or heard  # typed: no need to say "Steward"
             else:
                 cmd = find_command(heard)
                 if cmd is None:
