@@ -7,6 +7,7 @@ The "agent loop" in think() works like this:
   send the result back, and Claude continues. Repeat until Claude just talks.
 """
 import os
+import time
 
 import anthropic
 
@@ -131,8 +132,13 @@ class GeminiBrain:
         self.types = types
         # Reads GEMINI_API_KEY (or GOOGLE_API_KEY) from the environment.
         # v1beta is where Google's newest models and the "-latest" names live.
-        self.client = genai.Client(http_options=types.HttpOptions(api_version="v1beta"))
-        self.model = config.GEMINI_MODEL
+        # A request gives up after 30 seconds instead of hanging; we do our own retries below.
+        self.client = genai.Client(http_options=types.HttpOptions(
+            api_version="v1beta", timeout=30_000,
+            retry_options=types.HttpRetryOptions(attempts=1)))
+        self.model = self.home_model = config.GEMINI_MODEL
+        # steward.py sets this so Steward can say "one moment" out loud while retrying.
+        self.on_wait = lambda message: print(f"Steward: {message}")
         declarations = [
             types.FunctionDeclaration(name=t["name"], description=t["description"],
                                       parameters_json_schema=t["input_schema"])
@@ -148,34 +154,78 @@ class GeminiBrain:
     def reset(self):
         self.contents = []
 
-    def _switch_model(self) -> bool:
-        """The chosen model wasn't found. Ask Google which models this key can use and pick a Flash one."""
+    def _other_models(self, skip=()):
+        """Models this key can use for chat, best first: Flash, then Flash-Lite, newest version first."""
         try:
             names = [m.name.removeprefix("models/") for m in self.client.models.list()
                      if "generateContent" in (m.supported_actions or [])]
         except Exception as e:
             print(f"[gemini] Could not list models: {e}")
-            return False
-        names = [n for n in names if n != self.model]
+            return []
 
-        def score(n):  # prefer: flash, not lite/preview/experimental, newest version number
+        def score(n):
             import re
             version = [int(x) for x in re.findall(r"\d+", n)[:2]] or [0]
             return ("flash" in n, "lite" not in n, "preview" not in n and "exp" not in n,
-                    "image" not in n and "tts" not in n and "live" not in n, version)
+                    "image" not in n and "tts" not in n and "live" not in n and "audio" not in n,
+                    version)
 
-        candidates = sorted((n for n in names if n.startswith("gemini")), key=score, reverse=True)
+        good = [n for n in names if n.startswith("gemini") and n != self.model and n not in skip
+                and not any(w in n for w in ("image", "tts", "live", "audio", "embedding"))]
+        return sorted(good, key=score, reverse=True)
+
+    def _switch_model(self) -> bool:
+        """The chosen model wasn't found. Pick one this key can use."""
+        candidates = self._other_models()
         if not candidates:
             return False
         print(f"[gemini] Model {self.model} not available; switching to {candidates[0]}.")
+        self.home_model = candidates[0]
         print(f"[gemini] (To make this permanent, set GEMINI_MODEL = \"{candidates[0]}\" in config.py.)")
         self.model = candidates[0]
         return True
+
+    def _generate(self):
+        """Ask Gemini, riding out "high demand" (503) and timeouts:
+        retry once, then move to other free models (e.g. Flash-Lite). Raises if all fail."""
+        from google.genai import errors
+
+        attempts, busy_models = 0, {self.model}
+        while True:
+            try:
+                return self.client.models.generate_content(
+                    model=self.model, contents=self.contents, config=self.config)
+            except errors.ClientError:
+                raise
+            except Exception as e:  # 5xx from Google, or a timeout / dropped connection
+                code = getattr(e, "code", None)
+                is_busy = isinstance(e, errors.ServerError) or "timeout" in type(e).__name__.lower() \
+                    or "timed out" in str(e).lower()
+                if not is_busy or safety.PANIC.is_set():
+                    raise
+                attempts += 1
+                print(f"[gemini] {self.model} busy ({code or type(e).__name__}), attempt {attempts}.")
+                if attempts == 1:
+                    self.on_wait("One moment, sir. Google is rather busy.")
+                    time.sleep(2)
+                    continue
+                if attempts > 4:
+                    raise
+                others = [m for m in self._other_models(skip=busy_models)]
+                if not others:
+                    if attempts > 2:
+                        raise
+                    time.sleep(4)
+                    continue
+                print(f"[gemini] Trying {others[0]} instead.")
+                self.model = others[0]
+                busy_models.add(self.model)
 
     def think(self, user_text: str) -> str:
         from google.genai import errors
 
         types = self.types
+        self.model = self.home_model  # go back to the main model if we fell back last time
         if len(self.contents) >= config.MAX_HISTORY_MESSAGES:
             self.reset()
         self.contents.append(types.Content(role="user", parts=[types.Part(text=user_text)]))
@@ -186,13 +236,12 @@ class GeminiBrain:
                 self.reset()
                 return "Stopping at once, sir."
             try:
-                response = self.client.models.generate_content(
-                    model=self.model, contents=self.contents, config=self.config)
+                response = self._generate()
             except errors.ClientError as e:
                 if e.code == 404 and self._switch_model():
                     continue  # the model name didn't exist; try again with one that does
                 print(f"[gemini error] {e.code}: {e.message}")
-                self.contents.pop()
+                self.reset()
                 if e.code == 429:
                     return ("I've used up my free thinking for the moment, sir. "
                             "Google's free tier has a limit per minute and per day; try again shortly.")
@@ -202,11 +251,11 @@ class GeminiBrain:
             except errors.APIError as e:
                 print(f"[gemini error] {e.code}: {e.message}")
                 self.reset()
-                return "Google's servers seem to be having a moment, sir. Please try again."
-            except Exception as e:  # network trouble and the like
+                return "Google's free servers are swamped at the moment, sir. Do try again in a minute."
+            except Exception as e:  # network trouble, or every retry timed out
                 print(f"[gemini error] {type(e).__name__}: {e}")
-                self.contents.pop()
-                return "I seem to have lost the connection to the internet, sir."
+                self.reset()
+                return "I couldn't get an answer from Google just now, sir. Please check the internet and try again."
 
             if not response.candidates or response.candidates[0].content is None:
                 self.reset()

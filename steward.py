@@ -48,6 +48,8 @@ def main():
     mouth = Mouth(silent=args.quiet)
     ears = TypedEars() if args.text else Ears()
     brain = make_brain()
+    if hasattr(brain, "on_wait"):
+        brain.on_wait = mouth.say  # "One moment, sir" while Google is busy
 
     def ask_yes_no(question: str) -> bool:
         if safety.PANIC.is_set():
