@@ -18,7 +18,7 @@ call ".venv\Scripts\activate.bat"
 
 if exist ".venv\steward-installed.txt" goto installed
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python install_deps.py
 if errorlevel 1 goto fail
 echo done> ".venv\steward-installed.txt"
 :installed
