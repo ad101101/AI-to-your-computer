@@ -1,13 +1,13 @@
 <h1 align="center">Steward</h1>
 
 <p align="center">
-  <a href="https://alfred-butler.pages.dev/">
+  <a href="https://steward-ai.codeswap.workers.dev/">
     <img src="https://img.shields.io/badge/%E2%96%B6%20Open%20the%20Steward%20website-2a0b11?style=for-the-badge&labelColor=8a1c2b" alt="Open the Steward website" height="48">
   </a>
 </p>
 
 <p align="center">
-  <a href="https://alfred-butler.pages.dev/">
+  <a href="https://steward-ai.codeswap.workers.dev/">
     <img src="Steward%20website%20screenshot.png" alt="Steward website: click to open" width="100%">
   </a>
 </p>
