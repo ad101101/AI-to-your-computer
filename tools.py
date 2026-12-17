@@ -14,7 +14,6 @@ import os
 import platform
 import shutil
 import subprocess
-import time
 import urllib.parse
 import webbrowser
 from pathlib import Path
@@ -44,6 +43,79 @@ def _safe_path(path: str) -> Path:
     raise PermissionError(f"{p} is outside the folders I'm allowed to touch (see ALLOWED_FOLDERS in config.py).")
 
 
+# ------------------------------------------------------- Windows app finder ---
+# Windows keeps a list of every app in the Start menu, Microsoft Store apps included.
+# We ask PowerShell for that list once, find the best match, and launch it the
+# same way clicking it in the Start menu would.
+
+_win_apps = None  # list of (name, app_id)
+
+# Words people say that differ from the app's real name.
+_ALIASES = {
+    "chrome": "google chrome", "edge": "microsoft edge", "word": "word", "excel": "excel",
+    "file explorer": "file explorer", "explorer": "file explorer", "files": "file explorer",
+    "settings": "settings", "calculator": "calculator", "notepad": "notepad",
+    "store": "microsoft store", "teams": "microsoft teams", "vs code": "visual studio code",
+    "vscode": "visual studio code", "terminal": "terminal", "command prompt": "command prompt",
+}
+
+
+def _windows_app_list(refresh=False):
+    global _win_apps
+    if _win_apps is None or refresh:
+        cmd = ["powershell", "-NoProfile", "-Command",
+               "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
+               "Get-StartApps | ForEach-Object { $_.Name + [char]9 + $_.AppID }"]
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                                 timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+        except Exception as e:
+            print(f"  [open_app] Could not read the Start menu list: {e}")
+            out = ""
+        _win_apps = [tuple(line.split("\t", 1)) for line in out.splitlines() if "\t" in line]
+    return _win_apps
+
+
+def _best_app_match(name, apps):
+    """Pick the app whose name matches best. Returns (name, app_id) or None."""
+    import difflib
+
+    want = name.lower().strip()
+    want = _ALIASES.get(want, want)
+    names = [a[0].lower() for a in apps]
+    for i, n in enumerate(names):  # 1. exact
+        if n == want:
+            return apps[i]
+    starts = [i for i, n in enumerate(names) if n.startswith(want)]  # 2. "spotify" -> "Spotify Music"
+    if starts:
+        return apps[min(starts, key=lambda i: len(names[i]))]
+    words = [i for i, n in enumerate(names) if want in n.split() or want in n]  # 3. "chrome" -> "Google Chrome"
+    if words:
+        return apps[min(words, key=lambda i: len(names[i]))]
+    inside = [i for i, n in enumerate(names) if len(n) >= 4 and n in want]  # "spotify music" -> "Spotify"
+    if inside:
+        return apps[max(inside, key=lambda i: len(names[i]))]
+    close = difflib.get_close_matches(want, names, n=1, cutoff=0.75)  # 4. small typos / mishearing
+    return apps[names.index(close[0])] if close else None
+
+
+def _open_app_windows(name):
+    match = _best_app_match(name, _windows_app_list())
+    if match is None:
+        match = _best_app_match(name, _windows_app_list(refresh=True))  # maybe it was just installed
+    if match:
+        app_name, app_id = match
+        # Works for normal programs and Microsoft Store apps alike.
+        subprocess.Popen(["explorer.exe", f"shell:AppsFolder\\{app_id}"])
+        return f"Opened {app_name}."
+    # Last try: things Windows knows by command name (notepad, mspaint, calc, chrome...).
+    r = subprocess.run(["cmd", "/c", "start", "", name], capture_output=True, text=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if r.returncode == 0:
+        return f"Opened {name}."
+    return f"Could not find an app called {name} in the Start menu. Is it installed?"
+
+
 # ------------------------------------------------------------------ tools ---
 
 def get_time():
@@ -58,15 +130,7 @@ def open_app(name: str):
             return f"Could not open {name}: {r.stderr.strip()}"
         return f"Opened {name}."
     if SYSTEM == "Windows":
-        # Same as pressing the Windows key, typing the app name and pressing Enter.
-        # This finds almost anything in the Start menu.
-        gui = _pyautogui()
-        gui.press("win")
-        time.sleep(0.6)
-        gui.write(name, interval=0.03)
-        time.sleep(0.8)
-        gui.press("enter")
-        return f"Asked Windows to open {name}."
+        return _open_app_windows(name)
     # Linux
     exe = shutil.which(name.lower()) or shutil.which(name.lower().replace(" ", "-"))
     if exe:
