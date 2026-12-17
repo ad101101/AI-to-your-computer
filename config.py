@@ -2,12 +2,23 @@
 Steward's settings. Change things here, not in the other files.
 """
 
-# --- The brain (Claude API) -------------------------------------------------
+# --- The brain ---------------------------------------------------------------
+# Which AI does Steward's thinking:
+#   "gemini" = Google Gemini. Free key from https://aistudio.google.com/apikey , with
+#              daily limits. On the free tier Google may use your requests to improve its products.
+#   "claude" = Anthropic's Claude. Paid per request (about 1 to 2 cents a command), smartest.
+#   "auto"   = Gemini if you only gave a Gemini key, otherwise Claude.
+BRAIN = "auto"
+
+# Gemini model. "gemini-flash-latest" always points to Google's newest Flash model.
+GEMINI_MODEL = "gemini-flash-latest"
+
+# Claude model, used when BRAIN is "claude".
 # claude-opus-5-5 is the smartest. If you want to spend much less money,
 # change this to "claude-haiku-5-5" (about 40x cheaper per word).
 MODEL = "claude-opus-5-5"
 
-# How hard Claude thinks before answering: "low", "medium", "high".
+# How hard Claude thinks (Claude only) before answering: "low", "medium", "high".
 # "low" is fastest and cheapest, and plenty for opening apps and chatting.
 EFFORT = "low"
 

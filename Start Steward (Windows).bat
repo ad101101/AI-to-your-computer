@@ -24,11 +24,31 @@ echo done> ".venv\steward-installed.txt"
 :installed
 
 if defined ANTHROPIC_API_KEY goto run
+if defined GEMINI_API_KEY goto run
+if exist "gemini_key.txt" set /p GEMINI_API_KEY=<"gemini_key.txt"
+if defined GEMINI_API_KEY goto run
 if exist "api_key.txt" set /p ANTHROPIC_API_KEY=<"api_key.txt"
 if defined ANTHROPIC_API_KEY goto run
+
 echo.
-echo Steward needs a Claude API key for his brain.
-echo Get one at https://console.anthropic.com  (API Keys, then Create Key).
+echo Steward needs a brain. Pick one (you only do this once):
+echo   1 = Google Gemini: FREE key, daily limits. Google may use your requests to improve its products.
+echo   2 = Claude: paid, about 1 to 2 cents a command, the smartest.
+choice /c 12 /n /m "Press 1 or 2: "
+if errorlevel 2 goto claudekey
+
+:geminikey
+echo.
+echo Opening Google AI Studio. Sign in with Google, click "Create API key", and copy it.
+start "" "https://aistudio.google.com/apikey"
+set /p GEMINI_API_KEY=Paste your Gemini key here and press Enter: 
+if not defined GEMINI_API_KEY goto geminikey
+>"gemini_key.txt" echo %GEMINI_API_KEY%
+goto run
+
+:claudekey
+echo.
+echo Get a Claude key at https://console.anthropic.com  (API Keys, then Create Key).
 echo Paste it below and press Enter. It is saved in api_key.txt in this folder.
 echo (Signed in with "ant auth login" instead? Just press Enter.)
 set /p ANTHROPIC_API_KEY=API key: 

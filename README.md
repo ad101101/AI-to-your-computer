@@ -27,7 +27,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
  your voice ──► EARS (Whisper, on your computer, free)
                   │  text
                   ▼
-               BRAIN (Claude API + Steward personality)  ◄──► HANDS (tools.py: apps, files, volume, typing)
+               BRAIN (Gemini free or Claude + Steward personality)  ◄──► HANDS (tools.py: apps, files, volume, typing)
                   │  reply text                                   risky ones ask you first
                   ▼
                MOUTH (edge-tts "Aria" voice, free; built-in voice when offline)
@@ -37,7 +37,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 |---|---|
 | `steward.py` | The main loop: listen for "Steward", think, act, speak. Start here. |
 | `voice.py` | Ears (microphone + Whisper) and mouth (edge-tts, with your system voice as backup). |
-| `brain.py` | Talks to Claude. Contains Steward's personality and the tool loop. |
+| `brain.py` | Talks to the AI (Google Gemini or Claude). Contains Steward's personality and the tool loop. |
 | `tools.py` | Everything Steward can do on your computer. Add new abilities here. |
 | `safety.py` | Panic stop and yes/no confirmations. |
 | `config.py` | Settings you can change: model, your title, sensitivity, hotkey. |
@@ -46,7 +46,11 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 
 1. Install Python 3.10 or newer from python.org (Windows: tick "Add Python to PATH").
 2. Double-click **Start Steward (Windows).bat**, or **Start Steward (Mac).command** on a Mac (first time: right-click, Open). On Linux run `./start-steward.sh`.
-3. The first run installs everything (a few minutes) and asks for your Claude API key once. It is saved in `api_key.txt` next to the app, which git ignores.
+3. The first run installs everything (a few minutes) and asks you to pick a brain, once:
+   - **1 = Google Gemini (free).** It opens [aistudio.google.com/apikey](https://aistudio.google.com/apikey): sign in with Google, click *Create API key*, paste it in. Saved in `gemini_key.txt`.
+   - **2 = Claude (paid, smartest).** Paste a key from console.anthropic.com. Saved in `api_key.txt`.
+
+   Both files stay next to the app and git ignores them. To switch later, delete the file and start again.
 
 The website's Download button serves `docs/download/Steward.zip`. After changing the app, run `python build_download.py` to rebuild it.
 
@@ -62,7 +66,7 @@ The website's Download button serves `docs/download/Steward.zip`. After changing
    pip install -r requirements.txt
    ```
    Linux only: also run `sudo apt install espeak-ng libportaudio2`.
-4. **Give Steward his brain.** Easiest: install the `ant` CLI and run `ant auth login` (it signs you in through the browser, no key to copy). Or create an API key at console.anthropic.com → API Keys, then:
+4. **Give Steward his brain.** Free option: get a Gemini key at aistudio.google.com/apikey, then `setx GEMINI_API_KEY "..."` (Windows) or `export GEMINI_API_KEY="..."` (Mac / Linux). For Claude, easiest: install the `ant` CLI and run `ant auth login` (it signs you in through the browser, no key to copy). Or create an API key at console.anthropic.com → API Keys, then:
    ```
    setx ANTHROPIC_API_KEY "sk-ant-..."      (Windows, then open a new terminal)
    export ANTHROPIC_API_KEY="sk-ant-..."    (Mac / Linux)
@@ -89,8 +93,9 @@ After he answers you have 8 seconds to follow up without saying "Steward" again.
 
 ## Costs
 
-Listening (Whisper) and speaking (edge-tts, no key needed) are free. Only the brain costs money, per request.
-- Default is Claude Opus 5.5 at "low" effort: roughly a cent or two per command.
+Listening (Whisper) and speaking (edge-tts, no key needed) are free. The brain can be free too.
+- **Google Gemini: free.** The free tier has per-minute and per-day limits (check yours at aistudio.google.com/rate-limit). If Steward says he's used up his free thinking, wait a minute or until tomorrow. On the free tier, Google may use what you send to improve its products and people may review it, so don't ask about anything private. Model: `gemini-flash-latest` (change `GEMINI_MODEL` in `config.py`).
+- **Claude: paid.** Default is Claude Opus 5.5 at "low" effort: roughly a cent or two per command.
 - For much cheaper, set `MODEL = "claude-haiku-5-5"` in `config.py` (about 40x cheaper; fine for simple commands).
 - Steward clears his memory after 40 messages so requests stay small. Set a monthly limit in the Claude Console to be safe.
 - Opus and Sonnet models use Anthropic's automatic "refusal fallback": if the model declines something, another model tries once. Remove the two `fallbacks` lines in `brain.py` if you don't want that.
@@ -102,7 +107,8 @@ Listening (Whisper) and speaking (edge-tts, no key needed) are free. Only the br
 - **Slow to understand:** use `WHISPER_MODEL = "tiny.en"`.
 - **Robotic voice instead of Aria:** edge-tts needs internet. The terminal shows `[mouth] edge-tts failed (...)` with the reason. To always use the offline voice, set `VOICE_ENGINE = "system"` in `config.py`.
 - **Try other voices:** run `edge-tts --list-voices`, then set `EDGE_VOICE` in `config.py` (e.g. `en-GB-ThomasNeural`).
-- **"API key appears to be missing":** step 4 above, then open a new terminal.
+- **"API key appears to be missing":** step 4 above, then open a new terminal. Using the start file? Delete `gemini_key.txt` or `api_key.txt` and start again to re-enter it.
+- **"Used up my free thinking":** you hit Gemini's free limit. Wait a minute (or until midnight Pacific time for the daily limit), or switch to Claude.
 
 ## What's next (planned)
 
