@@ -63,7 +63,7 @@ The website's Download button serves `docs/download/Steward.zip`. After changing
    python -m venv .venv
    .venv\Scripts\activate        (Windows)
    source .venv/bin/activate     (Mac / Linux)
-   pip install -r requirements.txt
+   python install_deps.py
    ```
    Linux only: also run `sudo apt install espeak-ng libportaudio2`.
 4. **Give Steward his brain.** Free option: get a Gemini key at aistudio.google.com/apikey, then `setx GEMINI_API_KEY "..."` (Windows) or `export GEMINI_API_KEY="..."` (Mac / Linux). For Claude, easiest: install the `ant` CLI and run `ant auth login` (it signs you in through the browser, no key to copy). Or create an API key at console.anthropic.com → API Keys, then:
