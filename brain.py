@@ -130,7 +130,9 @@ class GeminiBrain:
 
         self.types = types
         # Reads GEMINI_API_KEY (or GOOGLE_API_KEY) from the environment.
-        self.client = genai.Client()
+        # v1beta is where Google's newest models and the "-latest" names live.
+        self.client = genai.Client(http_options=types.HttpOptions(api_version="v1beta"))
+        self.model = config.GEMINI_MODEL
         declarations = [
             types.FunctionDeclaration(name=t["name"], description=t["description"],
                                       parameters_json_schema=t["input_schema"])
@@ -145,6 +147,30 @@ class GeminiBrain:
 
     def reset(self):
         self.contents = []
+
+    def _switch_model(self) -> bool:
+        """The chosen model wasn't found. Ask Google which models this key can use and pick a Flash one."""
+        try:
+            names = [m.name.removeprefix("models/") for m in self.client.models.list()
+                     if "generateContent" in (m.supported_actions or [])]
+        except Exception as e:
+            print(f"[gemini] Could not list models: {e}")
+            return False
+        names = [n for n in names if n != self.model]
+
+        def score(n):  # prefer: flash, not lite/preview/experimental, newest version number
+            import re
+            version = [int(x) for x in re.findall(r"\d+", n)[:2]] or [0]
+            return ("flash" in n, "lite" not in n, "preview" not in n and "exp" not in n,
+                    "image" not in n and "tts" not in n and "live" not in n, version)
+
+        candidates = sorted((n for n in names if n.startswith("gemini")), key=score, reverse=True)
+        if not candidates:
+            return False
+        print(f"[gemini] Model {self.model} not available; switching to {candidates[0]}.")
+        print(f"[gemini] (To make this permanent, set GEMINI_MODEL = \"{candidates[0]}\" in config.py.)")
+        self.model = candidates[0]
+        return True
 
     def think(self, user_text: str) -> str:
         from google.genai import errors
@@ -161,8 +187,10 @@ class GeminiBrain:
                 return "Stopping at once, sir."
             try:
                 response = self.client.models.generate_content(
-                    model=config.GEMINI_MODEL, contents=self.contents, config=self.config)
+                    model=self.model, contents=self.contents, config=self.config)
             except errors.ClientError as e:
+                if e.code == 404 and self._switch_model():
+                    continue  # the model name didn't exist; try again with one that does
                 print(f"[gemini error] {e.code}: {e.message}")
                 self.contents.pop()
                 if e.code == 429:
