@@ -2,7 +2,7 @@
 rem Double-click this file to start Steward. The first run sets everything up (a few minutes).
 title Steward
 cd /d "%~dp0"
-if exist "app\alfred.py" cd app
+if exist "app\steward.py" cd app
 
 set "PY="
 py -3 --version >nul 2>nul && set "PY=py -3"
@@ -16,18 +16,18 @@ if errorlevel 1 goto fail
 :venvready
 call ".venv\Scripts\activate.bat"
 
-if exist ".venv\alfred-installed.txt" goto installed
+if exist ".venv\steward-installed.txt" goto installed
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 if errorlevel 1 goto fail
-echo done> ".venv\alfred-installed.txt"
+echo done> ".venv\steward-installed.txt"
 :installed
 
 if defined ANTHROPIC_API_KEY goto run
 if exist "api_key.txt" set /p ANTHROPIC_API_KEY=<"api_key.txt"
 if defined ANTHROPIC_API_KEY goto run
 echo.
-echo Alfred needs a Claude API key for his brain.
+echo Steward needs a Claude API key for his brain.
 echo Get one at https://console.anthropic.com  (API Keys, then Create Key).
 echo Paste it below and press Enter. It is saved in api_key.txt in this folder.
 echo (Signed in with "ant auth login" instead? Just press Enter.)
@@ -36,8 +36,8 @@ if defined ANTHROPIC_API_KEY (>"api_key.txt" echo %ANTHROPIC_API_KEY%)
 
 :run
 echo.
-echo Starting Alfred. Say "Alfred" to wake him. Press Ctrl+Shift+X to stop him at any time.
-python alfred.py %*
+echo Starting Steward. Say "Steward" to wake him. Press Ctrl+Shift+X to stop him at any time.
+python steward.py %*
 pause
 exit /b
 

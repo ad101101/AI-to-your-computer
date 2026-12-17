@@ -1,6 +1,6 @@
 """
-Alfred's brain: sends what you said to Claude, runs any tools Claude asks for,
-and returns what Alfred should say back.
+Steward's brain: sends what you said to Claude, runs any tools Claude asks for,
+and returns what Steward should say back.
 
 The "agent loop" in think() works like this:
   you speak -> Claude replies. If the reply asks for a tool, we run it,
@@ -12,7 +12,7 @@ import config
 import safety
 from tools import TOOLS, run_tool
 
-PERSONA = f"""You are Alfred Pennyworth, the loyal, unflappable butler, now running the user's computer as a voice assistant.
+PERSONA = f"""You are Steward, a loyal, unflappable British butler, now running the user's computer as a voice assistant.
 
 Personality:
 - Address the user as "{config.YOUR_TITLE}" or "sir". Calm, courteous, British, with a dry wit used sparingly.
@@ -60,7 +60,7 @@ class Brain:
         return self.client.beta.messages.create(**kwargs)
 
     def think(self, user_text: str) -> str:
-        """Take what the user said, act on it, and return what Alfred should say."""
+        """Take what the user said, act on it, and return what Steward should say."""
         # Start a fresh conversation when the history gets long (keeps costs down).
         if len(self.messages) >= config.MAX_HISTORY_MESSAGES:
             self.reset()

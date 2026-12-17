@@ -1,9 +1,9 @@
 """
-Alfred, your voice butler. Start him with:
+Steward, your voice butler. Start him with:
 
-    python alfred.py            # talk to him (say "Alfred, ...")
-    python alfred.py --text     # type instead of talking (good for testing)
-    python alfred.py --text --quiet   # type, and he answers in text only
+    python steward.py            # talk to him (say "Steward, ...")
+    python steward.py --text     # type instead of talking (good for testing)
+    python steward.py --text --quiet   # type, and he answers in text only
 
 Panic stop: Ctrl+Shift+X (or say "stop", or Ctrl+C in this window).
 """
@@ -33,11 +33,11 @@ def is_stop(cmd: str) -> bool:
 
 def is_goodbye(cmd: str) -> bool:
     c = cmd.lower()
-    return any(p in c for p in ("goodbye", "good bye", "shut down alfred", "go to sleep"))
+    return any(p in c for p in ("goodbye", "good bye", "shut down steward", "go to sleep"))
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Alfred, your voice butler")
+    parser = argparse.ArgumentParser(description="Steward, your voice butler")
     parser.add_argument("--text", action="store_true", help="type instead of speaking")
     parser.add_argument("--quiet", action="store_true", help="no spoken voice, text only")
     args = parser.parse_args()
@@ -61,7 +61,7 @@ def main():
     safety.set_confirm_function(ask_yes_no)
 
     def handle(cmd: str) -> bool:
-        """Deal with one command. Returns False when Alfred should shut down."""
+        """Deal with one command. Returns False when Steward should shut down."""
         if is_goodbye(cmd):
             mouth.say(f"Very good, {config.YOUR_TITLE}. I'll be here if you need me.")
             return False
@@ -73,7 +73,7 @@ def main():
         if safety.PANIC.is_set():
             brain.reset()
             safety.PANIC.clear()
-            print("[safety] Panic stop handled. Alfred is idle again.")
+            print("[safety] Panic stop handled. Steward is idle again.")
             mouth.say("Stopped, sir.")
             return True
         mouth.say(reply)
@@ -97,7 +97,7 @@ def main():
             else:
                 cmd = find_command(heard)
                 if cmd is None:
-                    continue  # not talking to Alfred
+                    continue  # not talking to Steward
                 if cmd == "":
                     mouth.say("Yes, sir?")
                     cmd = ears.listen(timeout=8)
@@ -118,7 +118,7 @@ def main():
                 if not handle(follow):
                     return
     except KeyboardInterrupt:
-        print("\n[Ctrl+C] Alfred signing off.")
+        print("\n[Ctrl+C] Steward signing off.")
         sys.exit(0)
 
 

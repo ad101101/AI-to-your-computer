@@ -1,14 +1,14 @@
-<h1 align="center">Alfred</h1>
+<h1 align="center">Steward</h1>
 
 <p align="center">
   <a href="https://alfred-butler.pages.dev/">
-    <img src="https://img.shields.io/badge/%E2%96%B6%20Open%20the%20Alfred%20website-2a0b11?style=for-the-badge&labelColor=8a1c2b" alt="Open the Alfred website" height="48">
+    <img src="https://img.shields.io/badge/%E2%96%B6%20Open%20the%20Steward%20website-2a0b11?style=for-the-badge&labelColor=8a1c2b" alt="Open the Steward website" height="48">
   </a>
 </p>
 
 <p align="center">
   <a href="https://alfred-butler.pages.dev/">
-    <img src="Alfred%20website%20screenshot.png" alt="Alfred website: click to open" width="100%">
+    <img src="Steward%20website%20screenshot.png" alt="Steward website: click to open" width="100%">
   </a>
 </p>
 
@@ -16,10 +16,10 @@
 
 ---
 
-## What is Alfred?
+## What is Steward?
 
-**Alfred** is your voice butler for your computer.
-Say "Alfred, open Spotify" and he does it, then tells you so in a calm, natural voice (Microsoft's "Aria" voice via edge-tts, free).
+**Steward** is your voice butler for your computer.
+Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural voice (Microsoft's "Aria" voice via edge-tts, free).
 
 ## How it fits together
 
@@ -27,7 +27,7 @@ Say "Alfred, open Spotify" and he does it, then tells you so in a calm, natural 
  your voice ──► EARS (Whisper, on your computer, free)
                   │  text
                   ▼
-               BRAIN (Claude API + Alfred personality)  ◄──► HANDS (tools.py: apps, files, volume, typing)
+               BRAIN (Claude API + Steward personality)  ◄──► HANDS (tools.py: apps, files, volume, typing)
                   │  reply text                                   risky ones ask you first
                   ▼
                MOUTH (edge-tts "Aria" voice, free; built-in voice when offline)
@@ -35,10 +35,10 @@ Say "Alfred, open Spotify" and he does it, then tells you so in a calm, natural 
 
 | File | What it does |
 |---|---|
-| `alfred.py` | The main loop: listen for "Alfred", think, act, speak. Start here. |
+| `steward.py` | The main loop: listen for "Steward", think, act, speak. Start here. |
 | `voice.py` | Ears (microphone + Whisper) and mouth (edge-tts, with your system voice as backup). |
-| `brain.py` | Talks to Claude. Contains Alfred's personality and the tool loop. |
-| `tools.py` | Everything Alfred can do on your computer. Add new abilities here. |
+| `brain.py` | Talks to Claude. Contains Steward's personality and the tool loop. |
+| `tools.py` | Everything Steward can do on your computer. Add new abilities here. |
 | `safety.py` | Panic stop and yes/no confirmations. |
 | `config.py` | Settings you can change: model, your title, sensitivity, hotkey. |
 
@@ -62,7 +62,7 @@ The website's Download button serves `docs/download/Steward.zip`. After changing
    pip install -r requirements.txt
    ```
    Linux only: also run `sudo apt install espeak-ng libportaudio2`.
-4. **Give Alfred his brain.** Easiest: install the `ant` CLI and run `ant auth login` (it signs you in through the browser, no key to copy). Or create an API key at console.anthropic.com → API Keys, then:
+4. **Give Steward his brain.** Easiest: install the `ant` CLI and run `ant auth login` (it signs you in through the browser, no key to copy). Or create an API key at console.anthropic.com → API Keys, then:
    ```
    setx ANTHROPIC_API_KEY "sk-ant-..."      (Windows, then open a new terminal)
    export ANTHROPIC_API_KEY="sk-ant-..."    (Mac / Linux)
@@ -72,17 +72,17 @@ The website's Download button serves `docs/download/Steward.zip`. After changing
 ## Running him
 
 ```
-python alfred.py --text     # try this first: you type, he talks back and acts
-python alfred.py            # full voice mode: say "Alfred, what time is it?"
+python steward.py --text     # try this first: you type, he talks back and acts
+python steward.py            # full voice mode: say "Steward, what time is it?"
 ```
 
 Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world".
 
-After he answers you have 8 seconds to follow up without saying "Alfred" again. Say "goodbye Alfred" to quit.
+After he answers you have 8 seconds to follow up without saying "Steward" again. Say "goodbye Steward" to quit.
 
 ## Safety
 
-- **Panic stop:** press **Ctrl+Shift+X** at any time. Alfred stops talking, stops acting, and forgets the current task. Ctrl+C in the terminal also quits him.
+- **Panic stop:** press **Ctrl+Shift+X** at any time. Steward stops talking, stops acting, and forgets the current task. Ctrl+C in the terminal also quits him.
 - While he is moving the mouse or typing, slamming the mouse into a screen corner aborts too.
 - He **asks first** before deleting (files go to the Recycle Bin, not gone forever), overwriting a file, pressing Enter, or sending, posting, or buying anything. Only a clear "yes" counts; anything else is a no.
 - File tools only work inside your home folder (change `ALLOWED_FOLDERS` in `config.py`).
@@ -92,13 +92,13 @@ After he answers you have 8 seconds to follow up without saying "Alfred" again. 
 Listening (Whisper) and speaking (edge-tts, no key needed) are free. Only the brain costs money, per request.
 - Default is Claude Opus 5.5 at "low" effort: roughly a cent or two per command.
 - For much cheaper, set `MODEL = "claude-haiku-5-5"` in `config.py` (about 40x cheaper; fine for simple commands).
-- Alfred clears his memory after 40 messages so requests stay small. Set a monthly limit in the Claude Console to be safe.
+- Steward clears his memory after 40 messages so requests stay small. Set a monthly limit in the Claude Console to be safe.
 - Opus and Sonnet models use Anthropic's automatic "refusal fallback": if the model declines something, another model tries once. Remove the two `fallbacks` lines in `brain.py` if you don't want that.
 
 ## If something goes wrong
 
 - **He doesn't hear you:** lower `SPEECH_SENSITIVITY` in `config.py` (e.g. 1.5). **He reacts to noise:** raise it (e.g. 3.0).
-- **He mishears "Alfred":** add the word Whisper hears to `WAKE_WORDS` (it prints what it heard as `You: ...`).
+- **He mishears "Steward":** add the word Whisper hears to `WAKE_WORDS` (it prints what it heard as `You: ...`).
 - **Slow to understand:** use `WHISPER_MODEL = "tiny.en"`.
 - **Robotic voice instead of Aria:** edge-tts needs internet. The terminal shows `[mouth] edge-tts failed (...)` with the reason. To always use the offline voice, set `VOICE_ENGINE = "system"` in `config.py`.
 - **Try other voices:** run `edge-tts --list-voices`, then set `EDGE_VOICE` in `config.py` (e.g. `en-GB-ThomasNeural`).
@@ -108,5 +108,5 @@ Listening (Whisper) and speaking (edge-tts, no key needed) are free. Only the br
 
 1. A proper wake-word detector so Whisper isn't running on every sound.
 2. More tools: media play/pause, window switching, reminders, calendar.
-3. Optional ElevenLabs voice for an even more realistic Alfred (paid).
+3. Optional ElevenLabs voice for an even more realistic Steward (paid).
 4. Screenshot-based computer use, so he can see the screen and click things.
