@@ -4,3 +4,5 @@ __pycache__/
 .env
 api_key.txt
 gemini_key.txt
+groq_key.txt
+groq_skip.txt

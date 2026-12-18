@@ -19,7 +19,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TOP = HERE.parent if HERE.name == "app" else HERE  # folder with the start files
 START_FILES = {"Start Steward (Windows).bat", "Start Steward (Mac).command", "start-steward.sh"}
-NEVER_TOUCH = {"gemini_key.txt", "api_key.txt"}
+NEVER_TOUCH = {"gemini_key.txt", "api_key.txt", "groq_key.txt", "groq_skip.txt"}
 
 
 def fetch(url, timeout, progress=False):

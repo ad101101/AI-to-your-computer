@@ -1,13 +1,16 @@
 """
-Steward's brain: sends what you said to the AI (Claude or Google Gemini), runs any tools Claude asks for,
+Steward's brain: sends what you said to the AI (Groq, Google Gemini or Claude), runs any tools it asks for,
 and returns what Steward should say back.
 
 The "agent loop" in think() works like this:
   you speak -> Claude replies. If the reply asks for a tool, we run it,
   send the result back, and Claude continues. Repeat until Claude just talks.
 """
+import json
 import os
 import time
+import urllib.error
+import urllib.request
 
 import anthropic
 
@@ -294,21 +297,155 @@ class GeminiBrain:
         return " ".join(spoken).strip() or "Done, sir."
 
 
+# ======================================================================= GROQ ===
+
+class BrainUnavailable(Exception):
+    """The AI couldn't answer (busy, offline, limit reached). Another brain may take over."""
+
+
+class GroqBrain:
+    """Groq: free key from https://console.groq.com/keys , very fast. Uses Groq's
+    OpenAI-style chat API with plain HTTP, so nothing extra to install."""
+    name = "Groq"
+    URL = "https://api.groq.com/openai/v1/chat/completions"
+
+    def __init__(self):
+        self.key = os.environ["GROQ_API_KEY"].strip()
+        self.models = [config.GROQ_MODEL] + [m for m in config.GROQ_BACKUP_MODELS if m != config.GROQ_MODEL]
+        self.tools = [{"type": "function", "function": {
+            "name": t["name"], "description": t["description"], "parameters": t["input_schema"]}}
+            for t in TOOLS]
+        self.messages = []
+        self.on_wait = lambda message: print(f"Steward: {message}")
+
+    def reset(self):
+        self.messages = []
+
+    def _post(self, model):
+        body = {"model": model, "messages": [{"role": "system", "content": PERSONA}] + self.messages,
+                "tools": self.tools, "tool_choice": "auto", "max_completion_tokens": 1024}
+        req = urllib.request.Request(self.URL, data=json.dumps(body).encode(), headers={
+            "Authorization": f"Bearer {self.key}", "Content-Type": "application/json",
+            "User-Agent": "Steward"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r)
+
+    def _complete(self):
+        """Ask Groq, moving to a backup Groq model if one is busy or at its limit."""
+        for model in self.models:
+            if safety.PANIC.is_set():
+                raise BrainUnavailable("panic stop")
+            try:
+                return self._post(model)
+            except urllib.error.HTTPError as e:
+                detail = e.read().decode(errors="replace")[:200]
+                print(f"[groq] {model}: error {e.code} {detail}")
+                if e.code in (401, 403):
+                    raise BrainUnavailable("the Groq key was refused (check groq_key.txt)")
+                continue  # 429 limit, 5xx busy, 404 model gone, 400 tool mix-up: try the next model
+            except (urllib.error.URLError, TimeoutError, OSError) as e:
+                print(f"[groq] {model}: {type(e).__name__}: {e}")
+                raise BrainUnavailable("couldn't reach Groq")
+        raise BrainUnavailable("all Groq models are busy or at their free limit")
+
+    def think(self, user_text: str) -> str:
+        if len(self.messages) >= config.MAX_HISTORY_MESSAGES:
+            self.reset()
+        start = len(self.messages)
+        self.messages.append({"role": "user", "content": user_text})
+        spoken = []
+        try:
+            for _ in range(MAX_TOOL_ROUNDS):
+                if safety.PANIC.is_set():
+                    self.reset()
+                    return "Stopping at once, sir."
+                msg = self._complete()["choices"][0]["message"]
+                text = (msg.get("content") or "").strip()
+                calls = msg.get("tool_calls") or []
+                keep = {"role": "assistant", "content": text}
+                if calls:
+                    keep["tool_calls"] = calls
+                self.messages.append(keep)
+                if text:
+                    spoken.append(text)
+                if not calls:
+                    break
+                for call in calls:
+                    fn = call.get("function", {})
+                    try:
+                        args = json.loads(fn.get("arguments") or "{}")
+                        output, _ = run_tool(fn.get("name", ""), args if isinstance(args, dict) else {})
+                    except json.JSONDecodeError:
+                        output = "The tool arguments weren't valid JSON. Try again."
+                    self.messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": output})
+            else:
+                self.reset()
+                spoken.append("That took rather more steps than I'd like, sir. I've stopped there.")
+        except BrainUnavailable:
+            del self.messages[start:]  # forget the half-finished turn
+            raise
+        return " ".join(spoken).strip() or "Done, sir."
+
+
+class BackupBrain:
+    """Ask the main brain; if it can't answer, ask the backup brain instead."""
+
+    def __init__(self, main, backup=None):
+        self.main, self.backup = main, backup
+        self.name = main.name + (f" (backup: {backup.name})" if backup else "")
+
+    @property
+    def on_wait(self):
+        return self.main.on_wait
+
+    @on_wait.setter
+    def on_wait(self, fn):
+        for b in (self.main, self.backup):
+            if b is not None and hasattr(b, "on_wait"):
+                b.on_wait = fn
+
+    def reset(self):
+        self.main.reset()
+        if self.backup:
+            self.backup.reset()
+
+    def think(self, user_text: str) -> str:
+        try:
+            return self.main.think(user_text)
+        except BrainUnavailable as e:
+            if safety.PANIC.is_set():
+                return "Stopping at once, sir."
+            if self.backup is None:
+                return f"I couldn't get an answer just now, sir: {e}. Do try again in a minute."
+            print(f"[brain] {self.main.name}: {e}. Asking {self.backup.name} instead.")
+            return self.backup.think(user_text)
+
+
 # ======================================================================= PICK ===
 
 def make_brain():
-    """Choose the brain from config.BRAIN: "gemini", "claude", or "auto" (whichever key you have)."""
+    """Choose the brain from config.BRAIN: "groq", "gemini", "claude", or "auto".
+    Auto: Groq first with Gemini (or Claude) as backup, if you have a Groq key;
+    otherwise Gemini if you only have a Gemini key, otherwise Claude."""
     # Keys copied by hand often pick up a stray space or line break: trim them.
-    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY"):
+    for name in ("GROQ_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY"):
         if name in os.environ:
             os.environ[name] = os.environ[name].strip()
             if not os.environ[name]:
                 del os.environ[name]
+    has_groq = os.environ.get("GROQ_API_KEY")
+    has_gemini = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+    has_claude = os.environ.get("ANTHROPIC_API_KEY")
     choice = config.BRAIN.lower()
     if choice == "auto":
-        has_gemini = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-        has_claude = os.environ.get("ANTHROPIC_API_KEY")
-        choice = "gemini" if has_gemini and not has_claude else "claude"
-    brain = GeminiBrain() if choice == "gemini" else ClaudeBrain()
+        if has_groq:
+            choice = "groq"
+        else:
+            choice = "gemini" if has_gemini and not has_claude else "claude"
+    if choice == "groq":
+        backup = GeminiBrain() if has_gemini else ClaudeBrain() if has_claude else None
+        brain = BackupBrain(GroqBrain(), backup)
+    else:
+        brain = GeminiBrain() if choice == "gemini" else ClaudeBrain()
     print(f"[brain] Thinking with {brain.name}.")
     return brain
