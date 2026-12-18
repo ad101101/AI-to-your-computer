@@ -70,6 +70,7 @@ class ClaudeBrain:
         if len(self.messages) >= config.MAX_HISTORY_MESSAGES:
             self.reset()
 
+        turn_start = len(self.messages)  # so a failed turn can be undone cleanly
         self.messages.append({"role": "user", "content": user_text})
         spoken = []
 
@@ -80,13 +81,13 @@ class ClaudeBrain:
             try:
                 response = self._call()
             except anthropic.AuthenticationError:
-                self.messages.pop()
+                del self.messages[turn_start:]  # forget this whole turn, tool steps included
                 return "I'm afraid I can't reach my thoughts, sir. The API key appears to be missing or wrong."
             except anthropic.RateLimitError:
-                self.messages.pop()
+                del self.messages[turn_start:]  # forget this whole turn, tool steps included
                 return "I'm being asked to slow down, sir. Give me a moment and try again."
             except anthropic.APIConnectionError:
-                self.messages.pop()
+                del self.messages[turn_start:]  # forget this whole turn, tool steps included
                 return "I seem to have lost the connection to the internet, sir."
             except anthropic.APIStatusError as e:
                 print(f"[api error] {e.status_code}: {e.message}")
@@ -297,6 +298,12 @@ class GeminiBrain:
 
 def make_brain():
     """Choose the brain from config.BRAIN: "gemini", "claude", or "auto" (whichever key you have)."""
+    # Keys copied by hand often pick up a stray space or line break: trim them.
+    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY"):
+        if name in os.environ:
+            os.environ[name] = os.environ[name].strip()
+            if not os.environ[name]:
+                del os.environ[name]
     choice = config.BRAIN.lower()
     if choice == "auto":
         has_gemini = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
