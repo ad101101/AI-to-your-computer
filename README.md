@@ -101,7 +101,7 @@ After he answers you have 8 seconds to follow up without saying "Steward" again.
 ## Costs
 
 Listening (Whisper) and speaking (edge-tts, no key needed) are free. The brain can be free too.
-- **Groq: free** with a free account at console.groq.com. Daily limits per model; when one model hits its limit Steward tries other Groq models, then your Gemini backup. Model: `openai/gpt-oss-120b` (change `GROQ_MODEL` in `config.py`).
+- **Groq: free** (it also does the listening: Whisper large-v3, much better at understanding you; the local Whisper is the backup) with a free account at console.groq.com. Daily limits per model; when one model hits its limit Steward tries other Groq models, then your Gemini backup. Model: `openai/gpt-oss-120b` (change `GROQ_MODEL` in `config.py`).
 - **Google Gemini: free.** The free tier has per-minute and per-day limits (check yours at aistudio.google.com/rate-limit). If Steward says he's used up his free thinking, wait a minute or until tomorrow. On the free tier, Google may use what you send to improve its products and people may review it, so don't ask about anything private. Model: `gemini-flash-latest` (change `GEMINI_MODEL` in `config.py`).
 - **Claude: paid.** Default is Claude Opus 5.5 at "low" effort: roughly a cent or two per command.
 - For much cheaper, set `MODEL = "claude-haiku-5-5"` in `config.py` (about 40x cheaper; fine for simple commands).
