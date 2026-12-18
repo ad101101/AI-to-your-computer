@@ -14,6 +14,10 @@ import safety
 
 SAMPLE_RATE = 16000
 BLOCK = 480  # 30 ms of audio per block
+MIN_LOUD_BLOCKS = 8  # need ~0.25 s of real sound before we bother transcribing
+# Things Whisper often "hears" in background noise.
+HALLUCINATIONS = {"", "you", "thank you", "thanks for watching", "thank you for watching",
+                  "bye", "okay", "so", "um", "uh", "hmm", "story", "don't worry"}
 
 
 # ================================================================= KEYBOARD ===
@@ -121,7 +125,7 @@ class Ears:
             q.put(indata[:, 0].copy())
 
         preroll, chunks = [], []
-        loud_run, silent_blocks, started = 0, 0, False
+        loud_run, silent_blocks, started, loud_total = 0, 0, False, 0
         KEYBOARD.flush()  # ignore keys pressed while Steward was talking or thinking
         start_time = time.time()
         with self.sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
@@ -132,8 +136,16 @@ class Ears:
                 typed = KEYBOARD.enter_pressed()
                 if typed is not None:
                     return typed  # a string: what was typed ("" if just Enter)
+                if KEYBOARD.buffer:
+                    # You're typing: ignore the mic (key clicks sound like speech) and
+                    # wait for Enter, however long you take.
+                    started, chunks, preroll, loud_run, loud_total = False, [], [], 0, 0
+                    while not q.empty():
+                        q.get_nowait()
+                    time.sleep(0.05)
+                    continue
                 try:
-                    block = q.get(timeout=0.5)
+                    block = q.get(timeout=0.1)
                 except queue.Empty:
                     continue
                 loud = float(np.sqrt(np.mean(block ** 2))) > self.threshold
@@ -141,13 +153,18 @@ class Ears:
                     preroll = (preroll + [block])[-10:]  # keep ~300 ms before speech starts
                     loud_run = loud_run + 1 if loud else 0
                     if loud_run >= 3:
-                        started, chunks = True, list(preroll)
+                        started, chunks, loud_total = True, list(preroll), loud_run
                     elif timeout is not None and time.time() - start_time > timeout:
                         return None
                     continue
                 chunks.append(block)
+                loud_total += loud
                 silent_blocks = 0 if loud else silent_blocks + 1
                 if silent_blocks > 27 or len(chunks) * BLOCK / SAMPLE_RATE > max_seconds:
+                    if loud_total < MIN_LOUD_BLOCKS:
+                        # Just a click, bump or cough: not worth asking Whisper about.
+                        started, chunks, preroll, loud_run, silent_blocks, loud_total = False, [], [], 0, 0, 0
+                        continue
                     return np.concatenate(chunks)
 
     def listen(self, timeout=None) -> str:
@@ -160,8 +177,15 @@ class Ears:
             return text
         if audio is None:
             return ""
-        segments, _ = self.model.transcribe(audio, language="en", beam_size=1)
-        text = " ".join(s.text for s in segments).strip()
+        segments, _ = self.model.transcribe(audio, language="en", beam_size=1,
+                                            condition_on_previous_text=False,
+                                            without_timestamps=True)
+        # Whisper "hears" words in noise. Keep only parts it is fairly sure are speech.
+        kept = [s.text for s in segments
+                if s.no_speech_prob < 0.6 and s.avg_logprob > -1.0]
+        text = " ".join(kept).strip()
+        if text.lower().strip(" .!?,") in HALLUCINATIONS:
+            text = ""
         if text:
             print(f"You: {text}")
         return text
