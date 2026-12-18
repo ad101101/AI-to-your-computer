@@ -109,6 +109,8 @@ def _open_app_windows(name):
         subprocess.Popen(["explorer.exe", f"shell:AppsFolder\\{app_id}"])
         return f"Opened {app_name}."
     # Last try: things Windows knows by command name (notepad, mspaint, calc, chrome...).
+    if any(ch in name for ch in '&|<>^%"'):
+        return f"Could not find an app called {name}."  # those symbols could run extra commands
     r = subprocess.run(["cmd", "/c", "start", "", name], capture_output=True, text=True,
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if r.returncode == 0:
@@ -183,6 +185,8 @@ def mute_toggle():
 
 def list_files(folder: str = "~", pattern: str = "*"):
     p = _safe_path(folder)
+    if ".." in pattern or pattern.startswith(("/", "\\")) or ":" in pattern:
+        return "The pattern must stay inside the folder, e.g. '*.pdf'."
     if not p.is_dir():
         return f"{p} is not a folder."
     items = sorted(p.glob(pattern), key=lambda x: x.name.lower())[:60]
@@ -222,7 +226,7 @@ def read_text_file(path: str):
     p = _safe_path(path)
     if p.stat().st_size > 200_000:
         return "That file is too large for me to read aloud, sir."
-    return p.read_text(errors="replace")[:8000]
+    return p.read_text(encoding="utf-8", errors="replace")[:8000]
 
 
 def write_text_file(path: str, content: str):
@@ -230,7 +234,7 @@ def write_text_file(path: str, content: str):
     if p.exists() and not safety.confirm(f"{p.name} already exists. Shall I overwrite it?"):
         return "User declined. File left unchanged."
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(content)
+    p.write_text(content, encoding="utf-8")  # utf-8 so accents and symbols save on Windows too
     return f"Saved {p}."
 
 
@@ -248,13 +252,17 @@ def delete_file(path: str):
 def type_text(text: str):
     if len(text) > 2000:
         return "That is too much to type in one go."
+    if "\n" in text or "\r" in text:
+        # A line break presses Enter, which can send a message: ask first.
+        if not safety.confirm("That text has line breaks, which press Enter and might send something. Shall I type it?"):
+            return "User declined. Nothing was typed."
     _pyautogui().write(text, interval=0.01)
     return "Typed the text."
 
 
 def press_keys(keys: list):
-    keys = [k.lower() for k in keys]
-    if "enter" in keys or "return" in keys:
+    keys = [str(k).lower() for k in keys]
+    if any(k in ("enter", "return", "\n", "\r", "\r\n") for k in keys):
         if not safety.confirm("Pressing Enter might send or submit something. Shall I go ahead?"):
             return "User declined. Did not press the keys."
     gui = _pyautogui()
