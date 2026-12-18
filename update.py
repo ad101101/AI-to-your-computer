@@ -22,10 +22,23 @@ START_FILES = {"Start Steward (Windows).bat", "Start Steward (Mac).command", "st
 NEVER_TOUCH = {"gemini_key.txt", "api_key.txt"}
 
 
-def fetch(url, timeout):
+def fetch(url, timeout, progress=False):
     req = urllib.request.Request(f"{url}?t={int(time.time())}", headers={"User-Agent": "Steward-updater"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+        if not progress:
+            return r.read()
+        total = int(r.headers.get("Content-Length") or 0)
+        data = b""
+        while True:
+            chunk = r.read(16384)
+            if not chunk:
+                break
+            data += chunk
+            if total:
+                print(f"\r[update] Downloading the update... {len(data) * 100 // total}% "
+                      f"({len(data) // 1024} of {total // 1024} KB)", end="", flush=True)
+        print("\r[update] Downloading the update... done." + " " * 30)
+        return data
 
 
 def main():
@@ -37,17 +50,20 @@ def main():
     except Exception:
         base = "https://steward-ai.codeswap.workers.dev/download/"
 
+    print("[update] Checking for a newer Steward...")
     mine = (HERE / "VERSION").read_text().strip() if (HERE / "VERSION").exists() else ""
     try:
         latest, zip_hash = fetch(base + "version.txt", 5).decode().split()[:2]
     except Exception:
-        return 0  # offline or website busy: just start the version you have
+        print("[update] Couldn't check (offline?). Starting the version you have.")
+        return 0
     if latest == mine:
+        print("[update] You have the newest version.")
         return 0
 
     print("[update] A newer Steward is out. Updating (your keys and settings stay)...")
     try:
-        data = fetch(base + "Steward.zip", 60)
+        data = fetch(base + "Steward.zip", 60, progress=True)
         if hashlib.sha256(data).hexdigest() != zip_hash:
             print("[update] The download looked damaged, so I skipped it. Starting the version you have.")
             return 0
@@ -56,6 +72,7 @@ def main():
         print(f"[update] Couldn't download the update ({type(e).__name__}). Starting the version you have.")
         return 0
 
+    print("[update] Installing the update...")
     changed = set()
     for info in zf.infolist():
         name = info.filename
@@ -80,13 +97,18 @@ def main():
         if info.external_attr >> 16 & 0o111:
             target.chmod(0o755)
         changed.add(rel.name)
+        print(f"[update]   updated {rel.name}")
 
     if changed & {"requirements.txt", "install_deps.py"}:
         marker = HERE / ".venv" / "steward-installed.txt"
         if marker.exists():
             marker.unlink()  # new parts to install: the start file will do it
-    print(f"[update] Done: {len(changed)} file(s) updated.")
-    return 3 if changed & START_FILES else 0
+            print("[update] This update needs some new parts. They'll download next (a minute or two).")
+    print(f"[update] Update finished ({len(changed)} file(s) updated).")
+    if changed & START_FILES:
+        print("[update] Restarting Steward in a new window to finish the update...")
+        return 3
+    return 0
 
 
 if __name__ == "__main__":
