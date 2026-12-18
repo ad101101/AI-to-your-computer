@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Start Steward on Mac or Linux. The first run sets everything up (a few minutes).
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$0")" || exit 1
 [ -f app/steward.py ] && cd app
 
@@ -19,6 +20,8 @@ if [ ! -x .venv/bin/python ]; then
 fi
 # shellcheck disable=SC1091
 source .venv/bin/activate
+# Get the newest Steward first. (One line on purpose: this file may be replaced by the update.)
+python update.py; if [ $? -eq 3 ]; then exec bash "$SELF" "$@"; fi
 
 if [ ! -f .venv/steward-installed.txt ]; then
   if [ "$(uname)" = "Linux" ]; then

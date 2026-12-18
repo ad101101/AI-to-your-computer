@@ -15,6 +15,8 @@ echo First run: getting Steward ready. This takes a few minutes, once.
 if errorlevel 1 goto fail
 :venvready
 call ".venv\Scripts\activate.bat"
+rem Get the newest Steward first. (One line on purpose: this file may be replaced by the update.)
+python update.py & if errorlevel 3 (start "Steward" "%~f0" %* & exit)
 
 if exist ".venv\steward-installed.txt" goto installed
 python -m pip install --upgrade pip

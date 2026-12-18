@@ -4,6 +4,7 @@ Run after changing the app:  python build_download.py
 Inside the zip, the start files sit at the top so people see them right away,
 and the app itself is tucked into an "app" folder.
 """
+import hashlib
 import os
 import zipfile
 from pathlib import Path
@@ -11,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 TOP = ["Start Steward (Windows).bat", "Start Steward (Mac).command", "start-steward.sh"]
 APP = ["steward.py", "brain.py", "config.py", "safety.py", "tools.py", "voice.py",
-       "requirements.txt", "install_deps.py", "README.md"]
+       "requirements.txt", "install_deps.py", "update.py", "README.md"]
 EXECUTABLE = {"Start Steward (Mac).command", "start-steward.sh"}
 
 READ_ME_FIRST = """HOW TO START STEWARD
@@ -44,6 +45,10 @@ def add(z, arcname, data, executable=False):
     z.writestr(info, data)
 
 
+# The version is a fingerprint of every file, so any change makes a new version.
+files = [(n, (ROOT / n).read_bytes()) for n in TOP + APP]
+version = hashlib.sha256(b"".join(n.encode() + b"\0" + d for n, d in files)).hexdigest()[:12]
+
 out = ROOT / "docs" / "download" / "Steward.zip"
 out.parent.mkdir(parents=True, exist_ok=True)
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
@@ -52,4 +57,8 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     add(z, "READ ME FIRST.txt", READ_ME_FIRST.encode())
     for name in APP:
         add(z, f"app/{name}", (ROOT / name).read_bytes())
-print(f"Wrote {out} ({os.path.getsize(out) // 1024} KB)")
+    add(z, "app/VERSION", version.encode())
+# update.py reads this to see if there's something newer, and checks the zip's fingerprint.
+zip_hash = hashlib.sha256(out.read_bytes()).hexdigest()
+(out.parent / "version.txt").write_text(f"{version} {zip_hash}\n")
+print(f"Wrote {out} ({os.path.getsize(out) // 1024} KB), version {version}")
