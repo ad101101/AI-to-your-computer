@@ -145,16 +145,74 @@ def open_app(name: str):
     return f"Opened {name}." if r.returncode == 0 else f"Could not find an app called {name}."
 
 
-def search_web(query: str):
-    webbrowser.open("https://www.google.com/search?q=" + urllib.parse.quote_plus(query))
-    return f"Opened a web search for: {query}"
+# Browsers Steward can open a page in by name. Windows: program name; Mac: app name;
+# Linux: command names to try.
+BROWSERS = {
+    "chrome": ("chrome.exe", "Google Chrome", ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]),
+    "edge": ("msedge.exe", "Microsoft Edge", ["microsoft-edge", "microsoft-edge-stable"]),
+    "firefox": ("firefox.exe", "Firefox", ["firefox"]),
+    "brave": ("brave.exe", "Brave Browser", ["brave-browser", "brave"]),
+    "opera": ("opera.exe", "Opera", ["opera"]),
+}
+_BROWSER_WORDS = {"google chrome": "chrome", "chrome": "chrome", "chromium": "chrome",
+                  "microsoft edge": "edge", "edge": "edge", "firefox": "firefox",
+                  "mozilla firefox": "firefox", "brave": "brave", "opera": "opera"}
 
 
-def open_website(url: str):
+def _browser_key(name):
+    n = (name or "").lower().replace("browser", "").strip()
+    return _BROWSER_WORDS.get(n) or next((k for w, k in _BROWSER_WORDS.items() if w in n), None)
+
+
+def _windows_program_path(exe):
+    """Where Windows says a program lives (the "App Paths" list installers fill in)."""
+    import winreg
+    for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        try:
+            with winreg.OpenKey(root, rf"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{exe}") as k:
+                path = winreg.QueryValue(k, None).strip('"')
+                if path and os.path.exists(path):
+                    return path
+        except OSError:
+            pass
+    return shutil.which(exe)
+
+
+def _open_url(url, browser=None):
+    """Open url in a named browser (chrome, edge, firefox...) or, if none given, the default one."""
+    if not browser:
+        webbrowser.open(url)
+        return f"Opened {url}"
+    key = _browser_key(browser)
+    if key is None:
+        return f"I only know how to open pages in Chrome, Edge, Firefox, Brave or Opera, not {browser}."
+    exe, mac_name, linux_cmds = BROWSERS[key]
+    if SYSTEM == "Windows":
+        path = _windows_program_path(exe)
+        if not path:
+            return f"{mac_name} doesn't seem to be installed."
+        subprocess.Popen([path, url])  # no shell, so odd characters in the link can't run anything
+    elif SYSTEM == "Darwin":
+        r = subprocess.run(["open", "-a", mac_name, url], capture_output=True, text=True)
+        if r.returncode != 0:
+            return f"{mac_name} doesn't seem to be installed."
+    else:
+        cmd = next((shutil.which(c) for c in linux_cmds if shutil.which(c)), None)
+        if not cmd:
+            return f"{mac_name} doesn't seem to be installed."
+        subprocess.Popen([cmd, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return f"Opened {url} in {mac_name}"
+
+
+def search_web(query: str, browser: str = None):
+    result = _open_url("https://www.google.com/search?q=" + urllib.parse.quote_plus(query), browser)
+    return f"Opened a web search for: {query}" if result.startswith("Opened") else result
+
+
+def open_website(url: str, browser: str = None):
     if not url.startswith(("http://", "https://")):
         url = "https://" + url
-    webbrowser.open(url)
-    return f"Opened {url}"
+    return _open_url(url, browser)
 
 
 def set_volume(level: int):
@@ -302,8 +360,14 @@ TOOLS = [
     _tool("get_time", "Get the current local date and time."),
     _tool("open_app", "Open an application on the computer by its name, e.g. 'Spotify', 'Notepad', 'Google Chrome'.",
           {"name": S}, ["name"]),
-    _tool("search_web", "Open a Google search in the default browser.", {"query": S}, ["query"]),
-    _tool("open_website", "Open a website in the default browser.", {"url": S}, ["url"]),
+    _tool("search_web", "Open a Google search. Set browser to use a specific one.",
+          {"query": S, "browser": {"type": "string", "description": "chrome, edge, firefox, brave or opera. Leave out for the default browser."}},
+          ["query"]),
+    _tool("open_website", "Open a website, e.g. 'youtube.com' or a full link (for YouTube use "
+          "https://www.youtube.com, for a YouTube search https://www.youtube.com/results?search_query=...). "
+          "Set browser to open it in a specific one, e.g. when the user says 'in Chrome'.",
+          {"url": S, "browser": {"type": "string", "description": "chrome, edge, firefox, brave or opera. Leave out for the default browser."}},
+          ["url"]),
     _tool("set_volume", "Set the system volume, 0 to 100.",
           {"level": {"type": "integer", "minimum": 0, "maximum": 100}}, ["level"]),
     _tool("mute_toggle", "Mute or unmute the system sound."),

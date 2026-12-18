@@ -35,7 +35,21 @@ def is_stop(cmd: str) -> bool:
 QUICK_OPEN = re.compile(
     r"^(?:please |can you |could you )?(?:open|launch) (?:up )?(?:the |my )?"
     r"(.+?)(?: app| application| program)?(?: for me)?(?: please)?$")
-NOT_AN_APP = re.compile(r"\.|/|\b(?:file|folder|website|site|page|tab|document|link|and|then)\b")
+NOT_AN_APP = re.compile(r"\.|/|\b(?:file|folder|website|site|page|tab|document|link|and|then|"
+                        r"in|on|inside|with|using|at|to|for)\b")
+# "open youtube in chrome", "open youtube on my google chrome": a site inside a browser.
+SITE_IN_BROWSER = re.compile(r"^(?:please )?(?:open|launch|go to|show me) (?:up )?(?:the )?(.+?) "
+                             r"(?:in|on|with|using) (?:my |the )?(.+?)(?: browser)?(?: please)?$")
+SITES = {"youtube": "https://www.youtube.com", "google": "https://www.google.com",
+         "gmail": "https://mail.google.com", "netflix": "https://www.netflix.com",
+         "facebook": "https://www.facebook.com", "instagram": "https://www.instagram.com",
+         "twitter": "https://x.com", "x": "https://x.com", "reddit": "https://www.reddit.com",
+         "amazon": "https://www.amazon.com", "wikipedia": "https://www.wikipedia.org",
+         "github": "https://github.com", "spotify": "https://open.spotify.com",
+         "twitch": "https://www.twitch.tv", "google maps": "https://maps.google.com",
+         "maps": "https://maps.google.com", "chatgpt": "https://chatgpt.com",
+         "claude": "https://claude.ai", "outlook": "https://outlook.live.com",
+         "tiktok": "https://www.tiktok.com", "discord": "https://discord.com/app"}
 
 
 def quick_open(cmd: str):
@@ -43,10 +57,19 @@ def quick_open(cmd: str):
     if this isn't a simple app request (or the app wasn't found) so the AI should handle it."""
     text = re.sub(r"[^\w\s.'/-]", " ", cmd.lower())
     text = re.sub(r"\s+", " ", text).strip(" .")
+    import tools
+    m = SITE_IN_BROWSER.match(text)
+    if m:
+        site, browser = m.group(1), m.group(2)
+        url = SITES.get(site) or (("https://" + site) if re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", site) else None)
+        if url and tools._browser_key(browser):
+            result, is_error = tools.run_tool("open_website", {"url": url, "browser": browser})
+            if not is_error and result.startswith("Opened"):
+                return f"Opened {site.title() if site in SITES else site} in {result.rsplit(' in ', 1)[1]}, sir."
+        return None  # something else (a file, a song, an app setting): let the AI work it out
     m = QUICK_OPEN.match(text)
     if not m or NOT_AN_APP.search(m.group(1)):
         return None
-    import tools
     name = m.group(1)
     if tools.SYSTEM == "Windows" and tools._best_app_match(name, tools._windows_app_list()) is None:
         return None  # not in the Start menu: let the AI work out what was meant
