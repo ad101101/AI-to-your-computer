@@ -111,7 +111,10 @@ def _open_app_windows(name):
     # Last try: things Windows knows by command name (notepad, mspaint, calc, chrome...).
     if any(ch in name for ch in '&|<>^%"'):
         return f"Could not find an app called {name}."  # those symbols could run extra commands
-    r = subprocess.run(["cmd", "/c", "start", "", name], capture_output=True, text=True,
+    # No captured output here: the opened app would inherit the pipe and Steward would
+    # wait until you closed it.
+    r = subprocess.run(["cmd", "/c", "start", "", name], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=15,
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if r.returncode == 0:
         return f"Opened {name}."

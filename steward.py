@@ -31,6 +31,31 @@ def is_stop(cmd: str) -> bool:
     return re.sub(r"[^\w\s]", "", cmd.lower()).strip() in config.STOP_PHRASES
 
 
+# "open chrome", "launch spotify please": done right away, no need to ask the AI.
+QUICK_OPEN = re.compile(
+    r"^(?:please |can you |could you )?(?:open|launch) (?:up )?(?:the |my )?"
+    r"(.+?)(?: app| application| program)?(?: for me)?(?: please)?$")
+NOT_AN_APP = re.compile(r"\.|/|\b(?:file|folder|website|site|page|tab|document|link|and|then)\b")
+
+
+def quick_open(cmd: str):
+    """Open an app straight away for simple "open X" commands. Returns the reply, or None
+    if this isn't a simple app request (or the app wasn't found) so the AI should handle it."""
+    text = re.sub(r"[^\w\s.'/-]", " ", cmd.lower())
+    text = re.sub(r"\s+", " ", text).strip(" .")
+    m = QUICK_OPEN.match(text)
+    if not m or NOT_AN_APP.search(m.group(1)):
+        return None
+    import tools
+    name = m.group(1)
+    if tools.SYSTEM == "Windows" and tools._best_app_match(name, tools._windows_app_list()) is None:
+        return None  # not in the Start menu: let the AI work out what was meant
+    result, is_error = tools.run_tool("open_app", {"name": name})
+    if is_error or not result.startswith("Opened "):
+        return None
+    return result.rstrip(".") + ", sir."
+
+
 def is_goodbye(cmd: str) -> bool:
     c = cmd.lower()
     return any(p in c for p in ("goodbye", "good bye", "shut down steward", "go to sleep"))
@@ -71,7 +96,10 @@ def main():
             brain.reset()
             mouth.say("Very good, sir.")
             return True
-        reply = brain.think(cmd)
+        reply = quick_open(cmd)
+        if reply is None:
+            print("[brain] Thinking...")
+            reply = brain.think(cmd)
         if safety.PANIC.is_set():
             brain.reset()
             safety.PANIC.clear()
