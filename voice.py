@@ -1,13 +1,22 @@
 """
-Steward's ears (speech-to-text) and mouth (text-to-speech). Both run on your
-computer for free: Whisper for listening, your system voice for speaking.
+Steward's ears (speech-to-text) and mouth (text-to-speech).
+Listening: Groq's free online Whisper large-v3 (much more accurate) when you have a
+Groq key, with Whisper on your own computer as the backup. Speaking: edge-tts, with
+your system voice as the backup.
 """
+import io
+import json
+import os
 import platform
 import queue
 import re
 import shutil
 import subprocess
 import time
+import urllib.error
+import urllib.request
+import uuid
+import wave
 
 import config
 import safety
@@ -106,6 +115,8 @@ class Ears:
         print(f"[ears] Loading Whisper '{config.WHISPER_MODEL}' (the first time, this downloads about 150 MB and can take a few minutes)...")
         self.model = WhisperModel(config.WHISPER_MODEL, device="cpu", compute_type="int8")
         self.threshold = self._calibrate()
+        if config.LISTEN_WITH == "auto" and os.environ.get("GROQ_API_KEY", "").strip():
+            print("[ears] Listening with Groq's Whisper large-v3 (local Whisper as backup).")
 
     def _calibrate(self) -> float:
         print("[ears] Measuring room noise, stay quiet for a second...")
@@ -177,18 +188,74 @@ class Ears:
             return text
         if audio is None:
             return ""
-        segments, _ = self.model.transcribe(audio, language="en", beam_size=1,
-                                            condition_on_previous_text=False,
-                                            without_timestamps=True)
-        # Whisper "hears" words in noise. Keep only parts it is fairly sure are speech.
-        kept = [s.text for s in segments
-                if s.no_speech_prob < 0.6 and s.avg_logprob > -1.0]
-        text = " ".join(kept).strip()
+        text = self._groq_transcribe(audio)
+        if text is None:  # no Groq key, or Groq couldn't answer: use the local Whisper
+            segments, _ = self.model.transcribe(audio, language="en", beam_size=1,
+                                                condition_on_previous_text=False,
+                                                without_timestamps=True,
+                                                initial_prompt=HINT)
+            text = " ".join(_keep_speech(segments, lambda s, k: getattr(s, k))).strip()
         if text.lower().strip(" .!?,") in HALLUCINATIONS:
             text = ""
         if text:
             print(f"You: {text}")
         return text
+
+
+    # ---- Groq's online Whisper (free with a Groq key) ----
+    groq_failures = 0
+    groq_paused_until = 0.0
+
+    def _groq_transcribe(self, audio):
+        """Text from Groq's Whisper, or None to fall back to the local one."""
+        key = os.environ.get("GROQ_API_KEY", "").strip()
+        if config.LISTEN_WITH != "auto" or not key or time.time() < self.groq_paused_until:
+            return None
+        np = self.np
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(SAMPLE_RATE)
+            w.writeframes((np.clip(audio, -1, 1) * 32767).astype(np.int16).tobytes())
+        fields = {"model": config.GROQ_LISTEN_MODEL, "language": "en", "temperature": "0",
+                  "response_format": "verbose_json", "prompt": HINT}
+        boundary = uuid.uuid4().hex
+        body = b"".join(
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+            for k, v in fields.items())
+        body += (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="speech.wav"\r\n'
+                 f"Content-Type: audio/wav\r\n\r\n").encode() + buf.getvalue() + f"\r\n--{boundary}--\r\n".encode()
+        req = urllib.request.Request(
+            "https://api.groq.com/openai/v1/audio/transcriptions", data=body,
+            headers={"Authorization": f"Bearer {key}", "User-Agent": "Steward",
+                     "Content-Type": f"multipart/form-data; boundary={boundary}"})
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                data = json.load(r)
+            self.groq_failures = 0
+        except Exception as e:
+            self.groq_failures += 1
+            detail = e.read().decode(errors="replace")[:150] if isinstance(e, urllib.error.HTTPError) else e
+            print(f"[ears] Groq listening failed ({detail}); using the local Whisper this time.")
+            if self.groq_failures >= 3:
+                print("[ears] Groq listening keeps failing, so I'll use the local Whisper for 5 minutes.")
+                self.groq_paused_until, self.groq_failures = time.time() + 300, 0
+            return None
+        segments = data.get("segments")
+        if not segments:
+            return (data.get("text") or "").strip()
+        return " ".join(_keep_speech(segments, lambda s, k: s.get(k, 0))).strip()
+
+
+# Helps Whisper spell the wake word and common commands right.
+HINT = "Talking to Steward, my computer assistant."
+
+
+def _keep_speech(segments, get):
+    """Whisper "hears" words in noise. Keep only the parts it's fairly sure are speech."""
+    return [get(s, "text") for s in segments
+            if get(s, "no_speech_prob") < 0.6 and get(s, "avg_logprob") > -1.0]
 
 
 class TypedEars:

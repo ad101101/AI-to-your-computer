@@ -41,6 +41,13 @@ YOUR_TITLE = "Master Wayne"
 # Whisper model size: "tiny.en" (fastest), "base.en" (good balance), "small.en" (most accurate, slower)
 WHISPER_MODEL = "base.en"
 
+# How Steward listens:
+#   "auto"  = Groq's online Whisper large-v3 when you have a Groq key (free, much more
+#             accurate), with the local Whisper above as the backup.
+#   "local" = only the Whisper on your own computer (works offline, less accurate).
+LISTEN_WITH = "auto"
+GROQ_LISTEN_MODEL = "whisper-large-v3-turbo"   # or "whisper-large-v3": a bit slower, a bit better
+
 # The word that wakes Steward up. Whisper sometimes hears similar words, so we accept these too.
 WAKE_WORDS = ["steward", "stewart", "stuart", "stewards", "steward's"]
 
