@@ -267,8 +267,27 @@ const next=[['A real wake word','So Whisper isn’t transcribing every sound in 
 document.getElementById('roadmap').innerHTML=next.map(n=>`<div><b>${n[0]}</b><p>${n[1]}</p></div>`).join('');
 }
 </script>
-<!-- Cloudflare Web Analytics: free, cookie-free visitor counts -->
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "66844581eeb74bcda8236286742b8931"}'></script>
+<!-- Cloudflare Web Analytics: free, cookie-free visitor counts.
+     Owner switch: open the site with ?notrack=1 to stop counting this browser, ?notrack=0 to count it again. -->
+<script>
+(function(){
+  var KEY='steward_notrack', msg='';
+  try{
+    var p=new URLSearchParams(location.search), v=p.get('notrack');
+    if(v==='1'){localStorage.setItem(KEY,'1');msg='Got it. Your visits on this browser won\u2019t be counted.';}
+    if(v==='0'){localStorage.removeItem(KEY);msg='Counting is back on for this browser.';}
+    if(v!==null){p.delete('notrack');var q=p.toString();history.replaceState(null,'',location.pathname+(q?'?'+q:'')+location.hash);}
+    if(msg){var d=document.createElement('div');d.textContent=msg;
+      d.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:12px 18px;border-radius:10px;font:15px system-ui,sans-serif;z-index:9999;box-shadow:0 4px 20px rgba(0,0,0,.3)';
+      document.body.appendChild(d);setTimeout(function(){d.remove();},5000);}
+    if(localStorage.getItem(KEY))return;
+  }catch(e){}
+  var s=document.createElement('script');s.type='module';
+  s.src='https://static.cloudflareinsights.com/beacon.min.js';
+  s.setAttribute('data-cf-beacon','{"token": "66844581eeb74bcda8236286742b8931"}');
+  document.body.appendChild(s);
+})();
+</script>
 <!-- End Cloudflare Web Analytics -->
 </body>
 </html>
