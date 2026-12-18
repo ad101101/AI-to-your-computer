@@ -103,7 +103,7 @@ class Ears:
         from faster_whisper import WhisperModel
 
         self.np, self.sd = np, sd
-        print(f"[ears] Loading Whisper '{config.WHISPER_MODEL}' (the first run downloads it, ~150 MB)...")
+        print(f"[ears] Loading Whisper '{config.WHISPER_MODEL}' (the first time, this downloads about 150 MB and can take a few minutes)...")
         self.model = WhisperModel(config.WHISPER_MODEL, device="cpu", compute_type="int8")
         self.threshold = self._calibrate()
 

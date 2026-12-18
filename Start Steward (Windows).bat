@@ -19,10 +19,13 @@ rem Get the newest Steward first. (One line on purpose: this file may be replace
 python update.py & if errorlevel 3 (start "Steward" "%~f0" %* & exit)
 
 if exist ".venv\steward-installed.txt" goto installed
+echo.
+echo Downloading and installing the parts Steward needs. This can take a few minutes...
 python -m pip install --upgrade pip
 python install_deps.py
 if errorlevel 1 goto fail
 echo done> ".venv\steward-installed.txt"
+echo Parts installed.
 :installed
 
 if defined ANTHROPIC_API_KEY goto run
