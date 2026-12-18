@@ -27,7 +27,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
  your voice ──► EARS (Whisper, on your computer, free)
                   │  text
                   ▼
-               BRAIN (Gemini free or Claude + Steward personality)  ◄──► HANDS (tools.py: apps, files, volume, typing)
+               BRAIN (Groq or Gemini free, or Claude + Steward personality)  ◄──► HANDS (tools.py: apps, files, volume, typing)
                   │  reply text                                   risky ones ask you first
                   ▼
                MOUTH (edge-tts "Aria" voice, free; built-in voice when offline)
@@ -37,7 +37,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 |---|---|
 | `steward.py` | The main loop: listen for "Steward", think, act, speak. Start here. |
 | `voice.py` | Ears (microphone + Whisper) and mouth (edge-tts, with your system voice as backup). |
-| `brain.py` | Talks to the AI (Google Gemini or Claude). Contains Steward's personality and the tool loop. |
+| `brain.py` | Talks to the AI (Groq, Google Gemini or Claude; a backup takes over when the main one is busy). Contains Steward's personality and the tool loop. |
 | `tools.py` | Everything Steward can do on your computer. Add new abilities here. |
 | `safety.py` | Panic stop and yes/no confirmations. |
 | `config.py` | Settings you can change: model, your title, sensitivity, hotkey. |
@@ -47,8 +47,9 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 1. Install Python 3.10 or newer from python.org (Windows: tick "Add Python to PATH").
 2. Double-click **Start Steward (Windows).bat**, or **Start Steward (Mac).command** on a Mac (first time: right-click, Open). On Linux run `./start-steward.sh`.
 3. The first run installs everything (a few minutes) and asks you to pick a brain, once:
-   - **1 = Google Gemini (free).** It opens [aistudio.google.com/apikey](https://aistudio.google.com/apikey): sign in with Google, click *Create API key*, paste it in. Saved in `gemini_key.txt`.
-   - **2 = Claude (paid, smartest).** Paste a key from console.anthropic.com. Saved in `api_key.txt`.
+   - **1 = Groq (free with an account, fastest).** It opens [console.groq.com/keys](https://console.groq.com/keys): sign in (Continue with Google is easiest), click *Create API Key*, name it, Submit, Copy, and paste it in. Saved in `groq_key.txt`. If you also have a Gemini key, Gemini is the automatic backup when Groq is busy.
+   - **2 = Google Gemini (free).** It opens [aistudio.google.com/apikey](https://aistudio.google.com/apikey): sign in with Google, click *Create API key*, paste it in. Saved in `gemini_key.txt`.
+   - **3 = Claude (paid, smartest).** Paste a key from console.anthropic.com. Saved in `api_key.txt`.
 
    Both files stay next to the app and git ignores them. To switch later, delete the file and start again.
 
@@ -100,6 +101,7 @@ After he answers you have 8 seconds to follow up without saying "Steward" again.
 ## Costs
 
 Listening (Whisper) and speaking (edge-tts, no key needed) are free. The brain can be free too.
+- **Groq: free** with a free account at console.groq.com. Daily limits per model; when one model hits its limit Steward tries other Groq models, then your Gemini backup. Model: `openai/gpt-oss-120b` (change `GROQ_MODEL` in `config.py`).
 - **Google Gemini: free.** The free tier has per-minute and per-day limits (check yours at aistudio.google.com/rate-limit). If Steward says he's used up his free thinking, wait a minute or until tomorrow. On the free tier, Google may use what you send to improve its products and people may review it, so don't ask about anything private. Model: `gemini-flash-latest` (change `GEMINI_MODEL` in `config.py`).
 - **Claude: paid.** Default is Claude Opus 5.5 at "low" effort: roughly a cent or two per command.
 - For much cheaper, set `MODEL = "claude-haiku-5-5"` in `config.py` (about 40x cheaper; fine for simple commands).

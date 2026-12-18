@@ -7,8 +7,16 @@ Steward's settings. Change things here, not in the other files.
 #   "gemini" = Google Gemini. Free key from https://aistudio.google.com/apikey , with
 #              daily limits. On the free tier Google may use your requests to improve its products.
 #   "claude" = Anthropic's Claude. Paid per request (about 1 to 2 cents a command), smartest.
-#   "auto"   = Gemini if you only gave a Gemini key, otherwise Claude.
+#   "groq"   = Groq. Free key from https://console.groq.com/keys , very fast, daily limits.
+#              If you also have a Gemini key, Gemini is the automatic backup when Groq is busy.
+#   "auto"   = Groq (with Gemini as backup) if you gave a Groq key; else Gemini if you only
+#              gave a Gemini key; otherwise Claude.
 BRAIN = "auto"
+
+# Groq model (must support tools). If it's busy or at its free limit, the backups are tried in order.
+GROQ_MODEL = "openai/gpt-oss-120b"
+GROQ_BACKUP_MODELS = ["llama-3.3-70b-versatile", "qwen/qwen3.8-27b", "openai/gpt-oss-20b",
+                      "llama-3.1-8b-instant"]
 
 # Gemini model. "gemini-flash-latest" always points to Google's newest Flash model.
 GEMINI_MODEL = "gemini-flash-latest"

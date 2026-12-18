@@ -28,19 +28,54 @@ echo done> ".venv\steward-installed.txt"
 echo Parts installed.
 :installed
 
-if defined ANTHROPIC_API_KEY goto run
-if defined GEMINI_API_KEY goto run
-if exist "gemini_key.txt" set /p GEMINI_API_KEY=<"gemini_key.txt"
-if defined GEMINI_API_KEY goto run
-if exist "api_key.txt" set /p ANTHROPIC_API_KEY=<"api_key.txt"
-if defined ANTHROPIC_API_KEY goto run
+if not defined GROQ_API_KEY if exist "groq_key.txt" set /p GROQ_API_KEY=<"groq_key.txt"
+if not defined GEMINI_API_KEY if exist "gemini_key.txt" set /p GEMINI_API_KEY=<"gemini_key.txt"
+if not defined ANTHROPIC_API_KEY if exist "api_key.txt" set /p ANTHROPIC_API_KEY=<"api_key.txt"
+if defined GROQ_API_KEY goto run
+if defined GEMINI_API_KEY goto offergroq
+if defined ANTHROPIC_API_KEY goto offergroq
 
 echo.
 echo Steward needs a brain. Pick one (you only do this once):
-echo   1 = Google Gemini: FREE key, daily limits. Google may use your requests to improve its products.
-echo   2 = Claude: paid, about 1 to 2 cents a command, the smartest.
-choice /c 12 /n /m "Press 1 or 2: "
-if errorlevel 2 goto claudekey
+echo   1 = Groq: FREE with a free account. The fastest. (Recommended)
+echo   2 = Google Gemini: FREE key, daily limits. Google may use your requests to improve its products.
+echo   3 = Claude: paid, about 1 to 2 cents a command, the smartest.
+choice /c 123 /n /m "Press 1, 2 or 3: "
+if errorlevel 3 goto claudekey
+if errorlevel 2 goto geminikey
+goto groqkey
+
+:offergroq
+if exist "groq_skip.txt" goto run
+echo.
+echo ================================================================
+echo  NEW: Steward can think with Groq. FREE with a free account,
+echo  and much faster. Your current key stays as the backup.
+echo ================================================================
+choice /c GS /n /m "Press G to set up Groq (2 minutes), or S to skip: "
+if errorlevel 2 goto skipgroq
+
+:groqkey
+echo.
+echo How to get your free Groq key:
+echo   1. A web page opens now (console.groq.com).
+echo   2. Sign in or make a free account. "Continue with Google" is the easiest.
+echo   3. Click "Create API Key", type any name (like Steward), click Submit.
+echo   4. Click the Copy button next to the key.
+echo   5. Come back to this window, right-click to paste, and press Enter.
+start "" "https://console.groq.com/keys"
+set /p GROQ_API_KEY=Paste your Groq key here and press Enter: 
+if not defined GROQ_API_KEY goto skipgroq
+>"groq_key.txt" echo %GROQ_API_KEY%
+cls
+echo Groq key saved in groq_key.txt (cleared from the screen so it stays private).
+goto run
+:skipgroq
+echo skipped> "groq_skip.txt"
+echo OK, no Groq for now. (To add it later, delete groq_skip.txt in the app folder.)
+if defined GEMINI_API_KEY goto run
+if defined ANTHROPIC_API_KEY goto run
+echo Steward still needs a brain, so let's set up Google Gemini instead.
 
 :geminikey
 echo.
