@@ -73,6 +73,10 @@ The website's Download button serves `docs/download/Steward.zip`. After changing
    ```
 5. **Mac only:** the first time, allow your terminal under System Settings → Privacy & Security → Microphone and → Accessibility (needed for typing/hotkeys).
 
+## Updates
+
+Steward updates himself. Each time you start him with the start file, he checks the website for a newer version and installs it in a few seconds. Your keys and the installed parts stay as they are. If you changed `config.py`, your old copy is kept as `config-before-update.py`. If you're offline, he just starts the version you have. To turn updates off, set `AUTO_UPDATE = False` in `config.py`.
+
 ## Running him
 
 ```

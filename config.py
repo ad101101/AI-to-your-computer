@@ -67,3 +67,9 @@ STOP_PHRASES = ["stop", "cancel", "that will be all", "never mind", "nevermind"]
 
 # Folders Steward is allowed to touch with file tools. "~" means your home folder.
 ALLOWED_FOLDERS = ["~"]
+
+# --- Updates ----------------------------------------------------------------
+# When Steward starts, check the website for a newer version and install it
+# (your keys and settings stay). Set to False to turn this off.
+AUTO_UPDATE = True
+UPDATE_URL = "https://steward-ai.codeswap.workers.dev/download/"
