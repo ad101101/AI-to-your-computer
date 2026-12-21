@@ -4,6 +4,7 @@ Listening: Groq's free online Whisper large-v3 (much more accurate) when you hav
 Groq key, with Whisper on your own computer as the backup. Speaking: edge-tts, with
 your system voice as the backup.
 """
+import collections
 import io
 import json
 import os
@@ -23,7 +24,10 @@ import safety
 
 SAMPLE_RATE = 16000
 BLOCK = 480  # 30 ms of audio per block
-MIN_LOUD_BLOCKS = 8  # need ~0.25 s of real sound before we bother transcribing
+MIN_LOUD_BLOCKS = 8
+# The quietest sound that can count as speech, even in a silent room. Quiet laptop
+# microphones often stay below 0.01, so this is kept low.
+MIN_SPEECH_LEVEL = 0.003  # need ~0.25 s of real sound before we bother transcribing
 # Things Whisper often "hears" in background noise.
 HALLUCINATIONS = {"", "you", "thank you", "thanks for watching", "thank you for watching",
                   "bye", "okay", "so", "um", "uh", "hmm", "story", "don't worry"}
@@ -134,12 +138,28 @@ class Ears:
 
     def _calibrate(self) -> float:
         print("[ears] Measuring room noise, stay quiet for a second...")
-        audio = self.sd.rec(int(SAMPLE_RATE * 1.0), samplerate=SAMPLE_RATE, channels=1, dtype="float32")
+        audio = self.sd.rec(int(SAMPLE_RATE * 1.5), samplerate=SAMPLE_RATE, channels=1, dtype="float32")
         self.sd.wait()
-        noise = float(self.np.sqrt(self.np.mean(audio ** 2)))
-        threshold = max(noise * config.SPEECH_SENSITIVITY, 0.01)
-        print(f"[ears] Ready (noise {noise:.4f}, speech threshold {threshold:.4f}).")
+        # Skip the first half second: many Windows microphones send silence while they wake up,
+        # which made the room look perfectly quiet.
+        audio = audio[int(SAMPLE_RATE * 0.5):]
+        self.noise = float(self.np.sqrt(self.np.mean(audio ** 2)))
+        # Loudness of recent quiet moments, used to keep the noise level up to date.
+        blocks = audio[: len(audio) // BLOCK * BLOCK].reshape(-1, BLOCK)
+        self.levels = collections.deque((float(x) for x in self.np.sqrt(self.np.mean(blocks ** 2, axis=1))),
+                                        maxlen=100)
+        if self.noise < 0.00005:
+            self.levels.clear()  # measure again once the mic is awake
+            print("[ears] WARNING: the microphone sends no sound at all. Check that Windows lets apps use it: "
+                  "Start > type 'Microphone privacy settings' > turn on 'Let desktop apps access your microphone'. "
+                  "Also check the right microphone is picked in Sound settings > Input.")
+        threshold = self._threshold()
+        print(f"[ears] Ready (noise {self.noise:.4f}, speech threshold {threshold:.4f}).")
         return threshold
+
+    def _threshold(self) -> float:
+        """How loud a sound must be to count as speech: a bit above the room's noise."""
+        return max(self.noise * config.SPEECH_SENSITIVITY, MIN_SPEECH_LEVEL)
 
     def _record_utterance(self, timeout=None, max_seconds=15.0):
         """Wait for speech, record until ~0.8 s of silence. Returns audio, or None on timeout."""
@@ -173,7 +193,17 @@ class Ears:
                     block = q.get(timeout=0.1)
                 except queue.Empty:
                     continue
-                loud = float(np.sqrt(np.mean(block ** 2))) > self.threshold
+                level = float(np.sqrt(np.mean(block ** 2)))
+                loud = level > self.threshold
+                if not started:
+                    # Keep learning how noisy the room is (the quieter 30% of the last 3 seconds),
+                    # so the threshold fits your mic and room even if the first measurement was off.
+                    self.levels.append(level)
+                    self.noise = float(np.percentile(self.levels, 30))
+                    self.threshold = self._threshold()
+                    loud = level > self.threshold
+                    if len(self.levels) < 30:
+                        continue  # still learning the room (about a second)
                 if not started:
                     preroll = (preroll + [block])[-10:]  # keep ~300 ms before speech starts
                     loud_run = loud_run + 1 if loud else 0
