@@ -85,11 +85,28 @@ python steward.py --text     # try this first: you type, he talks back and acts
 python steward.py            # full voice mode: say "Steward, what time is it?"
 ```
 
-Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world".
+Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "how busy is my CPU?", "how hot is my CPU?".
 
 After he answers you have 8 seconds to follow up without saying "Steward" again. Say "goodbye Steward" to quit.
 
 **Rather type?** In voice mode you can also just type your question in the Steward window and press Enter (no need to say "Steward"). Anything you type while Steward is talking or thinking is ignored.
+
+## CPU temperature (Windows, one-time setup)
+
+"How busy is my CPU?" works straight away. "How hot is my CPU?" needs one free helper app on Windows,
+because Windows doesn't share the temperature by itself:
+
+1. Go to https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest (Steward opens it for you
+   the first time you ask).
+2. Under **Assets**, click the file ending in **.zip** to download it.
+3. Open your **Downloads** folder, right-click the zip, choose **Extract All**, then **Extract**.
+4. In the new folder, right-click **LibreHardwareMonitor.exe** and choose **Run as administrator**.
+   If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
+   If it asks to install a driver called **PawnIO**, click **Yes**: that's how it reads the sensors.
+5. Leave it open (minimise it is fine), then ask Steward again.
+6. Optional: in its **Options** menu tick **Start Minimized** and **Run On Windows Startup**, so it's always ready.
+
+Linux works without the helper. Macs don't share the temperature; a free app like Stats can show it.
 
 ## Safety
 
