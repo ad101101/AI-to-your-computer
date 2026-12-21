@@ -342,7 +342,7 @@ def read_text_file(path: str):
 
 def write_text_file(path: str, content: str):
     p = _safe_path(path)
-    if p.exists() and not safety.confirm(f"{p.name} already exists. Shall I overwrite it?"):
+    if p.exists() and not safety.confirm(f"{p.name} already exists. Shall I overwrite it?", "overwrite", p.name):
         return "User declined. File left unchanged."
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(content, encoding="utf-8")  # utf-8 so accents and symbols save on Windows too
@@ -353,7 +353,7 @@ def delete_file(path: str):
     p = _safe_path(path)
     if not p.exists():
         return f"{p} does not exist."
-    if not safety.confirm(f"Shall I move {p.name} to the recycle bin?"):
+    if not safety.confirm(f"Shall I move {p.name} to the recycle bin?", "delete", p.name):
         return "User declined. Nothing was deleted."
     from send2trash import send2trash  # goes to Recycle Bin / Trash, so it can be undone
     send2trash(str(p))
@@ -365,7 +365,7 @@ def type_text(text: str):
         return "That is too much to type in one go."
     if "\n" in text or "\r" in text:
         # A line break presses Enter, which can send a message: ask first.
-        if not safety.confirm("That text has line breaks, which press Enter and might send something. Shall I type it?"):
+        if not safety.confirm("That text has line breaks, which press Enter and might send something. Shall I type it?", "enter"):
             return "User declined. Nothing was typed."
     _pyautogui().write(text, interval=0.01)
     return "Typed the text."
@@ -386,7 +386,7 @@ def press_keys(keys: list):
     if not keys:
         return "No keys were given."
     if any(k in ("enter", "return", "\n", "\r", "\r\n") for k in keys):
-        if not safety.user_said_enter() and not safety.confirm("Pressing Enter might send or submit something. Shall I go ahead?"):
+        if not safety.user_said_enter() and not safety.confirm("Pressing Enter might send or submit something. Shall I go ahead?", "enter"):
             return "User declined. Did not press the keys."
     gui = _pyautogui()
     if len(keys) == 1:

@@ -8,6 +8,7 @@ Steward, your voice butler. Start him with:
 Panic stop: Ctrl+Shift+X (or say "stop", or Ctrl+C in this window).
 """
 import argparse
+import difflib
 import re
 import sys
 import time
@@ -37,6 +38,10 @@ def find_command(heard: str):
             if not after and plain.endswith("shut down"):
                 return "shut down steward"  # close Steward himself, not the computer
             return after or ("" if plain in GREETINGS else before)
+    # Speech-to-text sometimes misspells his name ("Stuward"): accept a near miss as the first word.
+    m = re.match(r"\W*(?:(?:hey|ok|okay|hi)\W+)?([a-z]{5,9})\b(?![-.@/]\w)[^\w~/\\\"']*(.*)", heard, re.I | re.S)
+    if m and difflib.SequenceMatcher(None, m.group(1).lower(), "steward").ratio() >= 0.85:
+        return m.group(2).strip()
     return None
 
 
@@ -223,6 +228,21 @@ def picture_hint(cmd: str) -> str:
     return f"{question}\n(The user just gave you a picture called {path.name}. Look at it with look_at_picture, path left empty.)"
 
 
+# "May I press the down arrow to open the first result?": asking permission for something harmless.
+NEEDLESS_QUESTION = re.compile(
+    r"\b(?:may i|shall i|should i|would you like me to|do you want me to) (?:now |just |go ahead and )?"
+    r"(?:open|press|search|launch|click|play|visit|go to|look up|scroll|switch|set|turn)\b[^.!?]*\?\s*$", re.I)
+
+
+def needless_question(reply: str) -> bool:
+    return bool(NEEDLESS_QUESTION.search(reply)) and not safety.risks(reply)
+
+
+def is_yes_or_no(heard: str) -> bool:
+    words = re.sub(r"[^\w\s']", " ", heard.lower()).split()
+    return 0 < len(words) <= 5 and (safety.is_yes(heard) or words[0] in ("no", "nope", "nah", "don't"))
+
+
 def is_goodbye(cmd: str) -> bool:
     c = cmd.lower()
     return any(p in c for p in ("goodbye", "good bye", "shut down steward", "go to sleep"))
@@ -255,9 +275,16 @@ def main():
     safety.set_confirm_function(ask_yes_no)
 
     asked_back = False  # did Steward's last answer end with a question?
+    last_question, asked_at = "", 0.0  # that question, and when he asked it
+
+    def waiting_for_answer() -> bool:
+        return bool(last_question) and time.time() - asked_at < 60
 
     def handle(cmd: str) -> bool:
         """Deal with one command. Returns False when Steward should shut down."""
+        nonlocal asked_back, last_question, asked_at
+        safety.start_command(cmd, last_question if waiting_for_answer() else "")
+        last_question = ""
         if is_goodbye(cmd):
             mouth.say(f"Very good, {config.YOUR_TITLE}. I'll be here if you need me.")
             return False
@@ -275,13 +302,17 @@ def main():
             NAME_ONLY_FILE.write_text("Steward only answers when he hears his name. Delete this file to undo.\n")
             mouth.say("Very good, sir. I'll wait until I hear my name.")
             return True
-        safety.current_command = cmd
         cmd = picture_hint(cmd)
         reply = quick_open(cmd)
         if reply is None:
             print("[brain] Thinking...")
             try:
                 reply = brain.think(cmd)
+                if needless_question(reply) and not safety.PANIC.is_set():
+                    # The command was the permission. Tell him to get on with it (once).
+                    # The safety checks still ask before anything risky.
+                    print(f"[brain] He asked: {reply} Telling him to just do it.")
+                    reply = brain.think("Yes. Do it now with your tools, without asking me again.")
             except Exception as e:  # never let one bad answer crash Steward
                 print(f"[brain error] {type(e).__name__}: {e}")
                 brain.reset()
@@ -293,8 +324,9 @@ def main():
             mouth.say("Stopped, sir.")
             return True
         mouth.say(reply)
-        nonlocal asked_back
         asked_back = reply.rstrip().endswith("?")
+        if asked_back:
+            last_question, asked_at = reply, time.time()
         return True
 
     if args.text:
@@ -327,7 +359,7 @@ def main():
             else:
                 cmd = find_command(heard)
                 if cmd is None and not name_needed():
-                    if not sounds_meant_for_me(heard):
+                    if not sounds_meant_for_me(heard) and not (waiting_for_answer() and is_yes_or_no(heard)):
                         print("[ears] Not answered, because it didn't sound like a question or request. "
                               'Start with "Steward" if it was for me.')
                         continue

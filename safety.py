@@ -35,11 +35,73 @@ def user_said_enter() -> bool:
         and not re.search(r"\b(?:don't|dont|don\u2019t|do not|never|without|not)\b", c)
 
 
-def confirm(question: str) -> bool:
-    """Ask the user a yes/no question. Anything other than a clear yes means no."""
-    if _ask_user is None:
+# ---- One yes is enough ----
+# Questions the user has said yes to during the current command, as (question, what kind).
+# They are forgotten when the next command starts.
+_approved = []
+
+RISKY = {
+    "delete": r"delet\w*|remov\w*|eras\w*|trash\w*|recycl\w*|wip\w*|uninstall\w*|format\w*",
+    "overwrite": r"overwrit\w*|replac\w*",
+    "send": r"send\w*|sent|post\w*|submit\w*|repl(?:y|ies|ying)|messag\w*|e-?mail\w*|publish\w*|shar(?:e|es|ing)|tweet\w*",
+    "buy": r"buy\w*|pay\w*|purchas\w*|order\w*|checkout|check out|subscrib\w*|book\w*|donat\w*|transfer\w*",
+}
+
+
+def risks(text: str) -> set:
+    """Which risky things does this text mention? e.g. {"delete"}"""
+    return {kind for kind, words in RISKY.items() if re.search(rf"\b(?:{words})\b", text.lower())}
+
+
+def start_command(cmd: str, last_question: str = ""):
+    """A new command from the user. If it's a yes to what Steward just asked, remember that,
+    so the same question isn't asked again."""
+    global current_command
+    current_command = cmd
+    _approved.clear()
+    if last_question and len(cmd.split()) <= 8 and is_yes(cmd):
+        _approved.append((last_question, "asked"))
+
+
+def _details(text: str) -> set:
+    """Names and numbers in a question: a yes for Bob isn't a yes for Alice."""
+    words = re.findall(r"[^\W_][\w'.@-]*", text)
+    skip = {"I", "Enter", "Sir", "Master", "Wayne", "Bruce", "Shall", "May", "Should", "Would", "Do", "Can", "Are"}
+    return {w.strip(".'").lower() for i, w in enumerate(words)
+            if (any(c.isdigit() for c in w) or "@" in w or (i and w[0].isupper())) and w not in skip}
+
+
+def _already_approved(question: str, kind: str, name: str) -> bool:
+    for old, old_kind in _approved:
+        if kind == "enter":
+            # A yes to opening, typing or sending covers the Enter key it takes. A yes to deleting doesn't.
+            if old_kind == "enter" or (not risks(old) & {"delete", "overwrite"} and re.search(
+                    r"\b(?:press|enter|keys?|open|type|search|send|submit|post|reply|buy|order)\b", old.lower())):
+                return True
+        elif old_kind == "enter":
+            continue  # a yes to pressing Enter is never a yes to anything else
+        elif kind in ("delete", "overwrite"):
+            stem = name.rsplit(".", 1)[0] or name
+            if kind in risks(old) and any(
+                    re.search(rf"(?<!\w){re.escape(n.lower())}(?!\w)", old.lower()) for n in (name, stem)):
+                return True
+        elif risks(question) and risks(question) <= risks(old) and _details(question) <= _details(old):
+            return True
+    return False
+
+
+def confirm(question: str, kind: str = "other", name: str = "") -> bool:
+    """Ask the user a yes/no question, unless they already said yes to it during this command.
+    Anything other than a clear yes means no."""
+    if _ask_user is None or PANIC.is_set():
         return False
-    return bool(_ask_user(question))
+    if _already_approved(question, kind, name):
+        print("  [confirm] You already said yes to this, so not asking again.")
+        return True
+    ok = bool(_ask_user(question))
+    if ok:
+        _approved.append((question, kind))
+    return ok
 
 
 def panic(reason: str = "hotkey"):
