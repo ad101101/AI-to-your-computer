@@ -11,6 +11,7 @@ import argparse
 import re
 import sys
 import time
+from pathlib import Path
 
 import config
 import my_name
@@ -47,6 +48,41 @@ def listen_for(ears, seconds: float) -> str:
         if heard:
             return heard
     return ""
+
+
+# ---- Answering without the name ----
+# Steward can answer without hearing his name, but then the TV and other people reach him
+# too. So without the name he only reacts to things that sound like a question or a request.
+NAME_ONLY_FILE = Path(__file__).resolve().parent / "name_only.txt"  # there = the name is needed
+LEAD_INS = re.compile(r"^(?:(?:and|so|ok|okay|hey|hi|hello|now|well|um|uh|please|also|then|but)\b\s*)+")
+ASKING = re.compile(
+    r"^(?:what|when|where|which|who|whose|why|how|is|are|am|was|were|do|does|did|can|could|"
+    r"will|would|should|has|have)(?:'s|s|'re|'d|'ll|n't)?\b"
+    r"|^(?:open|launch|close|play|pause|search|find|look|show|tell|explain|give|make|create|write|read|"
+    r"list|type|press|click|take|set|turn|mute|unmute|increase|decrease|delete|remove|move|copy|rename|"
+    r"go to|check|calculate|translate|describe|define|summarize|remind|help|call me)\b")
+NEED_NAME = re.compile(r"\b(?:only|just) (?:answer|listen|respond|reply|react)\b.*\b(?:name|to|say)$"
+                       r"|\bwait for your name\b")
+NO_NAME = re.compile(r"\b(?:don't|do not|dont) (?:need|have) (?:to say )?your name\b"
+                     r"|\b(?:answer|listen|respond|reply)\b.*\bwithout\b.*\b(?:name|saying)$")
+
+
+def name_needed() -> bool:
+    return config.NEED_NAME or NAME_ONLY_FILE.exists()
+
+
+def sounds_meant_for_me(heard: str) -> bool:
+    """Without his name: does this sound like a question or a request, not background talk?"""
+    text = re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", heard.lower())).strip()
+    if is_stop(text):
+        return True
+    if is_goodbye(text):
+        return False  # a goodbye on the TV mustn't switch Steward off
+    text = LEAD_INS.sub("", text)
+    words = len(text.split())
+    if words > 40:
+        return False  # that's somebody talking, not a question
+    return (words >= 2 and bool(ASKING.match(text))) or (words >= 3 and heard.rstrip().endswith("?"))
 
 
 def is_stop(cmd: str) -> bool:
@@ -147,6 +183,8 @@ def main():
 
     safety.set_confirm_function(ask_yes_no)
 
+    asked_back = False  # did Steward's last answer end with a question?
+
     def handle(cmd: str) -> bool:
         """Deal with one command. Returns False when Steward should shut down."""
         if is_goodbye(cmd):
@@ -161,6 +199,16 @@ def main():
         if is_stop(cmd):
             brain.reset()
             mouth.say("Very good, sir.")
+            return True
+        plain = re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", cmd.lower())).strip()
+        if NO_NAME.search(plain):
+            NAME_ONLY_FILE.unlink(missing_ok=True)
+            mouth.say("Very good, sir. Just ask, and I'll answer."
+                      if not name_needed() else "NEED_NAME is switched on in config.py, sir. Please set it to False there.")
+            return True
+        if NEED_NAME.search(plain):
+            NAME_ONLY_FILE.write_text("Steward only answers when he hears his name. Delete this file to undo.\n")
+            mouth.say("Very good, sir. I'll wait until I hear my name.")
             return True
         cmd = picture_hint(cmd)
         reply = quick_open(cmd)
@@ -179,6 +227,8 @@ def main():
             mouth.say("Stopped, sir.")
             return True
         mouth.say(reply)
+        nonlocal asked_back
+        asked_back = reply.rstrip().endswith("?")
         return True
 
     my_name.ask_first_time(mouth, ears, listen_for)  # first start only: "What would you like me to call you?"
@@ -186,12 +236,17 @@ def main():
     if args.text:
         mouth.say(f"Good evening, {config.YOUR_TITLE}. What can I do for you?")
     else:
-        mouth.say(f"Good evening, {config.YOUR_TITLE}. Just say my name when you need me.")
+        mouth.say(f"Good evening, {config.YOUR_TITLE}. " + (
+            "Just say my name when you need me." if name_needed() else "Just ask me anything."))
+        if not name_needed():
+            print('[tip] No need to say "Steward". Too chatty with the TV on? Say "Steward, only answer to your name".')
         print("[tip] Rather type? Just type your question and press Enter. Keys pressed while Steward talks are ignored.")
 
     try:
         while True:
             safety.PANIC.clear()
+            asked_back = False
+            unnamed = False  # True when he's answering without having heard his name
             heard = ears.listen()
             if not heard:
                 continue
@@ -207,6 +262,12 @@ def main():
                 cmd = find_command(heard) or heard  # typed: no need to say "Steward"
             else:
                 cmd = find_command(heard)
+                if cmd is None and not name_needed():
+                    if not sounds_meant_for_me(heard):
+                        print("[ears] Not answered, because it didn't sound like a question or request. "
+                              'Start with "Steward" if it was for me.')
+                        continue
+                    cmd, unnamed = heard, True
                 if cmd is None:
                     print(f'[ears] Not answered, because it didn\'t include "{config.WAKE_WORDS[0].title()}". '
                           "Say my name first, or type it.")
@@ -230,6 +291,12 @@ def main():
                 if after_wake == "":  # just "Steward" on its own
                     mouth.say("Yes, sir?")
                     continue
+                if after_wake:
+                    unnamed = False
+                elif unnamed and not asked_back and not sounds_meant_for_me(follow):
+                    print("[ears] Not answered, because it didn't sound like a question or request. "
+                          'Start with "Steward" if it was for me.')
+                    break
                 follow = after_wake if after_wake else follow
                 if not handle(follow):
                     return

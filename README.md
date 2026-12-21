@@ -85,12 +85,16 @@ Steward updates himself. Each time you start him with the start file, he checks 
 
 ```
 python steward.py --text     # try this first: you type, he talks back and acts
-python steward.py            # full voice mode: say "Steward, what time is it?"
+python steward.py            # full voice mode: just ask "What time is it?"
 ```
 
 Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "how busy is my CPU?", "how hot is my CPU?", "what's in my latest screenshot?".
 
-After he answers you have 15 seconds to follow up without saying "Steward" again. Say "goodbye Steward" to quit.
+Just ask: "What's 3 plus 3?" or "Open Spotify". You don't have to say "Steward" first. Without his name he only reacts to things that sound like a question or a request.
+
+**TV or other people setting him off?** Say "Steward, only answer to your name". To go back, say "Steward, answer without your name". He remembers your choice.
+
+Say "goodbye Steward" to quit.
 
 **Rather type?** In voice mode you can also just type your question in the Steward window and press Enter (no need to say "Steward"). Anything you type while Steward is talking or thinking is ignored.
 
