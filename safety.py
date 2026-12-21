@@ -51,7 +51,8 @@ def start_panic_hotkey():
 
 
 YES_WORDS = {"yes", "yeah", "yep", "yup", "sure", "confirm", "confirmed", "do it", "go ahead", "please do", "affirmative", "correct", "proceed"}
-NO_WORDS = {"no", "nope", "don't", "do not", "cancel", "stop", "wait", "never mind"}
+NO_WORDS = {"no", "nope", "nah", "not", "don't", "dont", "do not", "cancel", "stop", "wait", "hold on",
+            "hang on", "never mind", "negative"}
 
 
 def _has(phrase: str, text: str) -> bool:
