@@ -33,6 +33,9 @@ HALLUCINATIONS = {"", "you", "thank you", "thanks for watching", "thank you for 
 # In voice mode you can also press Enter to type a question instead of saying it.
 # Keys pressed while Steward is talking or thinking are thrown away.
 
+LABEL = "Typing: "
+
+
 class Keyboard:
     def __init__(self):
         import sys
@@ -40,6 +43,7 @@ class Keyboard:
         self.windows = platform.system() == "Windows"
         self.ok = self.windows or sys.stdin.isatty()
         self.buffer = ""
+        self.label_shown = False  # is "Typing: " on the screen right now?
 
     def enter_pressed(self):
         """None if Enter hasn't been pressed. Otherwise the text typed before it ("" if none).
@@ -52,17 +56,24 @@ class Keyboard:
                 ch = msvcrt.getwch()
                 if ch in ("\r", "\n"):
                     text, self.buffer = self.buffer, ""
-                    print()
+                    if self.label_shown:
+                        print()
+                    self.label_shown = False
                     return text.strip()
                 if ch == "\b":
                     if self.buffer:
                         self.buffer = self.buffer[:-1]
                         print("\b \b", end="", flush=True)
+                    if not self.buffer and self.label_shown:
+                        # Everything was deleted: wipe the "Typing: " label too, so it isn't printed twice.
+                        print("\r" + " " * len(LABEL) + "\r", end="", flush=True)
+                        self.label_shown = False
                 elif ch in ("\x00", "\xe0"):
                     msvcrt.getwch()  # arrow/function keys come as two characters; skip them
                 elif ch.isprintable():
-                    if not self.buffer:
-                        print("Typing: ", end="", flush=True)
+                    if not self.label_shown:
+                        print(LABEL, end="", flush=True)
+                        self.label_shown = True
                     self.buffer += ch
                     print(ch, end="", flush=True)
             return None
@@ -78,6 +89,9 @@ class Keyboard:
             return
         try:
             self.buffer = ""
+            if self.label_shown:
+                print()  # finish the half-typed line so the next message starts on its own line
+                self.label_shown = False
             if self.windows:
                 import msvcrt
                 while msvcrt.kbhit():
