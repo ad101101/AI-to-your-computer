@@ -44,7 +44,7 @@ https://aistudio.google.com/apikey) or 3 for Claude (paid, from
 https://console.anthropic.com).
 After that it starts in seconds. The first start also puts a "Steward"
 shortcut on your Desktop, so next time just double-click that.
-Say "Steward" to wake him.
+Just ask him a question out loud, no need to say his name.
 Press Ctrl+Shift+X at any time to stop him.
 
 The "app" folder holds the program itself. You don't need to open it.

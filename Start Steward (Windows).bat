@@ -100,7 +100,7 @@ cls
 
 :run
 echo.
-echo Starting Steward. Say "Steward" to wake him. Press Ctrl+Shift+X to stop him at any time.
+echo Starting Steward. Just ask him a question. Press Ctrl+Shift+X to stop him at any time.
 python steward.py %*
 pause
 exit /b

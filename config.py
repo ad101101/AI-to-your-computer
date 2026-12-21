@@ -57,6 +57,14 @@ GROQ_LISTEN_MODEL = "whisper-large-v3-turbo"   # or "whisper-large-v3": a bit sl
 # The word that wakes Steward up. Whisper sometimes hears similar words, so we accept these too.
 WAKE_WORDS = ["steward", "stewart", "stuart", "stewards", "steward's"]
 
+# Must you say "Steward" before a question?
+#   False = no, just ask. Without his name he only reacts to things that sound like a question
+#           or a request, but questions on the TV or from other people can set him off too.
+#   True  = yes, always.
+# You can also switch by voice: "Steward, only answer to your name" and
+# "Steward, answer without your name".
+NEED_NAME = False
+
 # After Steward answers, how many seconds he keeps listening for a follow-up
 # without you having to say "Steward" again. Set to 0 to turn this off.
 FOLLOW_UP_SECONDS = 15
