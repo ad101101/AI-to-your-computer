@@ -1,7 +1,7 @@
-"""Rebuild docs/download/Steward.zip (the website's Download button) from the app files.
+"""Rebuild the website's downloads (docs/download/Steward-Windows.zip and friends) from the app files.
 Run after changing the app:  python build_download.py
 
-Inside the zip, the start files sit at the top so people see them right away,
+Inside each zip, the start file and READ ME sit at the top so people see them right away,
 and the app itself is tucked into an "app" folder.
 """
 import hashlib
@@ -15,16 +15,27 @@ APP = ["steward.py", "brain.py", "config.py", "safety.py", "tools.py", "voice.py
        "requirements.txt", "install_deps.py", "update.py", "make_shortcut.py", "steward.ico", "README.md"]
 EXECUTABLE = {"Start Steward (Mac).command", "start-steward.sh"}
 
-READ_ME_FIRST = """HOW TO START STEWARD
+# One download per kind of computer, so people only see the start file they need.
+# On a Mac, start-steward.sh does the real work, so it sits in the app folder.
+SYSTEMS = {
+    "Windows": ["Start Steward (Windows).bat"],
+    "Mac": ["Start Steward (Mac).command"],
+    "Linux": ["start-steward.sh"],
+}
+
+HOW_TO_START = {
+    "Windows": 'Double-click "Start Steward (Windows).bat"',
+    "Mac": 'Double-click "Start Steward (Mac).command"\n'
+           '(first time only: right-click it, choose Open, then Open again)',
+    "Linux": "Run ./start-steward.sh in a terminal",
+}
+
+READ_ME = """HOW TO START STEWARD
 ====================
 
-Windows:  double-click "Start Steward (Windows).bat"
-Mac:      double-click "Start Steward (Mac).command"
-          (first time only: right-click it, choose Open, then Open again)
-Linux:    run ./start-steward.sh in a terminal
+{start}
 
-You need Python 3.10 or newer from https://www.python.org/downloads/
-(Windows: tick "Add Python to PATH" when installing).
+You need Python 3.10 or newer from https://www.python.org/downloads/{python_tip}
 
 The first start takes a few minutes while everything installs, then asks
 you to pick a brain, once: press 1 for Groq (FREE with a free account at
@@ -37,7 +48,18 @@ Say "Steward" to wake him.
 Press Ctrl+Shift+X at any time to stop him.
 
 The "app" folder holds the program itself. You don't need to open it.
-""".replace("\n", "\r\n")
+"""
+PYTHON_TIP = '\n(tick "Add Python to PATH" when installing).'
+
+
+def read_me(system=None):
+    """The READ ME for one system, or for all of them when system is None."""
+    if system:
+        start, tip = HOW_TO_START[system], PYTHON_TIP if system == "Windows" else ""
+    else:
+        start = "\n\n".join(f"{name}:\n{how}" for name, how in HOW_TO_START.items())
+        tip = PYTHON_TIP.replace("(tick", "(Windows: tick")
+    return READ_ME.format(start=start, python_tip=tip).replace("\n", "\r\n").encode()
 
 
 def add(z, arcname, data, executable=False):
@@ -52,16 +74,30 @@ def add(z, arcname, data, executable=False):
 files = [(n, (ROOT / n).read_bytes()) for n in TOP + APP]
 version = hashlib.sha256(b"".join(n.encode() + b"\0" + d for n, d in files)).hexdigest()[:12]
 
-out = ROOT / "docs" / "download" / "Steward.zip"
-out.parent.mkdir(parents=True, exist_ok=True)
-with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-    for name in TOP:
-        add(z, name, (ROOT / name).read_bytes(), name in EXECUTABLE)
-    add(z, "READ ME FIRST.txt", READ_ME_FIRST.encode())
-    for name in APP:
-        add(z, f"app/{name}", (ROOT / name).read_bytes())
-    add(z, "app/VERSION", version.encode())
+DOWNLOADS = ROOT / "docs" / "download"
+DOWNLOADS.mkdir(parents=True, exist_ok=True)
+
+
+def build(filename, top, readme, app):
+    """Write one zip and return its fingerprint."""
+    out = DOWNLOADS / filename
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in top:
+            add(z, name, (ROOT / name).read_bytes(), name in EXECUTABLE)
+        add(z, "READ ME.txt", readme)
+        for name in app:
+            add(z, f"app/{name}", (ROOT / name).read_bytes(), name in EXECUTABLE)
+        add(z, "app/VERSION", version.encode())
+    print(f"Wrote {out} ({os.path.getsize(out) // 1024} KB), version {version}")
+    return hashlib.sha256(out.read_bytes()).hexdigest()
+
+
+# Steward.zip has the start files for every system. The website no longer links to it,
+# but copies of Steward from before the separate downloads still update from it.
+everything = build("Steward.zip", TOP, read_me(), APP + ["start-steward.sh"])
+hashes = [f"{system}={build(f'Steward-{system}.zip', top, read_me(system), APP + (['start-steward.sh'] if system == 'Mac' else []))}"
+          for system, top in SYSTEMS.items()]
+
 # update.py reads this to see if there's something newer, and checks the zip's fingerprint.
-zip_hash = hashlib.sha256(out.read_bytes()).hexdigest()
-(out.parent / "version.txt").write_text(f"{version} {zip_hash}\n")
-print(f"Wrote {out} ({os.path.getsize(out) // 1024} KB), version {version}")
+# The version and Steward.zip's fingerprint must stay first: older copies read only those two.
+(DOWNLOADS / "version.txt").write_text(" ".join([version, everything, *hashes]) + "\n")

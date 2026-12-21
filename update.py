@@ -1,7 +1,7 @@
 """Keep Steward up to date. The start files run this before Steward starts.
 
 It asks the website which version is newest. If yours is older, it downloads the
-new Steward.zip, checks it isn't damaged, and copies the new files over the old
+new download for your kind of computer, checks it isn't damaged, and copies the new files over the old
 ones. Your keys (gemini_key.txt, api_key.txt) and the .venv folder are never
 touched. If you changed config.py, your copy is kept as config-before-update.py.
 
@@ -10,6 +10,7 @@ Any problem (offline, website down) just means "carry on with what you have".
 """
 import hashlib
 import io
+import platform
 import sys
 import time
 import urllib.request
@@ -19,6 +20,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TOP = HERE.parent if HERE.name == "app" else HERE  # folder with the start files
 START_FILES = {"Start Steward (Windows).bat", "Start Steward (Mac).command", "start-steward.sh"}
+SYSTEM = {"Windows": "Windows", "Darwin": "Mac"}.get(platform.system(), "Linux")
+MY_START_FILE = {"Windows": "Start Steward (Windows).bat", "Mac": "Start Steward (Mac).command",
+                 "Linux": "start-steward.sh"}[SYSTEM]
 NEVER_TOUCH = {"gemini_key.txt", "api_key.txt", "groq_key.txt", "groq_skip.txt"}
 
 
@@ -41,6 +45,24 @@ def fetch(url, timeout, progress=False):
         return data
 
 
+def tidy():
+    """Older downloads had the start files for every system. Keep only this computer's one."""
+    if HERE.name != "app" or not (HERE / "VERSION").exists() or (TOP / ".git").exists():
+        return
+    extra = START_FILES - {MY_START_FILE}
+    if SYSTEM == "Mac" and not (HERE / "start-steward.sh").exists():
+        extra.discard("start-steward.sh")  # the Mac start file still needs this one
+    if (TOP / "READ ME.txt").exists():
+        extra.add("READ ME FIRST.txt")  # its old name
+    if not (TOP / MY_START_FILE).exists():
+        return
+    for name in extra:
+        try:
+            (TOP / name).unlink(missing_ok=True)
+        except OSError:
+            pass  # only a leftover, so never mind
+
+
 def main():
     try:
         import config
@@ -56,7 +78,12 @@ def main():
     print("[update] Checking for a newer Steward...")
     mine = (HERE / "VERSION").read_text().strip() if (HERE / "VERSION").exists() else ""
     try:
-        latest, zip_hash = fetch(base + "version.txt", 5).decode().split()[:2]
+        latest, zip_hash, *others = fetch(base + "version.txt", 5).decode().split()
+        zip_name = "Steward.zip"
+        for other in others:  # like "Windows=<fingerprint>"
+            system, _, fingerprint = other.partition("=")
+            if system == SYSTEM:
+                zip_name, zip_hash = f"Steward-{system}.zip", fingerprint
     except Exception:
         print("[update] Couldn't check (offline?). Starting the version you have.")
         return 0
@@ -66,7 +93,7 @@ def main():
 
     print("[update] A newer Steward is out. Updating (your keys and settings stay)...")
     try:
-        data = fetch(base + "Steward.zip", 60, progress=True)
+        data = fetch(base + zip_name, 60, progress=True)
         if hashlib.sha256(data).hexdigest() != zip_hash:
             print("[update] The download looked damaged, so I skipped it. Starting the version you have.")
             return 0
@@ -115,4 +142,7 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    code = main()
+    if code == 0:
+        tidy()
+    sys.exit(code)
