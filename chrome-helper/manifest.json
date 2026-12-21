@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Steward's Chrome helper",
+  "version": "1.0",
+  "minimum_chrome_version": "120",
+  "description": "Lets Steward, on this computer, read and fill in the boxes on the page you're looking at.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtFX0vBWhRxTDI3W1v3vEm2afCbxMNoHQndBY/hF+4amj54iHTju9vOljrIeZJUan6PBgHPXNFzVFFHxTogXu29mgaxHLVIt45eu2EM9RolW/aAmQJZK2II3AeC2swoXqRSgOf8rP7kwO864uRGQ6VSjsEFwSschGxjMbS+PSWpe61pdy98Dw28ihXviZoXEpZXSpVDWsreDoLucvlARhbn/CKB/5Blutf8fUJhL1D99GPX+a0/E8t/q0IUEi7niJsBBvp7VozT3XYhtmU7eVFMAgTHPOnCSw9633dW1MkVv9JJdorWWi2om22sYCNY3IZSI3x3BOpux6j9nbYtSx/wIDAQAB",
+  "permissions": [
+    "scripting",
+    "alarms"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}
