@@ -8,6 +8,7 @@ The "agent loop" in think() works like this:
 """
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -83,7 +84,7 @@ class ClaudeBrain:
                 return "Stopping at once, sir."
             try:
                 response = self._call()
-            except anthropic.AuthenticationError:
+            except (anthropic.AuthenticationError, TypeError):  # TypeError: no key or sign-in at all
                 del self.messages[turn_start:]  # forget this whole turn, tool steps included
                 return "I'm afraid I can't reach my thoughts, sir. The API key appears to be missing or wrong."
             except anthropic.RateLimitError:
@@ -170,7 +171,6 @@ class GeminiBrain:
             return []
 
         def score(n):
-            import re
             version = [int(x) for x in re.findall(r"\d+", n)[:2]] or [0]
             return ("flash" in n, "lite" not in n, "preview" not in n and "exp" not in n,
                     "image" not in n and "tts" not in n and "live" not in n and "audio" not in n,
@@ -360,7 +360,8 @@ class GroqBrain:
                     self.reset()
                     return "Stopping at once, sir."
                 msg = self._complete()["choices"][0]["message"]
-                text = (msg.get("content") or "").strip()
+                # Some models (e.g. Qwen) write their private thinking in <think> tags: don't read it out.
+                text = re.sub(r"<think>.*?(</think>|$)", "", msg.get("content") or "", flags=re.S).strip()
                 calls = msg.get("tool_calls") or []
                 keep = {"role": "assistant", "content": text}
                 if calls:

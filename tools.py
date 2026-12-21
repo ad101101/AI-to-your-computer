@@ -12,6 +12,7 @@ To add a new ability: write a function, add a description to TOOLS, and add it t
 import datetime
 import os
 import platform
+import re
 import shutil
 import subprocess
 import urllib.parse
@@ -321,8 +322,20 @@ def type_text(text: str):
     return "Typed the text."
 
 
+# Names the AI sometimes uses that pyautogui doesn't know.
+_KEY_NAMES = {"control": "ctrl", "windows": "win", "window": "win", "super": "win", "cmd": "command",
+              "escape": "esc", "spacebar": "space", "page up": "pageup", "page down": "pagedown",
+              "del": "delete", "arrowup": "up", "arrowdown": "down", "arrowleft": "left", "arrowright": "right"}
+
+
 def press_keys(keys: list):
-    keys = [str(k).lower() for k in keys]
+    if isinstance(keys, str):
+        # The AI sometimes sends "ctrl+s" instead of ["ctrl", "s"]. Split it, or we'd press c, t, r, l...
+        keys = [k for k in re.split(r"\s*\+\s*", keys.strip()) if k] if "+" in keys.strip("+ ") else [keys]
+    keys = ["enter" if str(k) in ("\n", "\r", "\r\n") else str(k).strip().lower() for k in keys]
+    keys = [_KEY_NAMES.get(k, k) for k in keys if k]
+    if not keys:
+        return "No keys were given."
     if any(k in ("enter", "return", "\n", "\r", "\r\n") for k in keys):
         if not safety.confirm("Pressing Enter might send or submit something. Shall I go ahead?"):
             return "User declined. Did not press the keys."
@@ -406,6 +419,8 @@ def run_tool(name: str, args: dict):
     fn = HANDLERS.get(name)
     if fn is None:
         return f"Unknown tool {name}", True
+    # Some AIs send optional inputs as null (e.g. "folder": null). Leave those out so the defaults apply.
+    args = {k: v for k, v in (args or {}).items() if v is not None}
     print(f"  [tool] {name}({args})")
     try:
         return str(fn(**args)), False

@@ -122,7 +122,12 @@ def main():
         reply = quick_open(cmd)
         if reply is None:
             print("[brain] Thinking...")
-            reply = brain.think(cmd)
+            try:
+                reply = brain.think(cmd)
+            except Exception as e:  # never let one bad answer crash Steward
+                print(f"[brain error] {type(e).__name__}: {e}")
+                brain.reset()
+                reply = "Something went wrong on my end, sir. I've cleared my head; please try again."
         if safety.PANIC.is_set():
             brain.reset()
             safety.PANIC.clear()
@@ -170,6 +175,9 @@ def main():
                 if not follow:
                     break
                 after_wake = find_command(follow)
+                if after_wake == "":  # just "Steward" on its own
+                    mouth.say("Yes, sir?")
+                    continue
                 follow = after_wake if after_wake else follow
                 if not handle(follow):
                     return

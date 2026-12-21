@@ -50,6 +50,9 @@ def main():
     except Exception:
         base = "https://steward-ai.codeswap.workers.dev/download/"
 
+    if not (HERE / "VERSION").exists() and ((HERE / ".git").exists() or (TOP / ".git").exists()):
+        return 0  # a copy of the code from GitHub, not the download: update it with git instead
+
     print("[update] Checking for a newer Steward...")
     mine = (HERE / "VERSION").read_text().strip() if (HERE / "VERSION").exists() else ""
     try:

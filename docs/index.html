@@ -134,12 +134,12 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
 <section class="band"><div class="in hero">
   <div>
     <h1>A voice butler for your computer</h1>
-    <p class="lede">Say “Steward, open Spotify” and it is done, followed by a calm spoken confirmation. Steward listens on your own machine, thinks with Google Gemini (free) or Claude, and acts with real hands on your apps, files and keyboard.</p>
+    <p class="lede">Say “Steward, open Spotify” and it is done, followed by a calm spoken confirmation. Steward listens, thinks with Groq or Google Gemini (both free) or Claude, and acts with real hands on your apps, files and keyboard.</p>
     <div class="ctas">
       <a class="btn main" href="download/Steward.zip" download><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Download Steward</a>
       <a class="btn" href="#setup">How to set up</a>
     </div>
-    <p class="small">Free download for Windows, Mac and Linux. Listening, speaking and the Gemini brain are free. Claude is optional, about a cent or two a command.</p>
+    <p class="small">Free download for Windows, Mac and Linux. Listening, speaking and the Groq and Gemini brains are free. Claude is optional, about a cent or two a command.</p>
   </div>
   <div class="stage">
     <div class="laptop">
@@ -191,15 +191,15 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
   <p class="lede">The first start takes a few minutes while Steward gets himself ready. After that he starts in seconds.</p>
   <div class="dlbox">
     <a class="btn main big" href="download/Steward.zip" download><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Download Steward</a>
-    <span class="small">Steward.zip, about 20 KB. One download for Windows, Mac and Linux.</span>
+    <span class="small">Steward.zip, about 40 KB. One download for Windows, Mac and Linux.</span>
   </div>
   <div class="setup" id="steps"></div>
   <details class="manual"><summary>Prefer the terminal? Manual setup</summary><div class="setup" id="msteps"></div></details>
 </div></section>
 
 <section class="band deep" id="costs"><div class="in">
-  <h2>Free to run, with Gemini</h2>
-  <p class="lede">Whisper runs on your computer, the Aria voice needs no key, and Google Gemini’s free key does the thinking, within daily limits. On the free tier Google may use your requests to improve its products. Want the smartest brain? Pick Claude instead, paid per request.</p>
+  <h2>Free to run, with Groq or Gemini</h2>
+  <p class="lede">Listening and the Aria voice cost nothing, and a free Groq or Google Gemini key does the thinking, within daily limits. If one is busy, the other takes over. On Gemini’s free tier Google may use your requests to improve its products. Want the smartest brain? Pick Claude instead, paid per request.</p>
   <div class="costs" id="bars"></div>
   <p class="small" style="margin-top:18px">Rough figures from the project’s own notes. Steward clears his memory after 40 messages so each request stays small.</p>
 </div></section>
@@ -212,7 +212,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
 
 <footer class="band" style="padding-block:28px"><div class="in">
   <a class="logo" href="#top" style="margin:0">Steward</a>
-  <span class="small">Powered by Gemini or Claude. Steward is a fan homage, not affiliated with DC.</span>
+  <span class="small">Powered by Groq, Gemini or Claude. Steward is a fan homage, not affiliated with DC.</span>
 </div></footer>
 
 <script>
@@ -223,8 +223,8 @@ brain:'<circle cx="32" cy="32" r="22" fill="none" stroke="#c9d0d6" stroke-width=
 hand:'<rect x="10" y="38" width="44" height="16" rx="4" fill="none" stroke="#c9d0d6" stroke-width="4"/><path d="M18 46h4M28 46h4M38 46h8" stroke="#fff1d6" stroke-width="3" stroke-linecap="round"/><path d="M26 30V12a4 4 0 018 0v14l10 2a5 5 0 014 6l-2 4" fill="none" stroke="#fff1d6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>',
 mouth:'<path d="M10 26h10l14-12v36L20 38H10z" fill="none" stroke="#c9d0d6" stroke-width="4" stroke-linejoin="round"/><path d="M42 24c4 4 4 12 0 16M48 18c8 8 8 20 0 28" fill="none" stroke="#fff1d6" stroke-width="3.5" stroke-linecap="round"/>'};
 const flow=[
-['ear','Ears','Whisper, on your computer','Listens for “Steward” and turns what you say into text. Runs locally and costs nothing.'],
-['brain','Brain','Gemini or Claude, with Steward’s manners','Decides what to do and what to say back: courteous, brief, with a dry wit used sparingly.'],
+['ear','Ears','Whisper, free','Listens for “Steward” and turns what you say into text, with Groq’s free online Whisper or the one on your own computer.'],
+['brain','Brain','Groq, Gemini or Claude, with Steward’s manners','Decides what to do and what to say back: courteous, brief, with a dry wit used sparingly.'],
 ['hand','Hands','15 tools on your machine','Opens apps and websites, searches, sets the volume, reads and writes files, types and presses keys.'],
 ['mouth','Mouth','Microsoft’s “Aria” voice','A natural, warm voice through edge-tts, with your system voice as a backup when you are offline.']];
 document.getElementById('flow').innerHTML=flow.map(f=>`<div class="step"><svg viewBox="0 0 64 64" aria-hidden="true">${ic[f[0]]}</svg><div class="rail"></div><b>${f[1]}</b><i>${f[2]}</i><p>${f[3]}</p></div>`).join('');
@@ -247,20 +247,20 @@ const easy=[
 ['Install Python 3.10 or newer from <a href="https://www.python.org/downloads/">python.org</a>. On Windows, tick “Add Python to PATH” on the first screen of the installer.'],
 ['Download with the button above and unzip it. On Windows, right-click the zip and choose Extract All. On a Mac, double-click it. You get a Steward folder.'],
 ['Open the Steward folder. The start files are right at the top: double-click the one for your computer.<div class="os"><div><b>Windows</b>Start Steward (Windows).bat</div><div><b>Mac</b>Start Steward (Mac).command<br><span class="small">First time: right-click it, choose Open, then Open again.</span></div><div><b>Linux</b>start-steward.sh, run from a terminal</div></div>'],
-['The first time, pick a brain. Press 1 for free Google Gemini: Steward opens <a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a>, you click Create API key and paste it. Or press 2 for Claude and paste a key from <a href="https://console.anthropic.com">console.anthropic.com</a>. It is saved in the folder so you only do this once.'],
+['The first time, pick a brain. Press 1 for free Groq (the fastest): Steward opens <a href="https://console.groq.com/keys">console.groq.com/keys</a>, you sign in, click Create API Key and paste it. Press 2 for free Google Gemini, with a key from <a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a>. Or press 3 for Claude and paste a key from <a href="https://console.anthropic.com">console.anthropic.com</a>. It is saved in the folder so you only do this once.'],
 ['On a Mac, allow the Terminal under Microphone and Accessibility in Privacy & Security when asked. Then say “Steward, what time is it?”']];
 document.getElementById('steps').innerHTML=easy.map(e=>`<div class="row"><div><p>${e[0]}</p></div></div>`).join('');
 const msteps=[
 ['Install Python 3.10 or newer from python.org. On Windows, tick “Add Python to PATH”.',null],
-['Open a terminal in the Steward folder and install the parts.','python -m venv .venv\n.venv\\Scripts\\activate          # Windows\nsource .venv/bin/activate       # Mac / Linux\npip install -r requirements.txt'],
-['Give Steward his brain: a free Gemini key from aistudio.google.com/apikey, or Claude (ant auth login or an API key).','setx GEMINI_API_KEY "..."              # free Gemini, Windows\nexport GEMINI_API_KEY="..."            # free Gemini, Mac / Linux\n# or for Claude:\nant auth login'],
+['Open a terminal in the Steward folder and install the parts.','python -m venv .venv\n.venv\\Scripts\\activate          # Windows\nsource .venv/bin/activate       # Mac / Linux\npython install_deps.py'],
+['Give Steward his brain: a free Groq key from console.groq.com/keys, a free Gemini key from aistudio.google.com/apikey, or Claude (ant auth login or an API key).','setx GROQ_API_KEY "..."                # free Groq, Windows (then open a new terminal)\nexport GROQ_API_KEY="..."              # free Groq, Mac / Linux\n# or GEMINI_API_KEY for free Gemini, or for Claude:\nant auth login'],
 ['On a Mac, allow your terminal under Microphone and Accessibility in Privacy & Security. On Linux, install espeak-ng and libportaudio2.',null],
 ['Wake him. Try typing first, then switch to voice.','python steward.py --text   # you type, he talks back\npython steward.py          # full voice mode']];
 document.getElementById('msteps').innerHTML=msteps.map((s,i)=>`<div class="row"><div><p>${s[0]}</p>${s[1]?`<div class="code"><button type="button" id="copy${i}" data-i="${i}">Copy</button><pre><code></code></pre></div>`:''}</div></div>`).join('');
 msteps.forEach((s,i)=>{if(!s[1])return;const b=document.getElementById('copy'+i);b.nextElementSibling.firstChild.textContent=s[1];
 b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(s[1]);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}setTimeout(()=>b.textContent='Copy',1800)})});
 
-const bars=[['Listening (Whisper)',0,'Free'],['Speaking (Aria voice)',0,'Free'],['Thinking, Google Gemini',0,'Free, with daily limits'],['Thinking, Claude Haiku 5.5',3,'About 40x cheaper'],['Thinking, Claude Opus 5.5',100,'About 1 to 2 cents per command']];
+const bars=[['Listening (Whisper)',0,'Free'],['Speaking (Aria voice)',0,'Free'],['Thinking, Groq',0,'Free, with daily limits'],['Thinking, Google Gemini',0,'Free, with daily limits'],['Thinking, Claude Haiku 5.5',3,'About 40x cheaper'],['Thinking, Claude Opus 5.5',100,'About 1 to 2 cents per command']];
 document.getElementById('bars').innerHTML=bars.map(b=>`<div class="bar"><span>${b[0]}</span><div class="t"><div class="f${b[1]?'':' z'}" style="width:${b[1]}%">${b[2]}</div></div></div>`).join('');
 
 const next=[['A real wake word','So Whisper isn’t transcribing every sound in the room.'],['More tools','Media play and pause, window switching, reminders and calendar.'],['A richer voice','Optional ElevenLabs voice for an even more lifelike Steward.'],['He sees the screen','Screenshot-based computer use, so he can look and click.']];
