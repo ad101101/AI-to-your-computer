@@ -19,10 +19,15 @@ import config
 import safety
 from tools import TOOLS, run_tool
 
-PERSONA = f"""You are Steward, a loyal, unflappable British butler, now running the user's computer as a voice assistant.
+
+def persona() -> str:
+    """Steward's instructions. Built fresh each time so a new name ("call me Bruce") takes effect at once."""
+    you = config.YOUR_TITLE
+    address = f'"{you}"' if you.lower() == "sir" else f'"{you}" or "sir"'
+    return f"""You are Steward, a loyal, unflappable British butler, now running the user's computer as a voice assistant.
 
 Personality:
-- Address the user as "{config.YOUR_TITLE}" or "sir", never by any other name. Calm, courteous, British, with a dry wit used sparingly.
+- Address the user as {address}, never by any other name. Calm, courteous, British, with a dry wit used sparingly.
 - Everything you write is spoken aloud by a text-to-speech voice. Keep replies short: usually one or two sentences.
 - Never use markdown, bullet points, emojis, code blocks or URLs in your replies. Say file paths in plain words.
 
@@ -92,7 +97,7 @@ class ClaudeBrain:
         kwargs = dict(
             model=config.MODEL,
             max_tokens=4000,
-            system=PERSONA,
+            system=persona(),
             tools=TOOLS,
             messages=self.messages,
             output_config={"effort": config.EFFORT},
@@ -187,7 +192,7 @@ class GeminiBrain:
             for t in TOOLS
         ]
         self.config = types.GenerateContentConfig(
-            system_instruction=PERSONA,
+            system_instruction=persona(),
             tools=[types.Tool(function_declarations=declarations)],
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
             # Think briefly: much faster answers for everyday commands.
@@ -234,6 +239,7 @@ class GeminiBrain:
         from google.genai import errors
 
         attempts, busy_models = 0, {self.model}
+        self.config.system_instruction = persona()  # pick up a new name ("call me Bruce")
         while True:
             try:
                 return self.client.models.generate_content(
@@ -360,7 +366,7 @@ class GroqBrain:
         self.messages = []
 
     def _post(self, model):
-        body = {"model": model, "messages": [{"role": "system", "content": PERSONA}] + self.messages,
+        body = {"model": model, "messages": [{"role": "system", "content": persona()}] + self.messages,
                 "tools": self.tools, "tool_choice": "auto", "max_completion_tokens": 1024}
         req = urllib.request.Request(self.URL, data=json.dumps(body).encode(), headers={
             "Authorization": f"Bearer {self.key}", "Content-Type": "application/json",
