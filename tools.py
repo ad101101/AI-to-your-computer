@@ -228,7 +228,24 @@ def _open_url(url, browser=None):
     return f"Opened {url} in {mac_name}"
 
 
+_last_search = None  # (what was searched, which browser), so "open the top link" knows what you mean
+
+
+def open_top_result(query: str = None, browser: str = None):
+    """Open the first search result itself. Google won't jump straight to a result any more,
+    so this uses DuckDuckGo's "!ducky" shortcut, which does."""
+    if not query:
+        if _last_search is None:
+            return "Nothing has been searched yet. Ask the user what to look for."
+        query, last_browser = _last_search
+        browser = browser or last_browser
+    result = _open_url("https://duckduckgo.com/?q=" + urllib.parse.quote_plus("!ducky " + query), browser)
+    return f"Opened the top result for: {query}" if result.startswith("Opened") else result
+
+
 def search_web(query: str, browser: str = None):
+    global _last_search
+    _last_search = (query, browser)
     result = _open_url("https://www.google.com/search?q=" + urllib.parse.quote_plus(query), browser)
     return f"Opened a web search for: {query}" if result.startswith("Opened") else result
 
@@ -239,6 +256,12 @@ def open_website(url: str, browser: str = None):
         if re.fullmatch(r"[A-Za-z0-9-]+", url) and url.lower() != "localhost":
             url += ".com"  # the AI sometimes sends just "google"
         url = "https://" + url
+    parts = urllib.parse.urlsplit(url)
+    if re.fullmatch(r"(?:www\.)?google\.[a-z.]+", parts.netloc.lower()) and parts.path == "/search":
+        query = urllib.parse.parse_qs(parts.query).get("q")
+        if query:  # the AI sometimes searches by opening a Google link
+            global _last_search
+            _last_search = (query[0], browser)
     return _open_url(url, browser)
 
 
@@ -319,7 +342,7 @@ def read_text_file(path: str):
 
 def write_text_file(path: str, content: str):
     p = _safe_path(path)
-    if p.exists() and not safety.confirm(f"{p.name} already exists. Shall I overwrite it?"):
+    if p.exists() and not safety.confirm(f"{p.name} already exists. Shall I overwrite it?", "overwrite", p.name):
         return "User declined. File left unchanged."
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(content, encoding="utf-8")  # utf-8 so accents and symbols save on Windows too
@@ -330,7 +353,7 @@ def delete_file(path: str):
     p = _safe_path(path)
     if not p.exists():
         return f"{p} does not exist."
-    if not safety.confirm(f"Shall I move {p.name} to the recycle bin?"):
+    if not safety.confirm(f"Shall I move {p.name} to the recycle bin?", "delete", p.name):
         return "User declined. Nothing was deleted."
     from send2trash import send2trash  # goes to Recycle Bin / Trash, so it can be undone
     send2trash(str(p))
@@ -342,7 +365,7 @@ def type_text(text: str):
         return "That is too much to type in one go."
     if "\n" in text or "\r" in text:
         # A line break presses Enter, which can send a message: ask first.
-        if not safety.confirm("That text has line breaks, which press Enter and might send something. Shall I type it?"):
+        if not safety.confirm("That text has line breaks, which press Enter and might send something. Shall I type it?", "enter"):
             return "User declined. Nothing was typed."
     _pyautogui().write(text, interval=0.01)
     return "Typed the text."
@@ -363,7 +386,7 @@ def press_keys(keys: list):
     if not keys:
         return "No keys were given."
     if any(k in ("enter", "return", "\n", "\r", "\r\n") for k in keys):
-        if not safety.confirm("Pressing Enter might send or submit something. Shall I go ahead?"):
+        if not safety.user_said_enter() and not safety.confirm("Pressing Enter might send or submit something. Shall I go ahead?", "enter"):
             return "User declined. Did not press the keys."
     gui = _pyautogui()
     if len(keys) == 1:
@@ -655,6 +678,9 @@ TOOLS = [
     _tool("search_web", "Open a Google search. Set browser to use a specific one.",
           {"query": S, "browser": {"type": "string", "description": "chrome, edge, firefox, brave or opera. Leave out for the default browser."}},
           ["query"]),
+    _tool("open_top_result", "Open the first search result directly, e.g. for 'open the top link' or 'open the "
+          "first result'. Leave query out to use the last search. Never press Enter or Tab to open a result.",
+          {"query": S, "browser": {"type": "string", "description": "chrome, edge, firefox, brave or opera. Leave out to keep the same browser."}}),
     _tool("open_website", "Open a website, e.g. 'youtube.com' or a full link (for YouTube use "
           "https://www.youtube.com, for a YouTube search https://www.youtube.com/results?search_query=...). "
           "Set browser to open it in a specific one, e.g. when the user says 'in Chrome'.",
@@ -697,6 +723,7 @@ TOOLS = [
 
 HANDLERS = {
     "get_time": get_time, "open_app": open_app, "search_web": search_web, "open_website": open_website,
+    "open_top_result": open_top_result,
     "set_volume": set_volume, "mute_toggle": mute_toggle, "list_files": list_files, "find_files": find_files,
     "open_file": open_file, "read_text_file": read_text_file, "write_text_file": write_text_file,
     "delete_file": delete_file, "type_text": type_text, "press_keys": press_keys,

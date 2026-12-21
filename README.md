@@ -134,8 +134,8 @@ Linux works without the helper. Macs don't share the temperature; a free app lik
 
 - **Panic stop:** press **Ctrl+Shift+X** at any time. Steward stops talking, stops acting, and forgets the current task. Ctrl+C in the terminal also quits him.
 - While he is moving the mouse or typing, slamming the mouse into a screen corner aborts too.
-- He **just does** harmless things: opening apps, links and files, searching, changing the volume.
-- He **asks first** before deleting (files go to the Recycle Bin, not gone forever), overwriting a file, pressing Enter, or sending, posting, or buying anything. Only a clear "yes" counts; anything else is a no.
+- He **just does** harmless things: opening apps, links, files and the top search result, searching, changing the volume.
+- He **asks first** before deleting (files go to the Recycle Bin, not gone forever), overwriting a file, pressing Enter (unless you told him to press it), or sending, posting, or buying anything. Only a clear "yes" counts; anything else is a no.
 - File tools only work inside your home folder (change `ALLOWED_FOLDERS` in `config.py`).
 
 ## Costs
