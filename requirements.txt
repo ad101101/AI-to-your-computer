@@ -8,3 +8,4 @@ send2trash>=1.8.3
 edge-tts>=7.0.0
 miniaudio>=1.61
 google-genai>=1.50.0
+psutil>=5.9

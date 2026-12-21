@@ -347,6 +347,138 @@ def press_keys(keys: list):
     return f"Pressed {'+'.join(keys)}."
 
 
+# ------------------------------------------------------------ CPU checks ---
+
+_LHM_URL = "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest"
+_TEMP_HELP = (
+    "Windows doesn't share the CPU temperature by itself, so I need the free LibreHardwareMonitor. "
+    "1) On its download page, under Assets, click the .zip file. "
+    "2) Open your Downloads folder, right-click the zip, choose Extract All, then Extract. "
+    "3) In the new folder, right-click LibreHardwareMonitor.exe and choose Run as administrator. "
+    "If Windows warns you, click More info, then Run anyway. If it asks to install a driver "
+    "called PawnIO, say yes: that's how it reads the sensors. "
+    "4) Leave it running (you can minimise it), then ask me again. "
+    "Tip: in its Options menu, tick Start Minimized and Run On Windows Startup so it's always ready."
+)
+
+
+def _psutil():
+    try:
+        import psutil
+        return psutil
+    except ImportError:
+        return None
+
+
+def cpu_usage():
+    """How busy the CPU is right now, as a percentage. Works everywhere with no extra apps."""
+    ps = _psutil()
+    if ps is None:
+        return "I can't check that yet: the 'psutil' part isn't installed. Restart Steward to install it."
+    procs = []
+    for p in ps.process_iter(["name"]):
+        try:
+            p.cpu_percent(None)  # the first call starts each program's measurement
+            procs.append(p)
+        except (ps.NoSuchProcess, ps.AccessDenied):
+            pass
+    total = ps.cpu_percent(interval=1.0)  # measure everything for one second
+    cores = ps.cpu_count() or 1
+    text = f"The CPU is {total:.0f}% busy across {cores} cores."
+    usage = []
+    for p in procs:
+        try:
+            usage.append((p.cpu_percent(None) / cores, p.info["name"] or "?"))
+        except (ps.NoSuchProcess, ps.AccessDenied):
+            pass
+    top = [f"{name.removesuffix('.exe')} ({pct:.0f}%)" for pct, name in sorted(usage, reverse=True)
+           if pct >= 1 and name.lower() not in ("system idle process", "idle")][:3]
+    if top:
+        text += " Busiest programs: " + ", ".join(top) + "."
+    return text
+
+
+def _windows_temps():
+    """Read CPU temperatures that LibreHardwareMonitor (or OpenHardwareMonitor) shares while running."""
+    for namespace in ("root/LibreHardwareMonitor", "root/OpenHardwareMonitor"):
+        script = (f"Get-CimInstance -Namespace {namespace} -ClassName Sensor -ErrorAction Stop | "
+                  "Where-Object { $_.SensorType -eq 'Temperature' -and $_.Identifier -match 'cpu' } | "
+                  "ForEach-Object { $_.Name + '|' + $_.Value }")
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", script],
+                           capture_output=True, text=True, timeout=15,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        temps = []
+        for line in r.stdout.splitlines():
+            name, _, value = line.rpartition("|")
+            try:
+                temps.append((name.strip(), float(value.replace(",", "."))))
+            except ValueError:
+                pass
+        if r.returncode == 0:
+            # Running but no CPU sensor usually means it wasn't started as administrator.
+            return temps or "no-sensors"
+    return None
+
+
+def _pick_cpu_temp(temps):
+    """From a list of (name, celsius), pick the one that best means 'the CPU temperature'."""
+    temps = [(n, v) for n, v in temps if 0 < v < 125]
+    if not temps:
+        return None, None
+    for wanted in ("package", "tctl", "tdie", "core average", "cpu", "core max"):
+        for n, v in temps:
+            if wanted in n.lower():
+                return n, v
+    return max(temps, key=lambda t: t[1])
+
+
+def _describe_temp(name, c, hottest=None):
+    if c < 60:
+        mood = "nice and cool"
+    elif c < 80:
+        mood = "warm, which is normal when it's working"
+    elif c < 90:
+        mood = "hot. Fine for games or heavy work, but worth keeping an eye on"
+    else:
+        mood = "very hot. Close heavy programs and check the fans and air vents"
+    text = f"The CPU is at {c:.0f} degrees Celsius ({c * 9 / 5 + 32:.0f} Fahrenheit), {mood}."
+    if hottest and hottest - c >= 5:
+        text += f" The hottest core is at {hottest:.0f} C."
+    return text
+
+
+def cpu_temperature():
+    """How hot the CPU is running."""
+    if SYSTEM == "Windows":
+        temps = _windows_temps()
+        if temps is None:
+            webbrowser.open(_LHM_URL)
+            return ("LibreHardwareMonitor isn't running, so I can't read the temperature. "
+                    "I've opened its download page in the browser. " + _TEMP_HELP)
+        if temps == "no-sensors":
+            return ("LibreHardwareMonitor is running, but it isn't sharing a CPU temperature. Close it, then "
+                    "right-click LibreHardwareMonitor.exe and choose 'Run as administrator', and ask me again.")
+        name, c = _pick_cpu_temp(temps)
+        if c is None:
+            return "LibreHardwareMonitor didn't give a sensible CPU reading. Is it still starting up?"
+        return _describe_temp(name, c, max(v for _, v in temps if 0 < v < 125))
+    ps = _psutil()
+    if ps is None:
+        return "I can't check that yet: the 'psutil' part isn't installed. Restart Steward to install it."
+    reader = getattr(ps, "sensors_temperatures", None)
+    if reader is None:  # Macs: Apple keeps this private
+        return "I can't read the CPU temperature on this computer. On a Mac, a free app like Stats can show it."
+    groups = reader() or {}
+    temps = []
+    for group, entries in groups.items():
+        if any(k in group.lower() for k in ("coretemp", "k10temp", "zenpower", "cpu", "acpitz")):
+            temps += [(f"{group} {e.label or ''}", e.current) for e in entries]
+    name, c = _pick_cpu_temp(temps)
+    if c is None:
+        return "This computer doesn't share a CPU temperature (try installing lm-sensors)."
+    return _describe_temp(name, c, max(v for _, v in temps if 0 < v < 125))
+
+
 def ask_user_to_confirm(question: str):
     """Claude calls this before anything that sends, posts, buys, or can't be undone."""
     ok = safety.confirm(question)
@@ -397,6 +529,9 @@ TOOLS = [
           {"text": S}, ["text"]),
     _tool("press_keys", "Press a key or a shortcut, e.g. ['ctrl','s'] or ['alt','tab'] or ['space'].",
           {"keys": {"type": "array", "items": S}}, ["keys"]),
+    _tool("cpu_usage", "Check how busy the computer's CPU (processor) is right now, and which programs use it most."),
+    _tool("cpu_temperature", "Check how hot the computer's CPU (processor) is running. If it says a helper "
+          "app is needed, tell the user the install steps it gives, simply and in order."),
     _tool("ask_user_to_confirm",
           "Ask the user a yes/no question out loud and get their answer. You MUST use this before anything "
           "that sends a message or email, posts, buys or pays for something, or can't be undone.",
@@ -408,6 +543,7 @@ HANDLERS = {
     "set_volume": set_volume, "mute_toggle": mute_toggle, "list_files": list_files, "find_files": find_files,
     "open_file": open_file, "read_text_file": read_text_file, "write_text_file": write_text_file,
     "delete_file": delete_file, "type_text": type_text, "press_keys": press_keys,
+    "cpu_usage": cpu_usage, "cpu_temperature": cpu_temperature,
     "ask_user_to_confirm": ask_user_to_confirm,
 }
 
