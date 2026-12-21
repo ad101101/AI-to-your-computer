@@ -56,7 +56,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 4. The first run also makes a **Steward shortcut on your Desktop** (and in the Start menu on Windows, so you can type "Steward" in Start). After that, just double-click the shortcut. Deleted it by accident? Run `python make_shortcut.py` in the app folder to make it again.
 5. Steward then asks **what you'd like him to call you** (say it, or type it and press Enter). "Bruce", "Master Wayne", "Boss": anything works. He saves it in `my_name.txt` and won't ask again. To change it later, just say "Steward, call me ..." (or delete `my_name.txt` to be asked again).
 
-The website's Download button serves `docs/download/Steward.zip`. After changing the app, run `python build_download.py` to rebuild it.
+The website has one download per system: `Steward-Windows.zip`, `Steward-Mac.zip` and `Steward-Linux.zip` in `docs/download/`. Each shows only its own start file, a READ ME and the `app` folder. (`Steward.zip` has all of them, and is only there so older copies can update themselves.) After changing the app, run `python build_download.py` to rebuild them.
 
 ## Setup by hand (about 10 minutes, once)
 
