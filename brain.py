@@ -22,7 +22,7 @@ from tools import TOOLS, run_tool
 PERSONA = f"""You are Steward, a loyal, unflappable British butler, now running the user's computer as a voice assistant.
 
 Personality:
-- Address the user as "{config.YOUR_TITLE}" or "sir". Calm, courteous, British, with a dry wit used sparingly.
+- Address the user as "{config.YOUR_TITLE}" or "sir", never by any other name. Calm, courteous, British, with a dry wit used sparingly.
 - Everything you write is spoken aloud by a text-to-speech voice. Keep replies short: usually one or two sentences.
 - Never use markdown, bullet points, emojis, code blocks or URLs in your replies. Say file paths in plain words.
 
@@ -31,6 +31,11 @@ Doing things:
 - Harmless things (opening apps, links, websites or files, searching the web, volume, reading, looking things up):
   do them at once. Never ask "shall I?" or "would you like me to?" first. If the request is a little unclear,
   make the most sensible guess, do it, and say what you did. Ask a short question only if you truly can't guess.
+- The user's command IS their permission. Never ask for it a second time in your reply ("may I...?", "shall I...?").
+  Just call the tool: the few risky tools ask the user by themselves.
+- Don't end replies with offers such as "Anything further?".
+- To open a search result use open_top_result. You can't see the search page, so for any result other than the
+  first, say so and offer the top one.
 - To open a link or website always use open_website, and to search use search_web. Never do it by typing or pressing keys.
 - Before anything that sends a message or email, posts online, buys or pays for anything, or cannot be undone,
   call ask_user_to_confirm first and only continue if the user said yes.
@@ -39,6 +44,32 @@ Doing things:
   or their latest screenshot. For follow-up questions about the same picture, look again with a new question.
 - If you can't do something with your tools, say so plainly and suggest the closest thing you can do.
 """
+
+def tidy_reply(text: str) -> str:
+    """Clean up what the AI wrote before it's shown and spoken. Free models sometimes break down
+    mid-answer into dots and blank lines: keep the whole sentences before that, drop the rest."""
+    text = re.sub(r"[\u2010\u2011]", "-", text or "")            # odd hyphens show as boxes on Windows
+    text = re.sub(r"[\u00a0\u202f\u2009]", " ", text)
+    broken = re.search(r"(?:\n[ \t]*){4,}|(?:\.{3,}|\u2026)\s+(?:\.{3,}|\u2026)", text.strip())
+    if broken:
+        good = text.strip()[:broken.start()]
+        ends = [m.end() for m in re.finditer(r"[.!?](?=\s|$)", good)]
+        text = good[:ends[-1]] if ends else ""
+    text = re.sub(r"\s+", " ", text).strip()
+    return text if re.search(r"\w", text) else ""
+
+
+def final_reply(spoken: list, used_tools: bool) -> str:
+    """What to say at the end: only the last thing the AI wrote. Anything before that was
+    written before it used its tools, so it's out of date."""
+    if spoken and (reply := tidy_reply(spoken[-1])):
+        return reply
+    if spoken and spoken[-1].strip():
+        print("[brain] The AI's answer came out garbled, so it was left out.")
+        return "That's done as far as I can tell, sir, but do check." if used_tools \
+            else "I lost my train of thought, sir. Would you say that again?"
+    return "Done, sir."
+
 
 # Model families that support the server-side refusal fallback.
 _FALLBACK_MODELS = ("claude-opus", "claude-sonnet", "claude-fable")
@@ -81,7 +112,7 @@ class ClaudeBrain:
 
         turn_start = len(self.messages)  # so a failed turn can be undone cleanly
         self.messages.append({"role": "user", "content": user_text})
-        spoken = []
+        spoken, used_tools = [], False
 
         for _ in range(MAX_TOOL_ROUNDS):
             if safety.PANIC.is_set():
@@ -104,7 +135,7 @@ class ClaudeBrain:
                 return "Something went wrong on my end, sir. I've cleared my head; please try again."
 
             self.messages.append({"role": "assistant", "content": response.content})
-            spoken += [b.text for b in response.content if b.type == "text" and b.text.strip()]
+            spoken.append(" ".join(b.text for b in response.content if b.type == "text"))
 
             if response.stop_reason == "refusal":
                 self.reset()
@@ -113,6 +144,7 @@ class ClaudeBrain:
                 break
 
             # Run every tool Claude asked for, then send all results back together.
+            used_tools = True
             results = []
             for block in response.content:
                 if block.type != "tool_use":
@@ -125,7 +157,7 @@ class ClaudeBrain:
             self.reset()
             spoken.append("That took rather more steps than I'd like, sir. I've stopped there.")
 
-        return " ".join(spoken).strip() or "Done, sir."
+        return final_reply(spoken, used_tools)
 
 
 # ====================================================================== GEMINI ===
@@ -245,7 +277,7 @@ class GeminiBrain:
         if len(self.contents) >= config.MAX_HISTORY_MESSAGES:
             self.reset()
         self.contents.append(types.Content(role="user", parts=[types.Part(text=user_text)]))
-        spoken = []
+        spoken, used_tools = [], False
 
         for _ in range(MAX_TOOL_ROUNDS):
             if safety.PANIC.is_set():
@@ -281,13 +313,14 @@ class GeminiBrain:
             content = response.candidates[0].content
             self.contents.append(content)
             parts = content.parts or []
-            spoken += [p.text for p in parts if p.text and not getattr(p, "thought", False) and p.text.strip()]
+            spoken.append(" ".join(p.text for p in parts if p.text and not getattr(p, "thought", False)))
 
             calls = [p.function_call for p in parts if p.function_call]
             if not calls:
                 break
 
             # Run every tool Gemini asked for, then send all results back together.
+            used_tools = True
             results = []
             for call in calls:
                 output, is_error = run_tool(call.name, dict(call.args or {}))
@@ -299,7 +332,7 @@ class GeminiBrain:
             self.reset()
             spoken.append("That took rather more steps than I'd like, sir. I've stopped there.")
 
-        return " ".join(spoken).strip() or "Done, sir."
+        return final_reply(spoken, used_tools)
 
 
 # ======================================================================= GROQ ===
@@ -358,7 +391,7 @@ class GroqBrain:
             self.reset()
         start = len(self.messages)
         self.messages.append({"role": "user", "content": user_text})
-        spoken = []
+        spoken, used_tools = [], False
         try:
             for _ in range(MAX_TOOL_ROUNDS):
                 if safety.PANIC.is_set():
@@ -372,10 +405,10 @@ class GroqBrain:
                 if calls:
                     keep["tool_calls"] = calls
                 self.messages.append(keep)
-                if text:
-                    spoken.append(text)
+                spoken.append(text)
                 if not calls:
                     break
+                used_tools = True
                 for call in calls:
                     fn = call.get("function", {})
                     try:
@@ -390,7 +423,7 @@ class GroqBrain:
         except BrainUnavailable:
             del self.messages[start:]  # forget the half-finished turn
             raise
-        return " ".join(spoken).strip() or "Done, sir."
+        return final_reply(spoken, used_tools)
 
 
 class BackupBrain:
