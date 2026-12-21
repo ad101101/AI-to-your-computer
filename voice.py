@@ -24,10 +24,11 @@ import safety
 
 SAMPLE_RATE = 16000
 BLOCK = 480  # 30 ms of audio per block
-MIN_LOUD_BLOCKS = 8
+MIN_LOUD_BLOCKS = 8  # need ~0.25 s of real sound before we bother transcribing
+MIN_LOUD_BLOCKS_ANSWER = 4  # after Steward asks something, ~0.12 s is enough ("Yes.")
 # The quietest sound that can count as speech, even in a silent room. Quiet laptop
 # microphones often stay below 0.01, so this is kept low.
-MIN_SPEECH_LEVEL = 0.003  # need ~0.25 s of real sound before we bother transcribing
+MIN_SPEECH_LEVEL = 0.003
 # Things Whisper often "hears" in background noise.
 HALLUCINATIONS = {"", "you", "thank you", "thanks for watching", "thank you for watching",
                   "bye", "okay", "so", "um", "uh", "hmm", "story", "don't worry"}
@@ -123,6 +124,7 @@ class Ears:
     """Listens on the microphone and turns speech into text with Whisper."""
 
     last_typed = False
+    short_ok = False  # True while waiting for an answer like "Yes.", which is a very short sound
 
     def __init__(self):
         import numpy as np
@@ -216,7 +218,7 @@ class Ears:
                 loud_total += loud
                 silent_blocks = 0 if loud else silent_blocks + 1
                 if silent_blocks > 27 or len(chunks) * BLOCK / SAMPLE_RATE > max_seconds:
-                    if loud_total < MIN_LOUD_BLOCKS:
+                    if loud_total < (MIN_LOUD_BLOCKS_ANSWER if self.short_ok else MIN_LOUD_BLOCKS):
                         # Just a click, bump or cough: not worth asking Whisper about.
                         started, chunks, preroll, loud_run, silent_blocks, loud_total = False, [], [], 0, 0, 0
                         continue
