@@ -228,7 +228,24 @@ def _open_url(url, browser=None):
     return f"Opened {url} in {mac_name}"
 
 
+_last_search = None  # (what was searched, which browser), so "open the top link" knows what you mean
+
+
+def open_top_result(query: str = None, browser: str = None):
+    """Open the first search result itself. Google won't jump straight to a result any more,
+    so this uses DuckDuckGo's "!ducky" shortcut, which does."""
+    if not query:
+        if _last_search is None:
+            return "Nothing has been searched yet. Ask the user what to look for."
+        query, last_browser = _last_search
+        browser = browser or last_browser
+    result = _open_url("https://duckduckgo.com/?q=" + urllib.parse.quote_plus("!ducky " + query), browser)
+    return f"Opened the top result for: {query}" if result.startswith("Opened") else result
+
+
 def search_web(query: str, browser: str = None):
+    global _last_search
+    _last_search = (query, browser)
     result = _open_url("https://www.google.com/search?q=" + urllib.parse.quote_plus(query), browser)
     return f"Opened a web search for: {query}" if result.startswith("Opened") else result
 
@@ -239,6 +256,12 @@ def open_website(url: str, browser: str = None):
         if re.fullmatch(r"[A-Za-z0-9-]+", url) and url.lower() != "localhost":
             url += ".com"  # the AI sometimes sends just "google"
         url = "https://" + url
+    parts = urllib.parse.urlsplit(url)
+    if re.fullmatch(r"(?:www\.)?google\.[a-z.]+", parts.netloc.lower()) and parts.path == "/search":
+        query = urllib.parse.parse_qs(parts.query).get("q")
+        if query:  # the AI sometimes searches by opening a Google link
+            global _last_search
+            _last_search = (query[0], browser)
     return _open_url(url, browser)
 
 
@@ -319,7 +342,7 @@ def read_text_file(path: str):
 
 def write_text_file(path: str, content: str):
     p = _safe_path(path)
-    if p.exists() and not safety.confirm(f"{p.name} already exists. Shall I overwrite it?"):
+    if p.exists() and not safety.confirm(f"{p.name} already exists. Shall I overwrite it?", "overwrite", p.name):
         return "User declined. File left unchanged."
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(content, encoding="utf-8")  # utf-8 so accents and symbols save on Windows too
@@ -330,7 +353,7 @@ def delete_file(path: str):
     p = _safe_path(path)
     if not p.exists():
         return f"{p} does not exist."
-    if not safety.confirm(f"Shall I move {p.name} to the recycle bin?"):
+    if not safety.confirm(f"Shall I move {p.name} to the recycle bin?", "delete", p.name):
         return "User declined. Nothing was deleted."
     from send2trash import send2trash  # goes to Recycle Bin / Trash, so it can be undone
     send2trash(str(p))
@@ -342,7 +365,7 @@ def type_text(text: str):
         return "That is too much to type in one go."
     if "\n" in text or "\r" in text:
         # A line break presses Enter, which can send a message: ask first.
-        if not safety.confirm("That text has line breaks, which press Enter and might send something. Shall I type it?"):
+        if not safety.confirm("That text has line breaks, which press Enter and might send something. Shall I type it?", "enter"):
             return "User declined. Nothing was typed."
     _pyautogui().write(text, interval=0.01)
     return "Typed the text."
@@ -363,7 +386,7 @@ def press_keys(keys: list):
     if not keys:
         return "No keys were given."
     if any(k in ("enter", "return", "\n", "\r", "\r\n") for k in keys):
-        if not safety.confirm("Pressing Enter might send or submit something. Shall I go ahead?"):
+        if not safety.user_said_enter() and not safety.confirm("Pressing Enter might send or submit something. Shall I go ahead?", "enter"):
             return "User declined. Did not press the keys."
     gui = _pyautogui()
     if len(keys) == 1:
@@ -505,6 +528,105 @@ def cpu_temperature():
     return _describe_temp(name, c, max(v for _, v in temps if 0 < v < 125))
 
 
+# ----------------------------------------------------------- What's playing ---
+# Windows keeps track of whatever is playing (it's what shows above the volume slider).
+# Spotify, and YouTube or Spotify inside a browser, all report the song there, so we just
+# ask Windows. It's free, and nothing is recorded or sent anywhere.
+
+_WIN_NOW_PLAYING = r"""
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTask = [WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+  $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and
+  $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1
+function Await($operation, $type) {
+  $task = $asTask.MakeGenericMethod($type).Invoke($null, @($operation))
+  if (-not $task.Wait(4000)) { throw 'Windows took too long to answer' }
+  $task.Result
+}
+$managerType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
+$propsType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime]
+$manager = Await ($managerType::RequestAsync()) $managerType
+$sessions = @($manager.GetCurrentSession()) + @($manager.GetSessions())
+foreach ($s in $sessions) {
+  if ($null -eq $s) { continue }
+  try {
+    $info = Await ($s.TryGetMediaPropertiesAsync()) $propsType
+    $parts = @([string]$s.GetPlaybackInfo().PlaybackStatus, $info.Title, $info.Artist)
+    ($parts | ForEach-Object { ([string]$_) -replace '\s+', ' ' }) -join [char]9
+  } catch { [Console]::Error.WriteLine($_) }
+}
+"""
+
+# Mac: ask Spotify and Apple Music, but only if they're already open (so we never start them).
+_MAC_NOW_PLAYING = """
+if application "{app}" is running then
+  tell application "{app}"
+    if player state is stopped then return ""
+    return (player state as text) & tab & (name of current track) & tab & (artist of current track)
+  end tell
+end if
+"""
+
+
+def _media_sessions():
+    """Everything that is playing or paused, as (status, title, artist). None if this computer can't say."""
+    if SYSTEM == "Windows":
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", _WIN_NOW_PLAYING],
+                           capture_output=True, text=True, encoding="utf-8-sig", errors="replace", timeout=20,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        outputs = [r]
+    elif SYSTEM == "Darwin":
+        outputs = [subprocess.run(["osascript", "-e", _MAC_NOW_PLAYING.format(app=app)],
+                                  capture_output=True, text=True, timeout=20) for app in ("Spotify", "Music")]
+    else:
+        if not shutil.which("playerctl"):
+            return None
+        outputs = [subprocess.run(["playerctl", "-a", "metadata", "--format", "{{status}}\t{{title}}\t{{artist}}"],
+                                  capture_output=True, text=True, timeout=10)]
+    sessions = []
+    for r in outputs:
+        for line in r.stdout.splitlines():
+            parts = [x.strip() for x in line.split("\t")]
+            if len(parts) == 3:
+                sessions.append((parts[0].lower(), parts[1], parts[2]))
+        if r.stderr.strip():
+            print(f"  [now_playing] {r.stderr.strip()[:300]}")
+    if not sessions and SYSTEM == "Windows" and outputs[0].returncode != 0:
+        return None
+    return sessions
+
+
+def _song_name(title, artist):
+    # YouTube calls artists things like "Mac Miller - Topic" or "MacMillerVEVO".
+    artist = re.sub(r"\s*-\s*Topic$|\s*VEVO$", "", artist).strip()
+    if not artist or artist.lower() in title.lower():
+        return title
+    return f"{title} by {artist}"
+
+
+def now_playing():
+    """The song (or video) playing on this computer right now."""
+    sessions = _media_sessions()
+    if sessions is None:
+        if SYSTEM == "Linux":
+            return "I can't see what's playing yet: this computer needs the free 'playerctl' program."
+        return "I couldn't check what's playing just now."
+    playing = [s for s in sessions if s[0] == "playing"]
+    for _, title, artist in playing:
+        if title:
+            return f"You're listening to {_song_name(title, artist)}."
+    if playing:
+        return "Something is playing, but its player isn't sharing the name."
+    for status, title, artist in sessions:
+        if status == "paused" and title:
+            return f"Nothing is playing right now, but {_song_name(title, artist)} is paused."
+    if SYSTEM == "Darwin":
+        return "I can't see anything playing. On a Mac I can only check the Spotify and Music apps, not the browser."
+    return "I can't see anything playing right now."
+
+
 def look_at_picture(question: str = "What is in this picture?", path: str = ""):
     """Look at a picture file and answer a question about it (the vision AI is in vision.py)."""
     import vision
@@ -556,6 +678,9 @@ TOOLS = [
     _tool("search_web", "Open a Google search. Set browser to use a specific one.",
           {"query": S, "browser": {"type": "string", "description": "chrome, edge, firefox, brave or opera. Leave out for the default browser."}},
           ["query"]),
+    _tool("open_top_result", "Open the first search result directly, e.g. for 'open the top link' or 'open the "
+          "first result'. Leave query out to use the last search. Never press Enter or Tab to open a result.",
+          {"query": S, "browser": {"type": "string", "description": "chrome, edge, firefox, brave or opera. Leave out to keep the same browser."}}),
     _tool("open_website", "Open a website, e.g. 'youtube.com' or a full link (for YouTube use "
           "https://www.youtube.com, for a YouTube search https://www.youtube.com/results?search_query=...). "
           "Set browser to open it in a specific one, e.g. when the user says 'in Chrome'.",
@@ -580,6 +705,9 @@ TOOLS = [
     _tool("cpu_usage", "Check how busy the computer's CPU (processor) is right now, and which programs use it most."),
     _tool("cpu_temperature", "Check how hot the computer's CPU (processor) is running. If it says a helper "
           "app is needed, tell the user the install steps it gives, simply and in order."),
+    _tool("now_playing", "Find out which song, music or video is playing on the computer right now (Spotify, YouTube, "
+          "any browser or player). Use it whenever the user asks what they're listening to, what song this is, or "
+          "who sings it. Never ask them for the title or a screenshot."),
     _tool("look_at_picture", "Look at a picture file and answer a question about it (what's in it, read its "
           "text, describe it). Leave path empty for the picture the user just gave you; use "
           "'latest screenshot' or 'latest picture' when they ask about their newest one; or give a file path.",
@@ -595,10 +723,12 @@ TOOLS = [
 
 HANDLERS = {
     "get_time": get_time, "open_app": open_app, "search_web": search_web, "open_website": open_website,
+    "open_top_result": open_top_result,
     "set_volume": set_volume, "mute_toggle": mute_toggle, "list_files": list_files, "find_files": find_files,
     "open_file": open_file, "read_text_file": read_text_file, "write_text_file": write_text_file,
     "delete_file": delete_file, "type_text": type_text, "press_keys": press_keys,
     "cpu_usage": cpu_usage, "cpu_temperature": cpu_temperature,
+    "now_playing": now_playing,
     "look_at_picture": look_at_picture, "ask_user_to_confirm": ask_user_to_confirm,
 }
 

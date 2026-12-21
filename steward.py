@@ -77,7 +77,7 @@ ASKING = re.compile(
     r"will|would|should|has|have)(?:'s|s|'re|'d|'ll|n't)?\b"
     r"|^(?:open|launch|close|play|pause|search|find|look|show|tell|explain|give|make|create|write|read|"
     r"list|type|press|click|take|set|turn|mute|unmute|increase|decrease|delete|remove|move|copy|rename|"
-    r"go to|google|visit|start|check|calculate|translate|describe|define|summarize|remind|help|call me)\b")
+    r"go to|name (?:this|that)|google|visit|start|check|calculate|translate|describe|define|summarize|remind|help|call me)\b")
 NEED_NAME = re.compile(r"\b(?:only|just) (?:answer|listen|respond|reply|react)\b.*\b(?:name|to|say)$"
                        r"|\bwait for your name\b")
 NO_NAME = re.compile(r"\b(?:don't|do not|dont) (?:need|have) (?:to say )?your name\b"
@@ -141,6 +141,10 @@ OPEN_SITE = re.compile(r"^(?:please |can you |could you )?(open|launch|visit|go 
                        r"(?:the |my )?(.+?)( link| website| site| page| homepage| home page)?(?: for me)?(?: please)?$")
 SITE_ADDRESS = re.compile(r"(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/\S*)?")
 # "google cute cats", "search the web for cute cats", "search cute cats on google".
+# "open the top link", "click on the first result".
+TOP_RESULT = re.compile(r"^(?:please |can you |could you )?(?:yes )?(?:open|click|click on|go to|show me|pick) (?:up )?"
+                        r"(?:the |that )?(?:very )?(?:top|first|1st)(?: one)?(?: google| search)?"
+                        r"(?: link| result| website| site| page| one)(?: on google)?(?: for me)?(?: please)?$")
 WEB_SEARCH = [re.compile(p, re.I) for p in (
     r"^(?:please |can you |could you )?google (?:for )?(.+)$",
     r"^(?:please |can you |could you )?search (?:on )?(?:google|the web|the internet|online) for (.+)$",
@@ -166,6 +170,8 @@ def open_link_or_search(cmd: str):
         return go("open_website", {"url": m.group(1).rstrip(".,!")}, "Opened the link, sir.")
     raw = raw.strip(" .!?,")
     text = raw.lower()
+    if TOP_RESULT.match(re.sub(r"[^\w\s]", "", text)) and tools._last_search:
+        return go("open_top_result", {}, f"Opened the top result for {tools._last_search[0]}, sir.")
     m = OPEN_SITE.match(text)
     if m:
         verb, name, says_link = m.groups()
@@ -190,6 +196,35 @@ def open_link_or_search(cmd: str):
                 return None
             return go("search_web", {"query": query}, f"Here's what Google has on {query}, sir.")
     return None
+
+
+# "What song am I listening to?", "what's playing?", "who sings this?": Windows knows, no need to ask the AI.
+_SONG = r"(?:song|music|track|tune)"
+_ENDING = r"(?: right now| now| at the moment| currently)?(?: please)?"
+WHATS_PLAYING = re.compile(
+    r"(?:please |can you |could you |do you know |tell me )*(?:"
+    rf"(?:what|which)(?:'s| is|s)? (?:the |this |that )?(?:name of (?:the |this |that )?)?(?:{_SONG} )?"
+    r"(?:(?:that |which )?(?:i'm|im|i am|am i|we're|we are|are we) (?:currently )?(?:listen\w* to|playing|hearing)"
+    r"|(?:that's |that is |is )?(?:currently )?playing)"
+    rf"|(?:what|which) {_SONG} (?:is|was) (?:this|that|it)"
+    rf"|(?:what's|what is|whats) (?:this|that|the name of (?:this|that|the)|the title of (?:this|that|the)) {_SONG}(?: called)?"
+    rf"|(?:what's|what is|whats) (?:this|that|the current) {_SONG}(?:'s name)?"
+    rf"|(?:who sings|who's singing|who is singing) (?:this|that)(?: {_SONG})?"
+    rf"|name (?:this|that) {_SONG}"
+    rf"){_ENDING}")
+
+
+def whats_playing(cmd: str):
+    """Answer "what song is this?" straight away. Returns the reply, or None if that isn't the question."""
+    text = re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", cmd.lower().replace("\u2019", "'"))).strip()
+    if not WHATS_PLAYING.fullmatch(LEAD_INS.sub("", text)):
+        return None
+    import tools
+    result, is_error = tools.run_tool("now_playing", {})
+    if is_error:
+        print(f"  [now_playing] {result}")
+        return "I couldn't check what's playing just now, sir."
+    return result.rstrip(".") + ", sir."
 
 
 def quick_open(cmd: str):
@@ -237,6 +272,16 @@ def picture_hint(cmd: str) -> str:
     return f"{question}\n(The user just gave you a picture called {path.name}. Look at it with look_at_picture, path left empty.)"
 
 
+# "May I press the down arrow to open the first result?": asking permission for something harmless.
+NEEDLESS_QUESTION = re.compile(
+    r"\b(?:may i|shall i|should i|would you like me to|do you want me to) (?:now |just |go ahead and )?"
+    r"(?:open|press|search|launch|click|play|visit|go to|look up|scroll|switch|set|turn)\b[^.!?]*\?\s*$", re.I)
+
+
+def needless_question(reply: str) -> bool:
+    return bool(NEEDLESS_QUESTION.search(reply)) and not safety.risks(reply)
+
+
 def is_goodbye(cmd: str) -> bool:
     c = cmd.lower()
     return any(p in c for p in ("goodbye", "good bye", "shut down steward", "go to sleep"))
@@ -271,6 +316,7 @@ def main():
     safety.set_confirm_function(ask_yes_no)
 
     asked_back = False  # did Steward's last answer end with a question?
+    last_question = ""  # that question
     answer_until = 0.0  # until when a short answer to that question still counts
 
     def is_answer(heard: str) -> bool:
@@ -278,7 +324,10 @@ def main():
 
     def handle(cmd: str) -> bool:
         """Deal with one command. Returns False when Steward should shut down."""
-        nonlocal asked_back, answer_until
+        nonlocal asked_back, last_question, answer_until
+        # A yes to what he just asked counts for the safety checks too, so nothing is asked twice.
+        safety.start_command(cmd, last_question if time.time() < answer_until else "")
+        last_question = ""
         asked_back, answer_until, ears.short_ok = False, 0.0, False
         if is_goodbye(cmd):
             mouth.say(f"Very good, {config.YOUR_TITLE}. I'll be here if you need me.")
@@ -304,11 +353,16 @@ def main():
             mouth.say("Very good, sir. I'll wait until I hear my name.")
             return True
         cmd = picture_hint(cmd)
-        reply = quick_open(cmd)
+        reply = whats_playing(cmd) or quick_open(cmd)
         if reply is None:
             print("[brain] Thinking...")
             try:
                 reply = brain.think(cmd)
+                if needless_question(reply) and not safety.PANIC.is_set():
+                    # The command was the permission. Tell him to get on with it (once).
+                    # The safety checks still ask before anything risky.
+                    print(f"[brain] He asked: {reply} Telling him to just do it.")
+                    reply = brain.think("Yes. Do it now with your tools, without asking me again.")
             except Exception as e:  # never let one bad answer crash Steward
                 print(f"[brain error] {type(e).__name__}: {e}")
                 brain.reset()
@@ -322,6 +376,7 @@ def main():
         mouth.say(reply)
         asked_back = reply.rstrip(" \n\"'*)\u201d\u2019").endswith("?")
         if asked_back:
+            last_question = reply
             answer_until, ears.short_ok = time.time() + ANSWER_SECONDS, True
         return True
 

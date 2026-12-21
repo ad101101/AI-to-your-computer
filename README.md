@@ -88,7 +88,7 @@ python steward.py --text     # try this first: you type, he talks back and acts
 python steward.py            # full voice mode: just ask "What time is it?"
 ```
 
-Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "how busy is my CPU?", "how hot is my CPU?", "what's in my latest screenshot?".
+Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "what song am I listening to?", "how busy is my CPU?", "how hot is my CPU?", "what's in my latest screenshot?".
 
 Just ask: "What's 3 plus 3?" or "Open Spotify". You don't have to say "Steward" first. Without his name he only reacts to things that sound like a question or a request.
 
@@ -135,8 +135,8 @@ Linux works without the helper. Macs don't share the temperature; a free app lik
 
 - **Panic stop:** press **Ctrl+Shift+X** at any time. Steward stops talking, stops acting, and forgets the current task. Ctrl+C in the terminal also quits him.
 - While he is moving the mouse or typing, slamming the mouse into a screen corner aborts too.
-- He **just does** harmless things: opening apps, links and files, searching, changing the volume.
-- He **asks first** before deleting (files go to the Recycle Bin, not gone forever), overwriting a file, pressing Enter, or sending, posting, or buying anything. Only a clear "yes" counts; anything else is a no.
+- He **just does** harmless things: opening apps, links, files and the top search result, searching, changing the volume.
+- He **asks first** before deleting (files go to the Recycle Bin, not gone forever), overwriting a file, pressing Enter (unless you told him to press it), or sending, posting, or buying anything. Only a clear "yes" counts; anything else is a no.
 - File tools only work inside your home folder (change `ALLOWED_FOLDERS` in `config.py`).
 
 ## Costs
