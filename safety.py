@@ -24,6 +24,17 @@ def set_confirm_function(fn):
     _ask_user = fn
 
 
+# What the user just asked for, word for word (steward.py fills this in).
+current_command = ""
+
+
+def user_said_enter() -> bool:
+    """Did the user's own command tell Steward to press Enter? Then asking again is pointless."""
+    c = current_command.lower()
+    return bool(re.search(r"\b(?:press|hit|push|tap|click)(?: the| on)? (?:enter|return)\b", c)) \
+        and not re.search(r"\b(?:don't|dont|don\u2019t|do not|never|without|not)\b", c)
+
+
 def confirm(question: str) -> bool:
     """Ask the user a yes/no question. Anything other than a clear yes means no."""
     if _ask_user is None:

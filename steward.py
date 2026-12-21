@@ -121,6 +121,10 @@ OPEN_SITE = re.compile(r"^(?:please |can you |could you )?(open|launch|visit|go 
                        r"(?:the |my )?(.+?)( link| website| site| page| homepage| home page)?(?: for me)?(?: please)?$")
 SITE_ADDRESS = re.compile(r"(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/\S*)?")
 # "google cute cats", "search the web for cute cats", "search cute cats on google".
+# "open the top link", "click on the first result".
+TOP_RESULT = re.compile(r"^(?:please |can you |could you )?(?:yes )?(?:open|click|click on|go to|show me|pick) (?:up )?"
+                        r"(?:the |that )?(?:very )?(?:top|first|1st)(?: one)?(?: google| search)?"
+                        r"(?: link| result| website| site| page| one)(?: on google)?(?: for me)?(?: please)?$")
 WEB_SEARCH = [re.compile(p, re.I) for p in (
     r"^(?:please |can you |could you )?google (?:for )?(.+)$",
     r"^(?:please |can you |could you )?search (?:on )?(?:google|the web|the internet|online) for (.+)$",
@@ -146,6 +150,8 @@ def open_link_or_search(cmd: str):
         return go("open_website", {"url": m.group(1).rstrip(".,!")}, "Opened the link, sir.")
     raw = raw.strip(" .!?,")
     text = raw.lower()
+    if TOP_RESULT.match(re.sub(r"[^\w\s]", "", text)) and tools._last_search:
+        return go("open_top_result", {}, f"Opened the top result for {tools._last_search[0]}, sir.")
     m = OPEN_SITE.match(text)
     if m:
         verb, name, says_link = m.groups()
@@ -269,6 +275,7 @@ def main():
             NAME_ONLY_FILE.write_text("Steward only answers when he hears his name. Delete this file to undo.\n")
             mouth.say("Very good, sir. I'll wait until I hear my name.")
             return True
+        safety.current_command = cmd
         cmd = picture_hint(cmd)
         reply = quick_open(cmd)
         if reply is None:
