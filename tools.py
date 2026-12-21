@@ -479,6 +479,28 @@ def cpu_temperature():
     return _describe_temp(name, c, max(v for _, v in temps if 0 < v < 125))
 
 
+def look_at_picture(question: str = "What is in this picture?", path: str = ""):
+    """Look at a picture file and answer a question about it (the vision AI is in vision.py)."""
+    import vision
+    if not path or path.strip().lower() in ("last", "that picture", "the picture"):
+        p = vision.last_picture
+        if p is None:
+            return ("No picture has been given yet. Tell the user to drag the picture file into this "
+                    "window (or type its path) and press Enter, or to ask about their latest screenshot.")
+    elif path.strip().lower() in ("latest screenshot", "screenshot", "latest picture", "newest picture"):
+        p = vision.newest_picture("screenshot" if "screenshot" in path.lower() else "any")
+        if p is None:
+            return "I couldn't find any screenshots or pictures on the Desktop, Downloads or Pictures folders."
+    else:
+        p = _safe_path(path)
+        if not p.is_file():
+            return f"{p} does not exist."
+        if not vision.is_picture(p):
+            return f"{p.name} isn't a picture file I can look at (jpg, png, webp, gif, bmp)."
+    vision.last_picture = p
+    return f"Picture: {p.name}. What it shows: {vision.look(p, question)}"
+
+
 def ask_user_to_confirm(question: str):
     """Claude calls this before anything that sends, posts, buys, or can't be undone."""
     ok = safety.confirm(question)
@@ -532,6 +554,12 @@ TOOLS = [
     _tool("cpu_usage", "Check how busy the computer's CPU (processor) is right now, and which programs use it most."),
     _tool("cpu_temperature", "Check how hot the computer's CPU (processor) is running. If it says a helper "
           "app is needed, tell the user the install steps it gives, simply and in order."),
+    _tool("look_at_picture", "Look at a picture file and answer a question about it (what's in it, read its "
+          "text, describe it). Leave path empty for the picture the user just gave you; use "
+          "'latest screenshot' or 'latest picture' when they ask about their newest one; or give a file path.",
+          {"question": S, "path": {"type": "string", "description": "Empty for the picture just given, "
+                                   "'latest screenshot', 'latest picture', or a file path."}},
+          ["question"]),
     _tool("ask_user_to_confirm",
           "Ask the user a yes/no question out loud and get their answer. You MUST use this before anything "
           "that sends a message or email, posts, buys or pays for something, or can't be undone.",
@@ -544,7 +572,7 @@ HANDLERS = {
     "open_file": open_file, "read_text_file": read_text_file, "write_text_file": write_text_file,
     "delete_file": delete_file, "type_text": type_text, "press_keys": press_keys,
     "cpu_usage": cpu_usage, "cpu_temperature": cpu_temperature,
-    "ask_user_to_confirm": ask_user_to_confirm,
+    "look_at_picture": look_at_picture, "ask_user_to_confirm": ask_user_to_confirm,
 }
 
 
