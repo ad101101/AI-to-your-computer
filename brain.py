@@ -207,6 +207,7 @@ class GeminiBrain:
         from google.genai import errors
 
         attempts, busy_models = 0, {self.model}
+        self.config.system_instruction = persona()  # pick up a new name ("call me Bruce")
         while True:
             try:
                 return self.client.models.generate_content(
