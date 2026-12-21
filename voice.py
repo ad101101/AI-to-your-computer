@@ -150,8 +150,8 @@ class Ears:
                                         maxlen=100)
         if self.noise < 0.00005:
             self.levels.clear()  # measure again once the mic is awake
-            print("[ears] WARNING: the microphone sends no sound at all. Check that Windows lets apps use it: "
-                  "Start > type 'Microphone privacy settings' > turn on 'Let desktop apps access your microphone'. "
+            print("[ears] The microphone was silent just now. That's fine if I answer when you speak. "
+                  "If I don't hear you, check that Windows lets apps use it: Start > type 'Microphone privacy settings' > turn on 'Let desktop apps access your microphone'. "
                   "Also check the right microphone is picked in Sound settings > Input.")
         threshold = self._threshold()
         print(f"[ears] Ready (noise {self.noise:.4f}, speech threshold {threshold:.4f}).")
@@ -205,7 +205,7 @@ class Ears:
                     if len(self.levels) < 30:
                         continue  # still learning the room (about a second)
                 if not started:
-                    preroll = (preroll + [block])[-10:]  # keep ~300 ms before speech starts
+                    preroll = (preroll + [block])[-20:]  # keep ~600 ms before speech starts, so the first word isn't cut off
                     loud_run = loud_run + 1 if loud else 0
                     if loud_run >= 3:
                         started, chunks, loud_total = True, list(preroll), loud_run

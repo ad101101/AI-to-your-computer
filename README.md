@@ -89,7 +89,7 @@ python steward.py            # full voice mode: say "Steward, what time is it?"
 
 Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "how busy is my CPU?", "how hot is my CPU?", "what's in my latest screenshot?".
 
-After he answers you have 8 seconds to follow up without saying "Steward" again. Say "goodbye Steward" to quit.
+After he answers you have 15 seconds to follow up without saying "Steward" again. Say "goodbye Steward" to quit.
 
 **Rather type?** In voice mode you can also just type your question in the Steward window and press Enter (no need to say "Steward"). Anything you type while Steward is talking or thinking is ignored.
 
