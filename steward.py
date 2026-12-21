@@ -15,6 +15,7 @@ from pathlib import Path
 
 import config
 import safety
+import webpages
 from brain import make_brain
 
 
@@ -61,7 +62,7 @@ ASKING = re.compile(
     r"will|would|should|has|have)(?:'s|s|'re|'d|'ll|n't)?\b"
     r"|^(?:open|launch|close|play|pause|search|find|look|show|tell|explain|give|make|create|write|read|"
     r"list|type|press|click|take|set|turn|mute|unmute|increase|decrease|delete|remove|move|copy|rename|"
-    r"go to|google|visit|start|check|calculate|translate|describe|define|summarize|remind|help|call me)\b")
+    r"go to|google|visit|start|check|calculate|translate|describe|define|summarize|remind|help|call me|fill|compose|draft|reply|send|email|put|enter)\b")
 NEED_NAME = re.compile(r"\b(?:only|just) (?:answer|listen|respond|reply|react)\b.*\b(?:name|to|say)$"
                        r"|\bwait for your name\b")
 NO_NAME = re.compile(r"\b(?:don't|do not|dont) (?:need|have) (?:to say )?your name\b"
@@ -231,6 +232,7 @@ def main():
     from voice import Ears, Mouth, TypedEars
 
     safety.start_panic_hotkey()
+    webpages.start()  # the line to the Chrome helper
     mouth = Mouth(silent=args.quiet)
     ears = TypedEars() if args.text else Ears()
     brain = make_brain()

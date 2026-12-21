@@ -12,7 +12,8 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 TOP = ["Start Steward (Windows).bat", "Start Steward (Mac).command", "start-steward.sh"]
 APP = ["steward.py", "brain.py", "config.py", "safety.py", "tools.py", "voice.py", "vision.py",
-       "requirements.txt", "install_deps.py", "update.py", "make_shortcut.py", "steward.ico", "README.md"]
+       "requirements.txt", "install_deps.py", "update.py", "make_shortcut.py", "steward.ico", "README.md", "webpages.py",
+       "chrome-helper/manifest.json", "chrome-helper/background.js", "chrome-helper/page.js"]
 EXECUTABLE = {"Start Steward (Mac).command", "start-steward.sh"}
 
 # One download per kind of computer, so people only see the start file they need.

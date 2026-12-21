@@ -21,6 +21,7 @@ from pathlib import Path
 
 import config
 import safety
+import webpages
 
 SYSTEM = platform.system()  # "Windows", "Darwin" (Mac), or "Linux"
 
@@ -239,6 +240,7 @@ def open_website(url: str, browser: str = None):
         if re.fullmatch(r"[A-Za-z0-9-]+", url) and url.lower() != "localhost":
             url += ".com"  # the AI sometimes sends just "google"
         url = "https://" + url
+    webpages.note_opened()
     return _open_url(url, browser)
 
 
@@ -575,6 +577,20 @@ TOOLS = [
     _tool("delete_file", "Move a file to the recycle bin. Always asks the user first.", {"path": S}, ["path"]),
     _tool("type_text", "Type text into whatever window is currently focused, as if on the keyboard.",
           {"text": S}, ["text"]),
+    _tool("read_web_page", "See which boxes (text fields, choices, tick boxes) and buttons are on the web page showing "
+          "in Chrome, on any website. Always call this before fill_web_page or press_web_button."),
+    _tool("fill_web_page", "Write into boxes on the web page in Chrome, using the box numbers from read_web_page: an "
+          "email's To, Subject and body, a form, a post, a comment. This never sends anything. For a choice, give the "
+          "option's name; for a tick box or radio button, 'yes' or 'no'; for a date, YYYY-MM-DD.",
+          {"boxes": {"type": "array", "items": {"type": "object", "properties": {"box": {"type": "integer"}, "text": S},
+                                                "required": ["box", "text"], "additionalProperties": False}},
+           "replace": {"type": "boolean", "description": "True to wipe what's already in a long text box, only if the "
+                                                         "user asked to rewrite it. Default: write above it."}},
+          ["boxes"]),
+    _tool("press_web_button", "Press a button on the web page in Chrome, by its number from read_web_page, e.g. Compose, "
+          "Next or Send. It asks the user by itself before anything that might send, post or buy, so do NOT call "
+          "ask_user_to_confirm as well. Only press a sending button if the user asked for it to be sent.",
+          {"button": {"type": "integer"}}, ["button"]),
     _tool("press_keys", "Press a key or a shortcut, e.g. ['ctrl','s'] or ['alt','tab'] or ['space'].",
           {"keys": {"type": "array", "items": S}}, ["keys"]),
     _tool("cpu_usage", "Check how busy the computer's CPU (processor) is right now, and which programs use it most."),
@@ -598,6 +614,8 @@ HANDLERS = {
     "set_volume": set_volume, "mute_toggle": mute_toggle, "list_files": list_files, "find_files": find_files,
     "open_file": open_file, "read_text_file": read_text_file, "write_text_file": write_text_file,
     "delete_file": delete_file, "type_text": type_text, "press_keys": press_keys,
+    "read_web_page": webpages.read_web_page, "fill_web_page": webpages.fill_web_page,
+    "press_web_button": webpages.press_web_button,
     "cpu_usage": cpu_usage, "cpu_temperature": cpu_temperature,
     "look_at_picture": look_at_picture, "ask_user_to_confirm": ask_user_to_confirm,
 }

@@ -39,6 +39,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `voice.py` | Ears (microphone + Whisper) and mouth (edge-tts, with your system voice as backup). |
 | `brain.py` | Talks to the AI (Groq, Google Gemini or Claude; a backup takes over when the main one is busy). Contains Steward's personality and the tool loop. |
 | `tools.py` | Everything Steward can do on your computer. Add new abilities here. |
+| `webpages.py` + `chrome-helper/` | Reads and fills in web pages in Chrome. The folder is the small Chrome extension that does it. |
 | `safety.py` | Panic stop and yes/no confirmations. |
 | `config.py` | Settings you can change: model, your title, sensitivity, hotkey. |
 | `make_shortcut.py` | Puts a Steward shortcut (with `steward.ico`) on your Desktop. Runs once on the first start. |
@@ -113,6 +114,28 @@ Works with jpg, png, webp, gif and bmp pictures. Pictures are sent to Groq (free
 or Gemini if Groq can't answer, or Claude (Haiku, a fraction of a cent) as a last resort.
 Like everything else you send to free AI services, don't show him anything private.
 
+## Writing in websites (Chrome, one-time setup)
+
+Steward can write emails, fill in forms, and draft posts and comments on nearly any website in Chrome.
+Chrome needs a small helper first, which takes about a minute:
+
+1. In Chrome, click the address bar, type `chrome://extensions` and press Enter.
+2. Turn on **Developer mode** (the switch at the top right) and leave it on.
+3. Click **Load unpacked** (top left).
+4. Choose the **chrome-helper** folder inside Steward's **app** folder. (Ask Steward to fill in a page before the
+   helper is set up, and he prints the folder's exact address for you to paste.)
+5. "Steward's Chrome helper" appears in the list. Leave it switched on, and don't move or delete the folder.
+
+Then open a website and ask: "write an email to sam@example.com asking for lunch on Friday", "fill in this form with
+my name, Bruce", or "write a comment saying great video". He fills in the boxes and leaves them for you to check.
+Say "send it" and he reads back who it's to and asks once before pressing the button.
+
+- He never fills in passwords, security codes or bank card numbers. You type those yourself.
+- If a box already has writing in it, he writes above it unless you ask him to replace it.
+- The names of the page's boxes and buttons go to your AI (Groq, Gemini or Claude) so it knows what to fill in.
+  The rest of the page, and what's already written in the boxes, doesn't.
+- It can't work in Google Docs or on Chrome's own settings pages. In Google Docs, click the page and say "type ...".
+
 ## CPU temperature (Windows, one-time setup)
 
 "How busy is my CPU?" works straight away. "How hot is my CPU?" needs one free helper app on Windows,
@@ -135,7 +158,7 @@ Linux works without the helper. Macs don't share the temperature; a free app lik
 - **Panic stop:** press **Ctrl+Shift+X** at any time. Steward stops talking, stops acting, and forgets the current task. Ctrl+C in the terminal also quits him.
 - While he is moving the mouse or typing, slamming the mouse into a screen corner aborts too.
 - He **just does** harmless things: opening apps, links and files, searching, changing the volume.
-- He **asks first** before deleting (files go to the Recycle Bin, not gone forever), overwriting a file, pressing Enter, or sending, posting, or buying anything. Only a clear "yes" counts; anything else is a no.
+- He **asks first** before deleting (files go to the Recycle Bin, not gone forever), overwriting a file, pressing Enter, pressing a website button that might send something, or sending, posting, or buying anything. Only a clear "yes" counts; anything else is a no.
 - File tools only work inside your home folder (change `ALLOWED_FOLDERS` in `config.py`).
 
 ## Costs
