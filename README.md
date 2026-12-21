@@ -52,6 +52,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
    - **3 = Claude (paid, smartest).** Paste a key from console.anthropic.com. Saved in `api_key.txt`.
 
    Both files stay next to the app and git ignores them. To switch later, delete the file and start again.
+4. Steward then asks **what you'd like him to call you** (say it, or type it and press Enter). "Bruce", "Master Wayne", "Boss": anything works. He saves it in `my_name.txt` and won't ask again. To change it later, just say "Steward, call me ..." (or delete `my_name.txt` to be asked again).
 
 The website's Download button serves `docs/download/Steward.zip`. After changing the app, run `python build_download.py` to rebuild it.
 

@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 TOP = ["Start Steward (Windows).bat", "Start Steward (Mac).command", "start-steward.sh"]
-APP = ["steward.py", "brain.py", "config.py", "safety.py", "tools.py", "voice.py", "vision.py",
+APP = ["steward.py", "brain.py", "config.py", "safety.py", "tools.py", "voice.py", "vision.py", "my_name.py",
        "requirements.txt", "install_deps.py", "update.py", "README.md"]
 EXECUTABLE = {"Start Steward (Mac).command", "start-steward.sh"}
 

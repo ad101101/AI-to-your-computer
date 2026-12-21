@@ -12,6 +12,7 @@ import re
 import sys
 
 import config
+import my_name
 import safety
 from brain import make_brain
 
@@ -130,6 +131,12 @@ def main():
         if is_goodbye(cmd):
             mouth.say(f"Very good, {config.YOUR_TITLE}. I'll be here if you need me.")
             return False
+        new_name = my_name.CALL_ME.match(re.sub(r"[^\w\s'-]", " ", cmd.lower()).strip())
+        if new_name and my_name.clean(new_name.group(1)):
+            name = my_name.clean(new_name.group(1))
+            my_name.use(name)
+            mouth.say(f"Very good. From now on you are {name}.")
+            return True
         if is_stop(cmd):
             brain.reset()
             mouth.say("Very good, sir.")
@@ -152,6 +159,8 @@ def main():
             return True
         mouth.say(reply)
         return True
+
+    my_name.ask_first_time(mouth, ears)  # first start only: "What would you like me to call you?"
 
     if args.text:
         mouth.say(f"Good evening, {config.YOUR_TITLE}. What can I do for you?")
