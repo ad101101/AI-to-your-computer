@@ -55,6 +55,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 
    Both files stay next to the app and git ignores them. To switch later, delete the file and start again.
 4. The first run also makes a **Steward shortcut on your Desktop** (and in the Start menu on Windows, so you can type "Steward" in Start). After that, just double-click the shortcut. Deleted it by accident? Run `python make_shortcut.py` in the app folder to make it again.
+5. Steward then asks **what you'd like him to call you** (say it, or type it and press Enter). "Bruce", "Master Wayne", "Boss": anything works. He saves it in `my_name.txt` and won't ask again. To change it later, just say "Steward, call me ..." (or delete `my_name.txt` to be asked again).
 
 The website has one download per system: `Steward-Windows.zip`, `Steward-Mac.zip` and `Steward-Linux.zip` in `docs/download/`. Each shows only its own start file, a READ ME and the `app` folder. (`Steward.zip` has all of them, and is only there so older copies can update themselves.) After changing the app, run `python build_download.py` to rebuild them.
 
@@ -88,7 +89,7 @@ python steward.py --text     # try this first: you type, he talks back and acts
 python steward.py            # full voice mode: just ask "What time is it?"
 ```
 
-Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "how busy is my CPU?", "how hot is my CPU?", "what's in my latest screenshot?".
+Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "what song am I listening to?", "how busy is my CPU?", "how hot is my CPU?", "what's in my latest screenshot?".
 
 Just ask: "What's 3 plus 3?" or "Open Spotify". You don't have to say "Steward" first. Without his name he only reacts to things that sound like a question or a request.
 
@@ -132,7 +133,7 @@ Say "send it" and he reads back who it's to and asks once before pressing the bu
 
 - He never fills in passwords, security codes or bank card numbers. You type those yourself.
 - If a box already has writing in it, he writes above it unless you ask him to replace it.
-- The names of the page's boxes and buttons go to your AI (Groq, Gemini or Claude) so it knows what to fill in.
+- The page's title and the names of its boxes and buttons go to your AI (Groq, Gemini or Claude) so it knows what to fill in.
   The rest of the page, and what's already written in the boxes, doesn't.
 - It can't work in Google Docs or on Chrome's own settings pages. In Google Docs, click the page and say "type ...".
 
@@ -157,8 +158,8 @@ Linux works without the helper. Macs don't share the temperature; a free app lik
 
 - **Panic stop:** press **Ctrl+Shift+X** at any time. Steward stops talking, stops acting, and forgets the current task. Ctrl+C in the terminal also quits him.
 - While he is moving the mouse or typing, slamming the mouse into a screen corner aborts too.
-- He **just does** harmless things: opening apps, links and files, searching, changing the volume.
-- He **asks first** before deleting (files go to the Recycle Bin, not gone forever), overwriting a file, pressing Enter, pressing a website button that might send something, or sending, posting, or buying anything. Only a clear "yes" counts; anything else is a no.
+- He **just does** harmless things: opening apps, links, files and the top search result, searching, changing the volume.
+- He **asks first** before deleting (files go to the Recycle Bin, not gone forever), overwriting a file, pressing Enter (unless you told him to press it), pressing a website button that might send something, or sending, posting, or buying anything. Only a clear "yes" counts; anything else is a no.
 - File tools only work inside your home folder (change `ALLOWED_FOLDERS` in `config.py`).
 
 ## Costs
