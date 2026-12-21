@@ -41,6 +41,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `tools.py` | Everything Steward can do on your computer. Add new abilities here. |
 | `safety.py` | Panic stop and yes/no confirmations. |
 | `config.py` | Settings you can change: model, your title, sensitivity, hotkey. |
+| `make_shortcut.py` | Puts a Steward shortcut (with `steward.ico`) on your Desktop. Runs once on the first start. |
 
 ## Easiest setup: double-click
 
@@ -52,6 +53,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
    - **3 = Claude (paid, smartest).** Paste a key from console.anthropic.com. Saved in `api_key.txt`.
 
    Both files stay next to the app and git ignores them. To switch later, delete the file and start again.
+4. The first run also makes a **Steward shortcut on your Desktop** (and in the Start menu on Windows, so you can type "Steward" in Start). After that, just double-click the shortcut. Deleted it by accident? Run `python make_shortcut.py` in the app folder to make it again.
 
 The website's Download button serves `docs/download/Steward.zip`. After changing the app, run `python build_download.py` to rebuild it.
 
