@@ -87,7 +87,7 @@ python steward.py --text     # try this first: you type, he talks back and acts
 python steward.py            # full voice mode: just ask "What time is it?"
 ```
 
-Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "how busy is my CPU?", "how hot is my CPU?", "what's in my latest screenshot?".
+Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "what song am I listening to?", "how busy is my CPU?", "how hot is my CPU?", "what's in my latest screenshot?".
 
 Just ask: "What's 3 plus 3?" or "Open Spotify". You don't have to say "Steward" first. Without his name he only reacts to things that sound like a question or a request.
 

@@ -76,7 +76,7 @@ ASKING = re.compile(
     r"will|would|should|has|have)(?:'s|s|'re|'d|'ll|n't)?\b"
     r"|^(?:open|launch|close|play|pause|search|find|look|show|tell|explain|give|make|create|write|read|"
     r"list|type|press|click|take|set|turn|mute|unmute|increase|decrease|delete|remove|move|copy|rename|"
-    r"go to|google|visit|start|check|calculate|translate|describe|define|summarize|remind|help|call me)\b")
+    r"go to|name (?:this|that)|google|visit|start|check|calculate|translate|describe|define|summarize|remind|help|call me)\b")
 NEED_NAME = re.compile(r"\b(?:only|just) (?:answer|listen|respond|reply|react)\b.*\b(?:name|to|say)$"
                        r"|\bwait for your name\b")
 NO_NAME = re.compile(r"\b(?:don't|do not|dont) (?:need|have) (?:to say )?your name\b"
@@ -195,6 +195,35 @@ def open_link_or_search(cmd: str):
                 return None
             return go("search_web", {"query": query}, f"Here's what Google has on {query}, sir.")
     return None
+
+
+# "What song am I listening to?", "what's playing?", "who sings this?": Windows knows, no need to ask the AI.
+_SONG = r"(?:song|music|track|tune)"
+_ENDING = r"(?: right now| now| at the moment| currently)?(?: please)?"
+WHATS_PLAYING = re.compile(
+    r"(?:please |can you |could you |do you know |tell me )*(?:"
+    rf"(?:what|which)(?:'s| is|s)? (?:the |this |that )?(?:name of (?:the |this |that )?)?(?:{_SONG} )?"
+    r"(?:(?:that |which )?(?:i'm|im|i am|am i|we're|we are|are we) (?:currently )?(?:listen\w* to|playing|hearing)"
+    r"|(?:that's |that is |is )?(?:currently )?playing)"
+    rf"|(?:what|which) {_SONG} (?:is|was) (?:this|that|it)"
+    rf"|(?:what's|what is|whats) (?:this|that|the name of (?:this|that|the)|the title of (?:this|that|the)) {_SONG}(?: called)?"
+    rf"|(?:what's|what is|whats) (?:this|that|the current) {_SONG}(?:'s name)?"
+    rf"|(?:who sings|who's singing|who is singing) (?:this|that)(?: {_SONG})?"
+    rf"|name (?:this|that) {_SONG}"
+    rf"){_ENDING}")
+
+
+def whats_playing(cmd: str):
+    """Answer "what song is this?" straight away. Returns the reply, or None if that isn't the question."""
+    text = re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", cmd.lower().replace("\u2019", "'"))).strip()
+    if not WHATS_PLAYING.fullmatch(LEAD_INS.sub("", text)):
+        return None
+    import tools
+    result, is_error = tools.run_tool("now_playing", {})
+    if is_error:
+        print(f"  [now_playing] {result}")
+        return "I couldn't check what's playing just now, sir."
+    return result.rstrip(".") + ", sir."
 
 
 def quick_open(cmd: str):
@@ -317,7 +346,7 @@ def main():
             mouth.say("Very good, sir. I'll wait until I hear my name.")
             return True
         cmd = picture_hint(cmd)
-        reply = quick_open(cmd)
+        reply = whats_playing(cmd) or quick_open(cmd)
         if reply is None:
             print("[brain] Thinking...")
             try:
