@@ -100,6 +100,17 @@ def _best_app_match(name, apps):
     return apps[names.index(close[0])] if close else None
 
 
+def has_app(name):
+    """Is an app with this name installed? (Only for telling "the Spotify app" from spotify.com.)"""
+    want = name.lower().strip()
+    if SYSTEM == "Windows":
+        return any(n.lower() == want or n.lower().startswith(want + " ") for n, _ in _windows_app_list())
+    if SYSTEM == "Darwin":
+        return any((Path(d).expanduser() / f"{n}.app").exists()
+                   for d in ("/Applications", "~/Applications") for n in (name, name.title()))
+    return shutil.which(want.replace(" ", "-")) is not None
+
+
 def _open_app_windows(name):
     match = _best_app_match(name, _windows_app_list())
     if match is None:
@@ -162,6 +173,8 @@ _BROWSER_WORDS = {"google chrome": "chrome", "chrome": "chrome", "chromium": "ch
 
 def _browser_key(name):
     n = (name or "").lower().replace("browser", "").strip()
+    if n == "google":  # "open YouTube in Google" means Chrome
+        return "chrome"
     return _BROWSER_WORDS.get(n) or next((k for w, k in _BROWSER_WORDS.items() if w in n), None)
 
 
@@ -179,14 +192,24 @@ def _windows_program_path(exe):
     return shutil.which(exe)
 
 
+def _open_in_default(url):
+    """Open url in the default browser. If Windows has no working default, try the ones we know."""
+    if webbrowser.open(url):
+        return f"Opened {url}"
+    if SYSTEM == "Windows":
+        for exe, mac_name, _ in BROWSERS.values():
+            path = _windows_program_path(exe)
+            if path:
+                subprocess.Popen([path, url])
+                return f"Opened {url} in {mac_name}"
+    return f"Could not open {url}: no web browser answered."
+
+
 def _open_url(url, browser=None):
     """Open url in a named browser (chrome, edge, firefox...) or, if none given, the default one."""
-    if not browser:
-        webbrowser.open(url)
-        return f"Opened {url}"
     key = _browser_key(browser)
-    if key is None:
-        return f"I only know how to open pages in Chrome, Edge, Firefox, Brave or Opera, not {browser}."
+    if key is None:  # none given, or the AI sent something like "default": use the normal browser
+        return _open_in_default(url)
     exe, mac_name, linux_cmds = BROWSERS[key]
     if SYSTEM == "Windows":
         path = _windows_program_path(exe)
@@ -211,7 +234,10 @@ def search_web(query: str, browser: str = None):
 
 
 def open_website(url: str, browser: str = None):
-    if not url.startswith(("http://", "https://")):
+    url = url.strip()
+    if not url.lower().startswith(("http://", "https://")):
+        if re.fullmatch(r"[A-Za-z0-9-]+", url) and url.lower() != "localhost":
+            url += ".com"  # the AI sometimes sends just "google"
         url = "https://" + url
     return _open_url(url, browser)
 
@@ -562,7 +588,8 @@ TOOLS = [
           ["question"]),
     _tool("ask_user_to_confirm",
           "Ask the user a yes/no question out loud and get their answer. You MUST use this before anything "
-          "that sends a message or email, posts, buys or pays for something, or can't be undone.",
+          "that sends a message or email, posts, buys or pays for something, or can't be undone. NEVER use it "
+          "for harmless things like opening links, websites, apps or files, searching, volume or typing.",
           {"question": S}, ["question"]),
 ]
 
