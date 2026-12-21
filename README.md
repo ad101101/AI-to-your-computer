@@ -85,11 +85,27 @@ python steward.py --text     # try this first: you type, he talks back and acts
 python steward.py            # full voice mode: say "Steward, what time is it?"
 ```
 
-Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "how busy is my CPU?", "how hot is my CPU?".
+Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "how busy is my CPU?", "how hot is my CPU?", "what's in my latest screenshot?".
 
 After he answers you have 8 seconds to follow up without saying "Steward" again. Say "goodbye Steward" to quit.
 
 **Rather type?** In voice mode you can also just type your question in the Steward window and press Enter (no need to say "Steward"). Anything you type while Steward is talking or thinking is ignored.
+
+## Showing Steward a picture
+
+Steward can look at a picture file and tell you what's in it, read the writing in it, or answer a question about it.
+
+1. Open the Steward window (the black window where he prints what he hears).
+2. Type your question, for example `what does this say?` (or type nothing for a description).
+3. Open File Explorer, find the picture, and **drag it into the Steward window**. Its location appears after your question.
+4. Press **Enter**. Steward looks and answers out loud.
+
+Then ask follow-ups by voice or typing, like "what colour is the car?", and he looks again.
+You can also just say **"Steward, what's in my latest screenshot?"** (press Windows+Shift+S, or Print Screen, to take one first).
+
+Works with jpg, png, webp, gif and bmp pictures. Pictures are sent to Groq (free model `qwen/qwen3.8-27b`),
+or Gemini if Groq can't answer, or Claude (Haiku, a fraction of a cent) as a last resort.
+Like everything else you send to free AI services, don't show him anything private.
 
 ## CPU temperature (Windows, one-time setup)
 

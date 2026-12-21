@@ -79,6 +79,21 @@ def quick_open(cmd: str):
     return result.rstrip(".") + ", sir."
 
 
+def picture_hint(cmd: str) -> str:
+    """If a picture file was dragged into the window (or its path typed), remember it and
+    tell the brain to look at it. "What's in this? C:\\...\\cat.jpg" -> a question about cat.jpg."""
+    import vision
+    found = vision.find_picture_in(cmd)
+    if not found:
+        return cmd
+    path, question = found
+    vision.last_picture = path
+    print(f"[eyes] Picture received: {path}")
+    question = re.sub(rf"^(?:{'|'.join(map(re.escape, config.WAKE_WORDS))})\b[\s,]*", "", question,
+                      flags=re.I) or "Describe this picture."
+    return f"{question}\n(The user just gave you a picture called {path.name}. Look at it with look_at_picture, path left empty.)"
+
+
 def is_goodbye(cmd: str) -> bool:
     c = cmd.lower()
     return any(p in c for p in ("goodbye", "good bye", "shut down steward", "go to sleep"))
@@ -119,6 +134,7 @@ def main():
             brain.reset()
             mouth.say("Very good, sir.")
             return True
+        cmd = picture_hint(cmd)
         reply = quick_open(cmd)
         if reply is None:
             print("[brain] Thinking...")
@@ -150,7 +166,11 @@ def main():
             if not heard:
                 continue
 
-            if args.text:
+            # A dragged-in picture: spot it before the wake-word tidy-up below mangles the path.
+            with_picture = picture_hint(heard) if (args.text or ears.last_typed) else heard
+            if with_picture != heard:
+                cmd = with_picture
+            elif args.text:
                 cmd = find_command(heard)
                 cmd = heard if cmd is None else (cmd or heard)  # wake word optional when typing
             elif ears.last_typed:

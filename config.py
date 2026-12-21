@@ -18,6 +18,10 @@ GROQ_MODEL = "openai/gpt-oss-120b"
 GROQ_BACKUP_MODELS = ["llama-3.3-70b-versatile", "qwen/qwen3.8-27b", "openai/gpt-oss-20b",
                       "llama-3.1-8b-instant"]
 
+# Steward's eyes: the Groq model that looks at pictures you give him (must accept images).
+# If Groq can't answer, Gemini (then Claude) looks instead, if you have those keys.
+GROQ_VISION_MODEL = "qwen/qwen3.8-27b"
+
 # Gemini model. "gemini-flash-latest" always points to Google's newest Flash model.
 GEMINI_MODEL = "gemini-flash-latest"
 
@@ -25,6 +29,8 @@ GEMINI_MODEL = "gemini-flash-latest"
 # claude-opus-5-5 is the smartest. If you want to spend much less money,
 # change this to "claude-haiku-5-5" (about 40x cheaper per word).
 MODEL = "claude-opus-5-5"
+# Claude model for looking at pictures (only used if Groq and Gemini can't). Haiku is cheapest.
+CLAUDE_VISION_MODEL = "claude-haiku-5-5"
 
 # How hard Claude thinks (Claude only) before answering: "low", "medium", "high".
 # "low" is fastest and cheapest, and plenty for opening apps and chatting.
