@@ -27,6 +27,7 @@ if errorlevel 1 goto fail
 echo done> ".venv\steward-installed.txt"
 echo Parts installed.
 :installed
+if not exist "shortcut_made.txt" python make_shortcut.py --first-run
 
 if not defined GROQ_API_KEY if exist "groq_key.txt" set /p GROQ_API_KEY=<"groq_key.txt"
 if not defined GEMINI_API_KEY if exist "gemini_key.txt" set /p GEMINI_API_KEY=<"gemini_key.txt"

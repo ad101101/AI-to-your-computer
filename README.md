@@ -41,6 +41,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `tools.py` | Everything Steward can do on your computer. Add new abilities here. |
 | `safety.py` | Panic stop and yes/no confirmations. |
 | `config.py` | Settings you can change: model, your title, sensitivity, hotkey. |
+| `make_shortcut.py` | Puts a Steward shortcut (with `steward.ico`) on your Desktop. Runs once on the first start. |
 
 ## Easiest setup: double-click
 
@@ -52,7 +53,8 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
    - **3 = Claude (paid, smartest).** Paste a key from console.anthropic.com. Saved in `api_key.txt`.
 
    Both files stay next to the app and git ignores them. To switch later, delete the file and start again.
-4. Steward then asks **what you'd like him to call you** (say it, or type it and press Enter). "Bruce", "Master Wayne", "Boss": anything works. He saves it in `my_name.txt` and won't ask again. To change it later, just say "Steward, call me ..." (or delete `my_name.txt` to be asked again).
+4. The first run also makes a **Steward shortcut on your Desktop** (and in the Start menu on Windows, so you can type "Steward" in Start). After that, just double-click the shortcut. Deleted it by accident? Run `python make_shortcut.py` in the app folder to make it again.
+5. Steward then asks **what you'd like him to call you** (say it, or type it and press Enter). "Bruce", "Master Wayne", "Boss": anything works. He saves it in `my_name.txt` and won't ask again. To change it later, just say "Steward, call me ..." (or delete `my_name.txt` to be asked again).
 
 The website's Download button serves `docs/download/Steward.zip`. After changing the app, run `python build_download.py` to rebuild it.
 
@@ -88,7 +90,7 @@ python steward.py            # full voice mode: say "Steward, what time is it?"
 
 Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "how busy is my CPU?", "how hot is my CPU?", "what's in my latest screenshot?".
 
-After he answers you have 8 seconds to follow up without saying "Steward" again. Say "goodbye Steward" to quit.
+After he answers you have 15 seconds to follow up without saying "Steward" again. Say "goodbye Steward" to quit.
 
 **Rather type?** In voice mode you can also just type your question in the Steward window and press Enter (no need to say "Steward"). Anything you type while Steward is talking or thinking is ignored.
 

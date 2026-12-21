@@ -32,6 +32,7 @@ if [ ! -f .venv/steward-installed.txt ]; then
     || { echo "Setup failed. Scroll up for the error, or delete the .venv folder and try again."; read -r -p "Press Enter to close." _; exit 1; }
   echo done > .venv/steward-installed.txt
 fi
+[ -f shortcut_made.txt ] || python make_shortcut.py --first-run
 
 # Keys saved on earlier runs.
 [ -z "${GROQ_API_KEY:-}" ] && [ -f groq_key.txt ] && { GROQ_API_KEY="$(tr -d '\r\n' < groq_key.txt)"; export GROQ_API_KEY; }

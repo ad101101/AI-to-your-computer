@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 TOP = ["Start Steward (Windows).bat", "Start Steward (Mac).command", "start-steward.sh"]
 APP = ["steward.py", "brain.py", "config.py", "safety.py", "tools.py", "voice.py", "vision.py", "my_name.py",
-       "requirements.txt", "install_deps.py", "update.py", "README.md"]
+       "requirements.txt", "install_deps.py", "update.py", "make_shortcut.py", "steward.ico", "README.md"]
 EXECUTABLE = {"Start Steward (Mac).command", "start-steward.sh"}
 
 READ_ME_FIRST = """HOW TO START STEWARD
@@ -31,7 +31,9 @@ you to pick a brain, once: press 1 for Groq (FREE with a free account at
 https://console.groq.com/keys, the fastest), 2 for Google Gemini (FREE key from
 https://aistudio.google.com/apikey) or 3 for Claude (paid, from
 https://console.anthropic.com).
-After that it starts in seconds. Say "Steward" to wake him.
+After that it starts in seconds. The first start also puts a "Steward"
+shortcut on your Desktop, so next time just double-click that.
+Say "Steward" to wake him.
 Press Ctrl+Shift+X at any time to stop him.
 
 The "app" folder holds the program itself. You don't need to open it.

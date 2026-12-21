@@ -10,6 +10,7 @@ Panic stop: Ctrl+Shift+X (or say "stop", or Ctrl+C in this window).
 import argparse
 import re
 import sys
+import time
 
 import config
 import my_name
@@ -17,15 +18,35 @@ import safety
 from brain import make_brain
 
 
+# "Hey Steward" is just calling him, not a command.
+GREETINGS = {"", "hey", "hi", "hello", "ok", "okay", "yo", "oh", "um", "uh", "so"}
+
+
 def find_command(heard: str):
-    """If the wake word is in what was heard, return what came after it ('' if nothing). Else None."""
+    """If the wake word is in what was heard, return the command ('' if there isn't one). Else None.
+    The command normally follows the name, but "What's 3 plus 3, Steward?" works too."""
     text = re.sub(r"[^\w\s']", " ", heard.lower())
     text = re.sub(r"\s+", " ", text).strip()
     for wake in config.WAKE_WORDS:
         m = re.search(rf"\b{re.escape(wake)}\b", text)
         if m:
-            return text[m.end():].strip()
+            after = text[m.end():].strip()
+            before = text[:m.start()].strip()
+            if not after and before.endswith("shut down"):
+                return "shut down steward"  # close Steward himself, not the computer
+            return after or ("" if before in GREETINGS else before)
     return None
+
+
+def listen_for(ears, seconds: float) -> str:
+    """Listen for up to `seconds`. A cough or other noise that turns out not to be words
+    doesn't end the wait early."""
+    end = time.time() + seconds
+    while (left := end - time.time()) > 0 and not safety.PANIC.is_set():
+        heard = ears.listen(timeout=left)
+        if heard:
+            return heard
+    return ""
 
 
 def is_stop(cmd: str) -> bool:
@@ -160,7 +181,7 @@ def main():
         mouth.say(reply)
         return True
 
-    my_name.ask_first_time(mouth, ears)  # first start only: "What would you like me to call you?"
+    my_name.ask_first_time(mouth, ears, listen_for)  # first start only: "What would you like me to call you?"
 
     if args.text:
         mouth.say(f"Good evening, {config.YOUR_TITLE}. What can I do for you?")
@@ -187,10 +208,12 @@ def main():
             else:
                 cmd = find_command(heard)
                 if cmd is None:
+                    print(f'[ears] Not answered, because it didn\'t include "{config.WAKE_WORDS[0].title()}". '
+                          "Say my name first, or type it.")
                     continue  # not talking to Steward
                 if cmd == "":
                     mouth.say("Yes, sir?")
-                    cmd = ears.listen(timeout=8)
+                    cmd = listen_for(ears, 10)
                     if not cmd:
                         continue
 
@@ -200,7 +223,7 @@ def main():
             # Follow-up window: keep listening briefly without needing the wake word.
             while not args.text and config.FOLLOW_UP_SECONDS > 0:
                 safety.PANIC.clear()
-                follow = ears.listen(timeout=config.FOLLOW_UP_SECONDS)
+                follow = listen_for(ears, config.FOLLOW_UP_SECONDS)
                 if not follow:
                     break
                 after_wake = find_command(follow)

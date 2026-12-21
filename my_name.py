@@ -54,7 +54,7 @@ def use(name: str, save: bool = True):
             print(f"[name] Couldn't save your name ({e}). I'll ask again next time.")
 
 
-def ask_first_time(mouth, ears):
+def ask_first_time(mouth, ears, listen=lambda ears, seconds: ears.listen(timeout=seconds)):
     """On the very first start, ask what to call the user. Later starts just load the saved name."""
     saved = load()
     if saved:
@@ -63,7 +63,7 @@ def ask_first_time(mouth, ears):
     print("[name] First start: Steward would like to know what to call you (say it, or type it and press Enter).")
     mouth.say("Good evening. I'm Steward, your butler. Before we begin, what would you like me to call you?")
     for attempt in range(2):
-        name = clean(ears.listen(timeout=15))
+        name = clean(listen(ears, 15))
         if name:
             use(name)
             print(f"[name] Saved. Steward will call you \"{name}\". Say \"call me ...\" to change it.")

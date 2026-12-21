@@ -60,7 +60,7 @@ WAKE_WORDS = ["steward", "stewart", "stuart", "stewards", "steward's"]
 
 # After Steward answers, how many seconds he keeps listening for a follow-up
 # without you having to say "Steward" again. Set to 0 to turn this off.
-FOLLOW_UP_SECONDS = 8
+FOLLOW_UP_SECONDS = 15
 
 # How much louder than the room your voice must be to count as speech.
 # Raise it (e.g. 3.0) if Steward reacts to background noise; lower it (e.g. 1.5) if he doesn't hear you.
