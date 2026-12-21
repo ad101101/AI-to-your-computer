@@ -25,16 +25,18 @@ GREETINGS = {"", "hey", "hi", "hello", "ok", "okay", "yo", "oh", "um", "uh", "so
 def find_command(heard: str):
     """If the wake word is in what was heard, return the command ('' if there isn't one). Else None.
     The command normally follows the name, but "What's 3 plus 3, Steward?" works too."""
-    text = re.sub(r"[^\w\s']", " ", heard.lower())
-    text = re.sub(r"\s+", " ", text).strip()
-    for wake in config.WAKE_WORDS:
-        m = re.search(rf"\b{re.escape(wake)}\b", text)
+    for wake in sorted(config.WAKE_WORDS, key=len, reverse=True):  # "steward's" before "steward"
+        # Not when the name is part of a link or file name, like steward-ai.com.
+        m = re.search(rf"(?<![\w/.@-]){re.escape(wake)}(?![\w/@]|[-.]\w)", heard, re.I)
         if m:
-            after = text[m.end():].strip()
-            before = text[:m.start()].strip()
-            if not after and before.endswith("shut down"):
+            # Keep dots and slashes inside the command, or "google.com" turns into "google com".
+            after = re.sub(r"^[^\w~/\\\"']+", "", heard[m.end():]).strip()
+            after = after if re.search(r"\w", after) else ""
+            before = heard[:m.start()].strip(" ,.!?;:-")
+            plain = re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", before.lower())).strip()
+            if not after and plain.endswith("shut down"):
                 return "shut down steward"  # close Steward himself, not the computer
-            return after or ("" if before in GREETINGS else before)
+            return after or ("" if plain in GREETINGS else before)
     return None
 
 
@@ -59,7 +61,7 @@ ASKING = re.compile(
     r"will|would|should|has|have)(?:'s|s|'re|'d|'ll|n't)?\b"
     r"|^(?:open|launch|close|play|pause|search|find|look|show|tell|explain|give|make|create|write|read|"
     r"list|type|press|click|take|set|turn|mute|unmute|increase|decrease|delete|remove|move|copy|rename|"
-    r"go to|check|calculate|translate|describe|define|summarize|remind|help|call me)\b")
+    r"go to|google|visit|start|check|calculate|translate|describe|define|summarize|remind|help|call me)\b")
 NEED_NAME = re.compile(r"\b(?:only|just) (?:answer|listen|respond|reply|react)\b.*\b(?:name|to|say)$"
                        r"|\bwait for your name\b")
 NO_NAME = re.compile(r"\b(?:don't|do not|dont) (?:need|have) (?:to say )?your name\b"
@@ -109,9 +111,73 @@ SITES = {"youtube": "https://www.youtube.com", "google": "https://www.google.com
          "tiktok": "https://www.tiktok.com", "discord": "https://discord.com/app"}
 
 
+# These names mean the website, even if an app's name looks similar ("Google" vs "Google Chrome").
+ALWAYS_A_SITE = {"google", "amazon", "x"}
+# "open https://...", or just a pasted link.
+OPEN_LINK = re.compile(r"^(?:please )?(?:(?:open|launch|visit|go to|show me)(?: up)?(?: this| the)?(?: link| website| page)?:? )?"
+                       r"(https?://\S+)(?: please)?$", re.I)
+# "open google", "go to youtube.com", "open the google link".
+OPEN_SITE = re.compile(r"^(?:please |can you |could you )?(open|launch|visit|go to|show me|pull up|bring up) (?:up )?"
+                       r"(?:the |my )?(.+?)( link| website| site| page| homepage| home page)?(?: for me)?(?: please)?$")
+SITE_ADDRESS = re.compile(r"(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/\S*)?")
+# "google cute cats", "search the web for cute cats", "search cute cats on google".
+WEB_SEARCH = [re.compile(p, re.I) for p in (
+    r"^(?:please |can you |could you )?google (?:for )?(.+)$",
+    r"^(?:please |can you |could you )?search (?:on )?(?:google|the web|the internet|online) for (.+)$",
+    r"^(?:please |can you |could you )?search (?:for )?(.+?) (?:on google|on the web|on the internet|online)$")]
+# File names, not websites: "open budget.xlsx".
+FILE_ENDINGS = {"txt", "md", "pdf", "doc", "docx", "xls", "xlsx", "csv", "ppt", "pptx", "jpg", "jpeg", "png",
+                "gif", "webp", "bmp", "mp3", "mp4", "wav", "mov", "mkv", "zip", "exe", "msi", "bat", "py",
+                "html", "htm", "json", "lnk", "log", "ini"}
+
+
+def open_link_or_search(cmd: str):
+    """Open websites, links and Google searches straight away. Returns the reply, or None if
+    this isn't one of those."""
+    import tools
+    raw = re.sub(r"\s+", " ", cmd).strip()
+
+    def go(tool, args, reply):
+        result, is_error = tools.run_tool(tool, args)
+        return reply if not is_error and result.startswith("Opened") else None
+
+    m = OPEN_LINK.match(raw)
+    if m:
+        return go("open_website", {"url": m.group(1).rstrip(".,!")}, "Opened the link, sir.")
+    raw = raw.strip(" .!?,")
+    text = raw.lower()
+    m = OPEN_SITE.match(text)
+    if m:
+        verb, name, says_link = m.groups()
+        if SITE_ADDRESS.fullmatch(name):
+            if re.split(r"[/]", name)[0].rsplit(".", 1)[1] in FILE_ENDINGS:
+                return None
+            return go("open_website", {"url": name}, f"Opened {name}, sir.")
+        if name in SITES:
+            wants_site = says_link or name in ALWAYS_A_SITE or verb in ("visit", "go to")
+            if not wants_site and tools.has_app(name):
+                return None  # e.g. the Spotify app is installed: open that instead
+            return go("open_website", {"url": SITES[name]}, f"Opened {name.title()}, sir.")
+        return None
+    for pattern in WEB_SEARCH:
+        m = pattern.match(raw)
+        if m:
+            query = m.group(1).strip()
+            # A site's own name, a chosen browser or a second step ("... and read it to me"): the AI's job.
+            if "google " + query.lower() in SITES or re.search(
+                    r"\b(?:and|then) (?:then )?(?:open|click|tell|read|show|play|write|save|type|send|give)\b"
+                    r"|\b(?:in|with|using) (?:my |the )?(?:google chrome|chrome|edge|firefox|brave|opera)$", query, re.I):
+                return None
+            return go("search_web", {"query": query}, f"Here's what Google has on {query}, sir.")
+    return None
+
+
 def quick_open(cmd: str):
-    """Open an app straight away for simple "open X" commands. Returns the reply, or None
-    if this isn't a simple app request (or the app wasn't found) so the AI should handle it."""
+    """Open an app or website straight away for simple "open X" commands. Returns the reply, or
+    None if this isn't a simple request (or the app wasn't found) so the AI should handle it."""
+    reply = open_link_or_search(cmd)
+    if reply:
+        return reply
     text = re.sub(r"[^\w\s.'/-]", " ", cmd.lower())
     text = re.sub(r"\s+", " ", text).strip(" .")
     import tools
