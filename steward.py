@@ -8,6 +8,7 @@ Steward, your voice butler. Start him with:
 Panic stop: Ctrl+Shift+X (or say "stop", or Ctrl+C in this window).
 """
 import argparse
+import difflib
 import re
 import sys
 import time
@@ -37,7 +38,21 @@ def find_command(heard: str):
             if not after and plain.endswith("shut down"):
                 return "shut down steward"  # close Steward himself, not the computer
             return after or ("" if plain in GREETINGS else before)
+    # Misheard, like "Stuward, open the top link": accept a near miss as the first or last word.
+    words = heard.split()
+    first = 0
+    while first < len(words) - 1 and words[first].lower().strip(",.!?") in GREETINGS:
+        first += 1
+    for i in (first, len(words) - 1):
+        if words and sounds_like_name(words[i].lower().strip(",.!?;:")):
+            words[i] = config.WAKE_WORDS[0] + ","
+            return find_command(" ".join(words))
     return None
+
+
+def sounds_like_name(word: str) -> bool:
+    return (word.isalpha() and word.startswith("st") and len(word) in (6, 7, 8) and word not in config.WAKE_WORDS
+            and any(difflib.SequenceMatcher(None, word, name).ratio() >= 0.83 for name in ("steward", "stewart")))
 
 
 def listen_for(ears, seconds: float) -> str:
@@ -84,6 +99,10 @@ def sounds_meant_for_me(heard: str) -> bool:
     if words > 40:
         return False  # that's somebody talking, not a question
     return (words >= 2 and bool(ASKING.match(text))) or (words >= 3 and heard.rstrip().endswith("?"))
+
+
+# After Steward asks you something, how long a short answer ("Yes.") still counts as the reply.
+ANSWER_SECONDS = 60
 
 
 def is_stop(cmd: str) -> bool:
@@ -241,7 +260,9 @@ def main():
         if safety.PANIC.is_set():
             return False  # a panic always means "no"
         mouth.say(question)
-        answer = ears.listen(timeout=10)
+        ears.short_ok = True  # "Yes." is a very short sound
+        answer = ears.listen(timeout=10) if args.text else listen_for(ears, 10)
+        ears.short_ok = False
         ok = safety.is_yes(answer)
         print(f"  [confirm] {'YES' if ok else 'NO'} ({answer!r})")
         return ok
@@ -249,9 +270,15 @@ def main():
     safety.set_confirm_function(ask_yes_no)
 
     asked_back = False  # did Steward's last answer end with a question?
+    answer_until = 0.0  # until when a short answer to that question still counts
+
+    def is_answer(heard: str) -> bool:
+        return time.time() < answer_until and len(heard.split()) <= 6
 
     def handle(cmd: str) -> bool:
         """Deal with one command. Returns False when Steward should shut down."""
+        nonlocal asked_back, answer_until
+        asked_back, answer_until, ears.short_ok = False, 0.0, False
         if is_goodbye(cmd):
             mouth.say(f"Very good, {config.YOUR_TITLE}. I'll be here if you need me.")
             return False
@@ -286,8 +313,9 @@ def main():
             mouth.say("Stopped, sir.")
             return True
         mouth.say(reply)
-        nonlocal asked_back
-        asked_back = reply.rstrip().endswith("?")
+        asked_back = reply.rstrip(" \n\"'*)\u201d\u2019").endswith("?")
+        if asked_back:
+            answer_until, ears.short_ok = time.time() + ANSWER_SECONDS, True
         return True
 
     if args.text:
@@ -303,6 +331,8 @@ def main():
         while True:
             safety.PANIC.clear()
             asked_back = False
+            if time.time() > answer_until:
+                ears.short_ok = False
             unnamed = False  # True when he's answering without having heard his name
             heard = ears.listen()
             if not heard:
@@ -319,6 +349,8 @@ def main():
                 cmd = find_command(heard) or heard  # typed: no need to say "Steward"
             else:
                 cmd = find_command(heard)
+                if cmd is None and is_answer(heard):
+                    cmd, unnamed = heard, not name_needed()
                 if cmd is None and not name_needed():
                     if not sounds_meant_for_me(heard):
                         print("[ears] Not answered, because it didn't sound like a question or request. "
@@ -347,10 +379,11 @@ def main():
                 after_wake = find_command(follow)
                 if after_wake == "":  # just "Steward" on its own
                     mouth.say("Yes, sir?")
+                    unnamed = False
                     continue
                 if after_wake:
                     unnamed = False
-                elif unnamed and not asked_back and not sounds_meant_for_me(follow):
+                elif unnamed and not asked_back and not is_answer(follow) and not sounds_meant_for_me(follow):
                     print("[ears] Not answered, because it didn't sound like a question or request. "
                           'Start with "Steward" if it was for me.')
                     break
