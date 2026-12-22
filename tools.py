@@ -23,6 +23,7 @@ import config
 import cputemp
 import safety
 import screen
+import sites
 import webpages
 
 SYSTEM = platform.system()  # "Windows", "Darwin" (Mac), or "Linux"
@@ -211,6 +212,7 @@ def _open_in_default(url):
 def _open_url(url, browser=None):
     """Open url in a named browser (chrome, edge, firefox...) or, if none given, the default one."""
     webpages.note_opened()
+    sites.note_opened(url, browser)
     key = _browser_key(browser)
     if key is None:  # none given, or the AI sent something like "default": use the normal browser
         return _open_in_default(url)
@@ -240,7 +242,8 @@ def open_top_result(query: str = None, browser: str = None):
     so this uses DuckDuckGo's "!ducky" shortcut, which does."""
     if not query:
         if _last_search is None:
-            return "Nothing has been searched yet. Ask the user what to look for."
+            return ("There is no Google search to open a result from. If results are showing on the screen, use use_screen; "
+                    "otherwise ask the user what to look for.")
         query, last_browser = _last_search
         browser = browser or last_browser
     result = _open_url("https://duckduckgo.com/?q=" + urllib.parse.quote_plus("!ducky " + query), browser)
@@ -252,6 +255,21 @@ def search_web(query: str, browser: str = None):
     _last_search = (query, browser)
     result = _open_url("https://www.google.com/search?q=" + urllib.parse.quote_plus(query), browser)
     return f"Opened a web search for: {query}" if result.startswith("Opened") else result
+
+
+def search_site(query: str, site: str = "", browser: str = None):
+    """Search inside a website, such as Google Maps or YouTube."""
+    global _last_search
+    now, now_browser = sites.open_now()
+    name = sites.find(site) if site else now
+    if name is None:
+        return (f"I can't search {site or 'that site'} directly. Use use_screen to click its search box and type there. "
+                f"The sites I can search directly are {', '.join(sites.SEARCHES)}.")
+    result = _open_url(sites.link(name, query), browser or (now_browser if name == now else None))
+    if not result.startswith("Opened"):
+        return result
+    _last_search = None  # "open the top result" now means these results, not an older Google search
+    return f"Opened {name} showing the results for: {query}"
 
 
 def open_website(url: str, browser: str = None):
@@ -649,6 +667,11 @@ TOOLS = [
     _tool("search_web", "Open a Google search. Set browser to use a specific one.",
           {"query": S, "browser": {"type": "string", "description": "chrome, edge, firefox, brave or opera. Leave out for the default browser."}},
           ["query"]),
+    _tool("search_site", "Search inside a website and show its results: " + ", ".join(sites.SEARCHES) + ". Use this, not "
+          "search_web, when the user names one of these or has just opened it. For places nearby use Google Maps with "
+          "'near me', e.g. 'pizza restaurant near me'.",
+          {"query": S, "site": {"type": "string", "description": "e.g. 'Google Maps'. Leave out for the site just opened."},
+           "browser": {"type": "string", "description": "Leave out to keep the same browser."}}, ["query"]),
     _tool("open_top_result", "Open the first search result directly, e.g. for 'open the top link' or 'open the "
           "first result'. Leave query out to use the last search. Never press Enter or Tab to open a result.",
           {"query": S, "browser": {"type": "string", "description": "chrome, edge, firefox, brave or opera. Leave out to keep the same browser."}}),
@@ -715,7 +738,7 @@ TOOLS = [
 ]
 
 HANDLERS = {
-    "get_time": get_time, "open_app": open_app, "search_web": search_web, "open_website": open_website,
+    "get_time": get_time, "open_app": open_app, "search_web": search_web, "search_site": search_site, "open_website": open_website,
     "open_top_result": open_top_result,
     "set_volume": set_volume, "mute_toggle": mute_toggle, "list_files": list_files, "find_files": find_files,
     "open_file": open_file, "read_text_file": read_text_file, "write_text_file": write_text_file,

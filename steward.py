@@ -20,6 +20,7 @@ import cputemp
 import my_name
 import safety
 import screen
+import sites
 import webpages
 from brain import make_brain
 
@@ -83,6 +84,9 @@ ASKING = re.compile(
     r"list|type|press|click|take|set|turn|mute|unmute|increase|decrease|delete|remove|move|copy|rename|"
     r"go to|name (?:this|that)|google|visit|start|check|calculate|translate|describe|define|summarize|remind|help|call me|"
     r"fill|compose|draft|reply|send|email|put|enter)\b")
+ON_A_SITE = re.compile(r"^(?:in|on|inside) (?:the |this |that |my )?(?:google|chrome|youtube|maps|amazon|spotify|reddit|netflix|"
+                       r"page|website|site|screen|tab|window|app)\b.*\b(?:go|open|click|press|search|find|look|type|scroll|play|pick|"
+                       r"choose|show|select|close|write)\b")
 NEED_NAME = re.compile(r"\b(?:only|just) (?:answer|listen|respond|reply|react)\b.*\b(?:name|to|say)$"
                        r"|\bwait for your name\b")
 NO_NAME = re.compile(r"\b(?:don't|do not|dont) (?:need|have) (?:to say )?your name\b"
@@ -104,6 +108,8 @@ def sounds_meant_for_me(heard: str) -> bool:
     words = len(text.split())
     if words > 40:
         return False  # that's somebody talking, not a question
+    if words >= 4 and ON_A_SITE.match(text):
+        return True  # "on this Google Maps, go to the search box"
     return (words >= 2 and bool(ASKING.match(text))) or (words >= 3 and heard.rstrip().endswith("?"))
 
 
@@ -253,6 +259,11 @@ def open_link_or_search(cmd: str):
                 return None  # e.g. the Spotify app is installed: open that instead
             return go("open_website", {"url": SITES[name]}, f"Opened {name.title()}, sir.")
         return None
+    wanted = sites.understand(raw)
+    if wanted:
+        site, query, browser = wanted
+        return go("search_site", {"query": query, "site": site, "browser": browser},
+                  f"Here's what {site} has for {query.replace('near me', 'near you')}, sir.")
     for pattern in WEB_SEARCH:
         m = pattern.match(raw)
         if m:
@@ -387,6 +398,7 @@ def main():
 
     screen.say = mouth.say
     if not args.text:
+        screen.hide_window = True  # his window mustn't cover what he has to click
         overhear = Overhear(ears)
         screen.listen_start, screen.listen_stop = overhear.start, overhear.stop
 
