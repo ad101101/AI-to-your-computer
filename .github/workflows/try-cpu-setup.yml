@@ -9,6 +9,7 @@ jobs:
       - uses: actions/checkout@v4
       - shell: pwsh
         run: |
+          mkdir "C:\Bruce's Steward\app" | Out-Null; Copy-Item *.py,*.ps1 "C:\Bruce's Steward\app"; cd "C:\Bruce's Steward\app"
           python -c "import config, safety, cputemp; r=cputemp.temperatures(); print('FIRST', r)"
           python -c "import time, cputemp; t=time.time(); print('SECOND', cputemp.read(), round(time.time()-t,1),'s')"
           python -c "import cputemp; cputemp.set_up(); print('AGAIN', cputemp.read())"

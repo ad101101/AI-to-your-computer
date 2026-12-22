@@ -86,6 +86,8 @@ def _run_as_admin(program, arguments):
 
     shell32 = ctypes.WinDLL("shell32", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    user32 = ctypes.WinDLL("user32")
+    user32.GetForegroundWindow.restype = wintypes.HWND
     shell32.ShellExecuteExW.argtypes = [ctypes.POINTER(ExecuteInfo)]
     shell32.ShellExecuteExW.restype = wintypes.BOOL
     kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
@@ -97,6 +99,7 @@ def _run_as_admin(program, arguments):
     info.cbSize = ctypes.sizeof(info)
     info.fMask = 0x40 | 0x100  # give us the process to wait for, and don't return early
     info.lpVerb, info.lpFile, info.lpParameters = "runas", str(program), arguments
+    info.hwnd = user32.GetForegroundWindow()  # so the Windows box opens in front
     info.nShow = 0  # hidden
     if not shell32.ShellExecuteExW(ctypes.byref(info)):
         error = ctypes.get_last_error()
@@ -135,7 +138,8 @@ def _setup_arguments():
 def set_up():
     """Install the reader. Raises Problem if it didn't work."""
     say("I need to set up a small temperature reader first, sir. It's free, and only needed once. "
-        "Windows will ask for permission: please click Yes. Then give me about a minute.")
+        "Windows will ask for permission: please click Yes. If you don't see it, look for a shield icon on the taskbar. "
+        "Then give me about a minute.")
     code = _run_as_admin(_SYSTEM32 / "WindowsPowerShell" / "v1.0" / "powershell.exe", _setup_arguments())
     if code == 0:
         return

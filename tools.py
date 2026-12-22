@@ -479,7 +479,8 @@ def cpu_temperature():
             return str(e)
         name, c = _pick_cpu_temp(temps)
         if c is None:
-            return "The temperature reader works, but this computer's CPU doesn't share a temperature."
+            return ("The temperature reader ran, but got no temperature from the CPU. If it was only just installed, "
+                    "restart the computer and ask once more. If it's still empty, this CPU doesn't share it.")
         return _describe_temp(name, c, max(v for _, v in _real_temps(temps)))
     ps = _psutil()
     if ps is None:
