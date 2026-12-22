@@ -229,13 +229,14 @@ mouth:'<path d="M10 26h10l14-12v36L20 38H10z" fill="none" stroke="#c9d0d6" strok
 const flow=[
 ['ear','Ears','Whisper, free','Listens for “Steward” and turns what you say into text, with Groq’s free online Whisper or the one on your own computer.'],
 ['brain','Brain','Groq, Gemini or Claude, with Steward’s manners','Decides what to do and what to say back: courteous, brief, with a dry wit used sparingly.'],
-['hand','Hands','15 tools on your machine','Opens apps and websites, searches, sets the volume, reads and writes files, types and presses keys.'],
+['hand','Hands','Tools for your machine','Opens apps and websites, searches, handles files and volume, and can look at your screen to click, scroll and type.'],
 ['mouth','Mouth','Microsoft’s “Aria” voice','A natural, warm voice through edge-tts, with your system voice as a backup when you are offline.']];
 document.getElementById('flow').innerHTML=flow.map(f=>`<div class="step"><svg viewBox="0 0 64 64" aria-hidden="true">${ic[f[0]]}</svg><div class="rail"></div><b>${f[1]}</b><i>${f[2]}</i><p>${f[3]}</p></div>`).join('');
 
 const groups=[
 ['Apps and the web',['open Notepad','open Spotify','search the web for weather in London','open YouTube']],
 ['Files',['what’s on my Desktop?','make a file on my Desktop called shopping.txt with eggs and milk','find my budget spreadsheet','read me my notes file']],
+['On your screen',['play the second video','scroll down','what does this error mean?','turn on dark mode in Settings']],
 ['Sound, keys and time',['set the volume to 30','mute the sound','type hello world','what time is it?']]];
 document.getElementById('groups').innerHTML=groups.map(g=>`<div><h3>${g[0]}</h3><ul class="say">${g[1].map(s=>`<li>${s}</li>`).join('')}</ul></div>`).join('');
 
@@ -270,7 +271,7 @@ b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(s[1
 const bars=[['Listening (Whisper)',0,'Free'],['Speaking (Aria voice)',0,'Free'],['Thinking, Groq',0,'Free, with daily limits'],['Thinking, Google Gemini',0,'Free, with daily limits'],['Thinking, Claude Haiku 5.5',3,'About 40x cheaper'],['Thinking, Claude Opus 5.5',100,'About 1 to 2 cents per command']];
 document.getElementById('bars').innerHTML=bars.map(b=>`<div class="bar"><span>${b[0]}</span><div class="t"><div class="f${b[1]?'':' z'}" style="width:${b[1]}%">${b[2]}</div></div></div>`).join('');
 
-const next=[['A real wake word','So Whisper isn’t transcribing every sound in the room.'],['More tools','Media play and pause, window switching, reminders and calendar.'],['A richer voice','Optional ElevenLabs voice for an even more lifelike Steward.'],['He sees the screen','Screenshot-based computer use, so he can look and click.']];
+const next=[['A real wake word','So Whisper isn’t transcribing every sound in the room.'],['More tools','Media play and pause, window switching, reminders and calendar.'],['A richer voice','Optional ElevenLabs voice for an even more lifelike Steward.']];
 document.getElementById('roadmap').innerHTML=next.map(n=>`<div><b>${n[0]}</b><p>${n[1]}</p></div>`).join('');
 }
 </script>

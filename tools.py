@@ -21,6 +21,7 @@ from pathlib import Path
 
 import config
 import safety
+import screen
 import webpages
 
 SYSTEM = platform.system()  # "Windows", "Darwin" (Mac), or "Linux"
@@ -730,6 +731,14 @@ TOOLS = [
           {"question": S, "path": {"type": "string", "description": "Empty for the picture just given, "
                                    "'latest screenshot', 'latest picture', or a file path."}},
           ["question"]),
+    _tool("use_screen", "Do a job by looking at the screen and using the mouse and keyboard, step by step, in any app or "
+          "website: click, scroll, type, drag, change a setting, play a certain video, pick a search result. Use it when "
+          "no other tool does the job. Give the whole job in one go, with every detail the user mentioned and how the "
+          "result should look. It asks the user by itself before sending, buying or deleting.",
+          {"task": S}, ["task"]),
+    _tool("look_at_screen", "See what's on the user's screen right now and answer a question about it, without touching "
+          "anything, e.g. 'what does this error mean?' or 'what am I looking at?'.",
+          {"question": S}, ["question"]),
     _tool("ask_user_to_confirm",
           "Ask the user a yes/no question out loud and get their answer. You MUST use this before anything "
           "that sends a message or email, posts, buys or pays for something, or can't be undone. NEVER use it "
@@ -747,6 +756,7 @@ HANDLERS = {
     "press_web_button": webpages.press_web_button,
     "cpu_usage": cpu_usage, "cpu_temperature": cpu_temperature,
     "now_playing": now_playing,
+    "use_screen": screen.use_screen, "look_at_screen": screen.look_at_screen,
     "look_at_picture": look_at_picture, "ask_user_to_confirm": ask_user_to_confirm,
 }
 

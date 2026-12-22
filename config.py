@@ -74,6 +74,19 @@ FOLLOW_UP_SECONDS = 15
 # Raise it (e.g. 3.0) if Steward reacts to background noise; lower it (e.g. 1.5) if he doesn't hear you.
 SPEECH_SENSITIVITY = 2.0
 
+# --- Working on the screen ---------------------------------------------------
+# When you ask for something inside an app ("play the second video"), Steward looks at your
+# screen and uses the mouse and keyboard. Pictures of the screen go to the AI chosen here:
+#   "auto" = Gemini if you have a Gemini key (best at pointing), else Groq, else Claude (paid).
+#   "gemini", "groq" or "claude" = only that one.
+SCREEN_BRAIN = "auto"
+CLAUDE_SCREEN_MODEL = "claude-haiku-5-5"  # only used if Claude is the one looking; Haiku is cheapest
+
+# The most times he looks at the screen in one job. Each look is one free request.
+SCREEN_MAX_LOOKS = 25
+# How long he waits after acting before looking again. Raise it on a slow computer.
+SCREEN_SETTLE_SECONDS = 0.7
+
 # --- Voice (text-to-speech) --------------------------------------------------
 # "edge"   = Microsoft's natural online voices via edge-tts (free, no key, needs internet)
 # "system" = your computer's built-in voice (works offline, more robotic)
