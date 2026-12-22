@@ -104,7 +104,7 @@ def sounds_meant_for_me(heard: str) -> bool:
         return True
     if is_goodbye(text):
         return False  # a goodbye on the TV mustn't switch Steward off
-    text = LEAD_INS.sub("", text)
+    text = re.sub(r"^i(?:'d| would)? (?:want|need|like) you to ", "", LEAD_INS.sub("", text))
     words = len(text.split())
     if words > 40:
         return False  # that's somebody talking, not a question

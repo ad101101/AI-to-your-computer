@@ -63,12 +63,14 @@ def link(site, query):
 # ---- Understanding "search ..." ----
 _ALL = "|".join(words for words, _, _ in SEARCHES.values())
 _THE_SITE = rf"(?:(?:the|my|this|that) )?(?P<site>{_ALL})(?: app| website| site| page| tab| search bar| search box)?"
-_SEARCH = r"(?:search(?: up)?(?: for)?|look up|look for|find(?: me)?|show me)"
-_START = r"^(?:(?:please|can you|could you|now|and|then|okay|ok) )*"
+_SEARCH = r"(?:search(?: up)?(?: for)?|look up|look for|find(?: me)?|show me|get me)"
+_START = r"^(?:(?:please|can you|could you|will you|would you|i want you to|i'd like you to|i need you to|"
+          r"now|and|then|okay|ok) )*"
 _END = r"(?: for me)?(?: please)?$"
 _IN_SITE = [re.compile(p, re.I) for p in (
     rf"{_START}{_SEARCH} (?P<q>.+?) (?:in|on|inside|using|with) {_THE_SITE}{_END}",  # search for pizza in google maps
     rf"{_START}(?:search|look)(?: on| in| inside)? {_THE_SITE} for (?P<q>.+?){_END}",  # search youtube for cats
+    rf"{_START}(?:open|go to|launch|pull up)(?: up)? {_THE_SITE},? (?:and|then|and then) {_SEARCH} (?P<q>.+?){_END}",  # open maps and find pizza
     rf"{_START}(?:in|on|inside) {_THE_SITE},? {_SEARCH} (?P<q>.+?){_END}",           # on youtube, search for cats
 )]
 _PLAIN = re.compile(rf"{_START}(?:search(?: up)?(?: for)?|look up) (?P<q>.+?){_END}", re.I)
@@ -112,6 +114,7 @@ def understand(cmd):
         return None
     if site == "Google Maps" and re.search(r"\b(?:nearest|closest|near ?by|near me|close to me|around me)\b", query, re.I):
         query = _near_me(query)
+    query = re.sub(r"^(?:some|any) ", "", query, flags=re.I)
     if query.lower() in ("it", "that", "this", "something", "bar", "box", "section"):
         return None
     return site, query, browser if site == now else None
