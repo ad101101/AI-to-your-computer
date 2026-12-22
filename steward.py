@@ -11,12 +11,14 @@ import argparse
 import difflib
 import re
 import sys
+import threading
 import time
 from pathlib import Path
 
 import config
 import my_name
 import safety
+import screen
 import webpages
 from brain import make_brain
 
@@ -110,6 +112,69 @@ ANSWER_SECONDS = 60
 
 def is_stop(cmd: str) -> bool:
     return re.sub(r"[^\w\s]", "", cmd.lower()).strip() in config.STOP_PHRASES
+
+
+# ---- Listening while he works on the screen ----
+STOP_NOW = re.compile(r"(?:(?:no|okay|ok|hey|wait|please) )*(?:stop|cancel|never ?mind|that will be all)"
+                      r"(?: (?:it|that|now|please|there|stop|right there|right now))*")
+CORRECTION = re.compile(r"(?:no|nope|not|wait|actually|instead|i meant|i said|the other|go back|try|use)\b")
+
+
+def heard_while_working(heard: str):
+    """What to do with something heard during a job: ("stop", ""), ("tell", text) or None to ignore it.
+    A video he's playing can talk too, so without his name only corrections count."""
+    cmd = find_command(heard)
+    text = heard if cmd is None else cmd
+    plain = re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", text.lower())).strip()
+    if STOP_NOW.fullmatch(plain) or is_stop(text) or (cmd is not None and is_goodbye(text)):
+        return "stop", ""
+    if cmd:
+        return "tell", cmd
+    if cmd is None and not name_needed() and CORRECTION.match(plain) and 2 <= len(plain.split()) <= 25:
+        return "tell", heard
+    return None
+
+
+class Overhear:
+    """Keeps the microphone on in the background while Steward works on the screen."""
+
+    def __init__(self, ears):
+        self.ears, self.thread, self.off = ears, None, None
+
+    def start(self):
+        self.stop()
+        self.off = threading.Event()
+        self.ears.in_background = True
+        self.thread = threading.Thread(target=self._run, args=(self.off,), daemon=True)
+        self.thread.start()
+
+    def stop(self):
+        if self.thread is None:
+            return
+        self.off.set()
+        self.ears.interrupt.set()
+        self.thread.join(timeout=3)
+        self.ears.interrupt.clear()
+        self.ears.in_background = False
+        self.thread = None
+
+    def _run(self, off):
+        while not off.is_set() and not safety.PANIC.is_set():
+            try:
+                heard = self.ears.listen(timeout=30)
+            except Exception as e:  # the job goes on without the microphone
+                print(f"[ears] Can't listen while working ({e}). Ctrl+Shift+X still stops me.")
+                return
+            if off.is_set() or not heard:
+                continue
+            what = heard_while_working(heard)
+            if what is None:
+                continue
+            if what[0] == "stop":
+                safety.panic("you said stop")
+                return
+            print(f"[ears] Noted: {what[1]}")
+            screen.tell(what[1])
 
 
 # "open chrome", "launch spotify please": done right away, no need to ask the AI.
@@ -317,6 +382,11 @@ def main():
         return ok
 
     safety.set_confirm_function(ask_yes_no)
+
+    screen.say = mouth.say
+    if not args.text:
+        overhear = Overhear(ears)
+        screen.listen_start, screen.listen_stop = overhear.start, overhear.stop
 
     asked_back = False  # did Steward's last answer end with a question?
     last_question = ""  # that question

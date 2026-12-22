@@ -13,6 +13,7 @@ import queue
 import re
 import shutil
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -124,6 +125,8 @@ class Ears:
     """Listens on the microphone and turns speech into text with Whisper."""
 
     last_typed = False
+    interrupt = threading.Event()  # set to make a listen() in the background give up at once
+    in_background = False  # True while Steward is busy on the screen and only half listening
     short_ok = False  # True while waiting for an answer like "Yes.", which is a very short sound
 
     def __init__(self):
@@ -178,7 +181,7 @@ class Ears:
         with self.sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
                                  blocksize=BLOCK, callback=callback):
             while True:
-                if safety.PANIC.is_set():
+                if safety.PANIC.is_set() or self.interrupt.is_set():
                     return None
                 typed = KEYBOARD.enter_pressed()
                 if typed is not None:
@@ -229,6 +232,8 @@ class Ears:
         audio = self._record_utterance(timeout=timeout)
         if isinstance(audio, str):  # Enter was pressed: type instead of talking
             self.last_typed = True
+            if self.in_background and not audio:
+                return ""  # don't stop to ask for typing in the middle of a job
             text = audio or read_typed("Type your question (Enter to send): ")
             KEYBOARD.flush()
             return text
