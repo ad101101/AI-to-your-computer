@@ -11,6 +11,7 @@
 param([string]$ForUser)
 
 $ErrorActionPreference = "Stop"
+$env:PSModulePath = "$PSHOME\Modules"  # only Windows' own commands, never ones from other folders
 $ProgressPreference = "SilentlyContinue"  # the progress bar makes downloads very slow
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
