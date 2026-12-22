@@ -1,0 +1,165 @@
+"""
+CPU temperature on Windows.
+
+Windows doesn't share the CPU temperature by itself. The first time you ask, Steward sets up a small
+reader (cpu_setup.ps1 does the work). Windows shows its own "allow changes?" box once, and you click Yes.
+After that, each question runs the reader for a second or two and nothing stays open in between.
+"""
+import ctypes
+import hashlib
+import os
+import subprocess
+import time
+from pathlib import Path
+
+import safety
+
+SETUP = Path(__file__).resolve().parent / "cpu_setup.ps1"
+FOLDER = Path(os.environ.get("ProgramW6432") or os.environ.get("ProgramFiles") or "C:/Program Files") \
+    / "Steward CPU Temperature"
+READING = FOLDER / "reading.txt"
+TASK = "Steward CPU Temperature"
+_SYSTEM32 = Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32"
+
+# steward.py points this at Steward's voice, so he can explain before the Windows box appears.
+say = print
+
+
+class NotSetUp(Exception):
+    pass
+
+
+class Problem(Exception):
+    """Something to tell the user, in plain words."""
+
+
+def _last_reading():
+    """(stamp, lines) from the newest complete reading, or (None, [])."""
+    try:
+        lines = READING.read_text(encoding="utf-8-sig").splitlines()
+    except OSError:
+        return None, []
+    if len(lines) < 2 or lines[-1] != "end":
+        return None, []  # still being written
+    return lines[0], lines[1:-1]
+
+
+def read(seconds=25):
+    """Run the reader and return [(sensor name, celsius)]."""
+    if not (FOLDER / "StewardCpuReader.exe").exists():
+        raise NotSetUp
+    before, _ = _last_reading()
+    r = subprocess.run([str(_SYSTEM32 / "schtasks.exe"), "/run", "/tn", TASK], capture_output=True, timeout=15,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if r.returncode != 0:
+        raise NotSetUp
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if safety.PANIC.is_set():
+            raise Problem("Stopped.")
+        stamp, lines = _last_reading()
+        if stamp and stamp != before:
+            temps = []
+            for line in lines:
+                name, _, value = line.partition("|")
+                if name == "error":
+                    raise Problem(f"The temperature reader had a problem: {value}")
+                try:
+                    temps.append((name, float(value)))
+                except ValueError:
+                    pass
+            return temps
+        time.sleep(0.2)
+    raise Problem("The temperature reader didn't answer. Windows security or an antivirus may be blocking it.")
+
+
+def _run_as_admin(program, arguments):
+    """Start a program as administrator (Windows shows its Yes/No box) and wait. Returns its exit code."""
+    from ctypes import wintypes
+
+    class ExecuteInfo(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("fMask", wintypes.ULONG), ("hwnd", wintypes.HWND),
+                    ("lpVerb", wintypes.LPCWSTR), ("lpFile", wintypes.LPCWSTR), ("lpParameters", wintypes.LPCWSTR),
+                    ("lpDirectory", wintypes.LPCWSTR), ("nShow", ctypes.c_int), ("hInstApp", wintypes.HINSTANCE),
+                    ("lpIDList", ctypes.c_void_p), ("lpClass", wintypes.LPCWSTR), ("hkeyClass", wintypes.HKEY),
+                    ("dwHotKey", wintypes.DWORD), ("hIcon", wintypes.HANDLE), ("hProcess", wintypes.HANDLE)]
+
+    shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    shell32.ShellExecuteExW.argtypes = [ctypes.POINTER(ExecuteInfo)]
+    shell32.ShellExecuteExW.restype = wintypes.BOOL
+    kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel32.WaitForSingleObject.restype = wintypes.DWORD
+    kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+    info = ExecuteInfo()
+    info.cbSize = ctypes.sizeof(info)
+    info.fMask = 0x40 | 0x100  # give us the process to wait for, and don't return early
+    info.lpVerb, info.lpFile, info.lpParameters = "runas", str(program), arguments
+    info.nShow = 0  # hidden
+    if not shell32.ShellExecuteExW(ctypes.byref(info)):
+        error = ctypes.get_last_error()
+        if error == 1223:  # they clicked No
+            raise Problem("The user clicked No on the Windows box, so nothing was installed. "
+                          "Don't try again unless they ask.")
+        raise Problem(f"Windows wouldn't start the setup (error {error}).")
+    try:
+        end = time.monotonic() + 300
+        while kernel32.WaitForSingleObject(info.hProcess, 200) == 0x102:  # still running
+            if safety.PANIC.is_set():
+                raise Problem("Stopped waiting. The setup may still finish in the background.")
+            if time.monotonic() > end:
+                raise Problem("The setup is taking very long. Check the internet connection, then ask again later.")
+        code = wintypes.DWORD()
+        kernel32.GetExitCodeProcess(info.hProcess, ctypes.byref(code))
+        return code.value
+    finally:
+        kernel32.CloseHandle(info.hProcess)
+
+
+def _setup_arguments():
+    """PowerShell arguments that run cpu_setup.ps1, but only if it's still exactly the file we have now.
+    (It runs as administrator, so another program mustn't be able to swap it while the box is showing.)"""
+    def quoted(text):
+        return "'" + str(text).replace("'", "''") + "'"
+    fingerprint = hashlib.sha256(SETUP.read_bytes()).hexdigest()
+    user = f"{os.environ.get('USERDOMAIN', '')}\\{os.environ.get('USERNAME', '')}"
+    command = (f"$b = [IO.File]::ReadAllBytes({quoted(SETUP)}); "
+               "$h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)).Replace('-', ''); "
+               f"if ($h -ne '{fingerprint}') {{ exit 6 }}; "
+               f"& ([ScriptBlock]::Create([Text.Encoding]::UTF8.GetString($b))) -ForUser {quoted(user)}")
+    return f'-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "{command}"'
+
+
+def set_up():
+    """Install the reader. Raises Problem if it didn't work."""
+    say("I need to set up a small temperature reader first, sir. It's free, and only needed once. "
+        "Windows will ask for permission: please click Yes. Then give me about a minute.")
+    code = _run_as_admin(_SYSTEM32 / "WindowsPowerShell" / "v1.0" / "powershell.exe", _setup_arguments())
+    if code == 0:
+        return
+    if code == 10:
+        raise Problem("The reader is installed, but Windows needs a restart before it works. "
+                      "Restart the computer, then ask again.")
+    if code == 5:
+        raise Problem("This Windows account isn't an administrator, so the temperature can't be read from it. "
+                      "It works from an administrator account.")
+    try:
+        why = (FOLDER / "problem.txt").read_text(encoding="utf-8-sig").strip()
+    except OSError:
+        why = f"code {code}"
+    raise Problem(f"The temperature reader couldn't be set up: {why} Ask again to retry.")
+
+
+def temperatures():
+    """[(sensor name, celsius)], setting the reader up first if this is the first time."""
+    try:
+        return read()
+    except NotSetUp:
+        pass
+    set_up()
+    try:
+        return read()
+    except NotSetUp:
+        raise Problem("The temperature reader was installed, but Windows won't start it.") from None

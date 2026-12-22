@@ -20,6 +20,7 @@ import webbrowser
 from pathlib import Path
 
 import config
+import cputemp
 import safety
 import screen
 import webpages
@@ -401,19 +402,6 @@ def press_keys(keys: list):
 
 # ------------------------------------------------------------ CPU checks ---
 
-_LHM_URL = "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest"
-_TEMP_HELP = (
-    "Windows doesn't share the CPU temperature by itself, so I need the free LibreHardwareMonitor. "
-    "1) On its download page, under Assets, click the .zip file. "
-    "2) Open your Downloads folder, right-click the zip, choose Extract All, then Extract. "
-    "3) In the new folder, right-click LibreHardwareMonitor.exe and choose Run as administrator. "
-    "If Windows warns you, click More info, then Run anyway. If it asks to install a driver "
-    "called PawnIO, say yes: that's how it reads the sensors. "
-    "4) Leave it running (you can minimise it), then ask me again. "
-    "Tip: in its Options menu, tick Start Minimized and Run On Windows Startup so it's always ready."
-)
-
-
 def _psutil():
     try:
         import psutil
@@ -450,31 +438,14 @@ def cpu_usage():
     return text
 
 
-def _windows_temps():
-    """Read CPU temperatures that LibreHardwareMonitor (or OpenHardwareMonitor) shares while running."""
-    for namespace in ("root/LibreHardwareMonitor", "root/OpenHardwareMonitor"):
-        script = (f"Get-CimInstance -Namespace {namespace} -ClassName Sensor -ErrorAction Stop | "
-                  "Where-Object { $_.SensorType -eq 'Temperature' -and $_.Identifier -match 'cpu' } | "
-                  "ForEach-Object { $_.Name + '|' + $_.Value }")
-        r = subprocess.run(["powershell", "-NoProfile", "-Command", script],
-                           capture_output=True, text=True, timeout=15,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        temps = []
-        for line in r.stdout.splitlines():
-            name, _, value = line.rpartition("|")
-            try:
-                temps.append((name.strip(), float(value.replace(",", "."))))
-            except ValueError:
-                pass
-        if r.returncode == 0:
-            # Running but no CPU sensor usually means it wasn't started as administrator.
-            return temps or "no-sensors"
-    return None
+def _real_temps(temps):
+    """Drop impossible values, and Intel's "Distance to TjMax" (how far from the limit, not a temperature)."""
+    return [(n, v) for n, v in temps if 0 < v < 125 and "distance" not in n.lower()]
 
 
 def _pick_cpu_temp(temps):
     """From a list of (name, celsius), pick the one that best means 'the CPU temperature'."""
-    temps = [(n, v) for n, v in temps if 0 < v < 125]
+    temps = _real_temps(temps)
     if not temps:
         return None, None
     for wanted in ("package", "tctl", "tdie", "core average", "cpu", "core max"):
@@ -502,18 +473,14 @@ def _describe_temp(name, c, hottest=None):
 def cpu_temperature():
     """How hot the CPU is running."""
     if SYSTEM == "Windows":
-        temps = _windows_temps()
-        if temps is None:
-            webbrowser.open(_LHM_URL)
-            return ("LibreHardwareMonitor isn't running, so I can't read the temperature. "
-                    "I've opened its download page in the browser. " + _TEMP_HELP)
-        if temps == "no-sensors":
-            return ("LibreHardwareMonitor is running, but it isn't sharing a CPU temperature. Close it, then "
-                    "right-click LibreHardwareMonitor.exe and choose 'Run as administrator', and ask me again.")
+        try:
+            temps = cputemp.temperatures()
+        except cputemp.Problem as e:
+            return str(e)
         name, c = _pick_cpu_temp(temps)
         if c is None:
-            return "LibreHardwareMonitor didn't give a sensible CPU reading. Is it still starting up?"
-        return _describe_temp(name, c, max(v for _, v in temps if 0 < v < 125))
+            return "The temperature reader works, but this computer's CPU doesn't share a temperature."
+        return _describe_temp(name, c, max(v for _, v in _real_temps(temps)))
     ps = _psutil()
     if ps is None:
         return "I can't check that yet: the 'psutil' part isn't installed. Restart Steward to install it."
@@ -528,7 +495,7 @@ def cpu_temperature():
     name, c = _pick_cpu_temp(temps)
     if c is None:
         return "This computer doesn't share a CPU temperature (try installing lm-sensors)."
-    return _describe_temp(name, c, max(v for _, v in temps if 0 < v < 125))
+    return _describe_temp(name, c, max(v for _, v in _real_temps(temps)))
 
 
 # ----------------------------------------------------------- What's playing ---
@@ -720,8 +687,8 @@ TOOLS = [
     _tool("press_keys", "Press a key or a shortcut, e.g. ['ctrl','s'] or ['alt','tab'] or ['space'].",
           {"keys": {"type": "array", "items": S}}, ["keys"]),
     _tool("cpu_usage", "Check how busy the computer's CPU (processor) is right now, and which programs use it most."),
-    _tool("cpu_temperature", "Check how hot the computer's CPU (processor) is running. If it says a helper "
-          "app is needed, tell the user the install steps it gives, simply and in order."),
+    _tool("cpu_temperature", "Check how hot the computer's CPU (processor) is running. The first time on "
+          "Windows it sets itself up and tells the user what to click, so just call it."),
     _tool("now_playing", "Find out which song, music or video is playing on the computer right now (Spotify, YouTube, "
           "any browser or player). Use it whenever the user asks what they're listening to, what song this is, or "
           "who sings it. Never ask them for the title or a screenshot."),

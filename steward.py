@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 import config
+import cputemp
 import my_name
 import safety
 import screen
@@ -382,6 +383,7 @@ def main():
         return ok
 
     safety.set_confirm_function(ask_yes_no)
+    cputemp.say = mouth.say  # he explains the Windows permission box before it appears
 
     screen.say = mouth.say
     if not args.text:
