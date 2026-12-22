@@ -40,6 +40,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `brain.py` | Talks to the AI (Groq, Google Gemini or Claude; a backup takes over when the main one is busy). Contains Steward's personality and the tool loop. |
 | `tools.py` | Everything Steward can do on your computer. Add new abilities here. |
 | `screen.py` | Looks at your screen and works the mouse and keyboard, step by step. |
+| `cputemp.py` + `cpu_setup.ps1` | Reads the CPU temperature on Windows. The second file sets that up, once. |
 | `webpages.py` + `chrome-helper/` | Reads and fills in web pages in Chrome. The folder is the small Chrome extension that does it. |
 | `safety.py` | Panic stop and yes/no confirmations. |
 | `config.py` | Settings you can change: model, your title, sensitivity, hotkey. |
@@ -155,22 +156,24 @@ Say "send it" and he reads back who it's to and asks once before pressing the bu
   The rest of the page, and what's already written in the boxes, doesn't.
 - It can't work in Google Docs or on Chrome's own settings pages. In Google Docs, click the page and say "type ...".
 
-## CPU temperature (Windows, one-time setup)
+## CPU temperature
 
-"How busy is my CPU?" works straight away. "How hot is my CPU?" needs one free helper app on Windows,
-because Windows doesn't share the temperature by itself:
+"How busy is my CPU?" and "How hot is my CPU?" both just work. On Windows, the first time you ask how hot it is:
 
-1. Go to https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest (Steward opens it for you
-   the first time you ask).
-2. Under **Assets**, click the file ending in **.zip** to download it.
-3. Open your **Downloads** folder, right-click the zip, choose **Extract All**, then **Extract**.
-4. In the new folder, right-click **LibreHardwareMonitor.exe** and choose **Run as administrator**.
-   If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
-   If it asks to install a driver called **PawnIO**, click **Yes**: that's how it reads the sensors.
-5. Leave it open (minimise it is fine), then ask Steward again.
-6. Optional: in its **Options** menu tick **Start Minimized** and **Run On Windows Startup**, so it's always ready.
+1. Steward says he needs to set up a small temperature reader.
+2. Windows asks "Do you want to allow this app to make changes?" (it says **Windows PowerShell**). Click **Yes**.
+3. Wait about a minute, and he tells you the temperature.
 
-Linux works without the helper. Macs don't share the temperature; a free app like Stats can show it.
+After that he answers in a few seconds, and nothing stays open in between.
+
+- **What gets installed:** the sensor library from the free, open-source LibreHardwareMonitor, and PawnIO, the driver it uses
+  to read the CPU. Both come from their official GitHub pages, and Steward checks they are exactly the files he expects.
+- You need to be using an administrator account (most home PCs are).
+- **To remove it:** uninstall **PawnIO** in Settings > Apps, and delete the folder
+  `C:\Program Files\Steward CPU Temperature`. The leftover "Steward CPU Temperature" entry in Task Scheduler does nothing
+  without the folder, and you can delete it too.
+
+Linux works without any setup. Macs don't share the temperature; a free app like Stats can show it.
 
 ## Safety
 
