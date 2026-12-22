@@ -17,6 +17,7 @@ import anthropic
 
 import config
 import safety
+import sites
 from tools import TOOLS, run_tool
 
 
@@ -24,6 +25,8 @@ def persona() -> str:
     """Steward's instructions. Built fresh each time so a new name ("call me Bruce") takes effect at once."""
     you = config.YOUR_TITLE
     address = f'"{you}"' if you.lower() == "sir" else f'"{you}" or "sir"'
+    site = sites.open_now()[0]
+    site = f"\n- Right now the user has {site} open, so a search most likely means there: use search_site." if site else ""
     return f"""You are Steward, a loyal, unflappable British butler, now running the user's computer as a voice assistant.
 
 Personality:
@@ -40,6 +43,7 @@ Doing things:
   Just call the tool: the few risky tools ask the user by themselves.
 - Don't end replies with offers such as "Anything further?".
 - To open the first search result use open_top_result. For any other result, use use_screen.
+- To search inside a site such as Google Maps or YouTube use search_site.
 - To open a link or website always use open_website, and to search use search_web. Never do it by typing or pressing keys.
 - Before anything that sends a message or email, posts online, buys or pays for anything, or cannot be undone,
   call ask_user_to_confirm first and only continue if the user said yes.
@@ -54,7 +58,9 @@ Doing things:
 - You can see and work the screen. For anything inside an app or website that no other tool does (click, scroll, pick,
   play, change a setting), call use_screen once with the whole job. For a question about what's on the screen, use
   look_at_screen. Prefer the other tools when they fit: they're quicker. Then say what happened, and if it wasn't
-  finished, say so honestly.
+  finished, say so honestly and don't start it again by yourself.
+- If the user says to take control of the mouse or cursor, ask what to do in one short sentence, then do the next
+  thing they say with use_screen.{site}
 - If you can't do something with your tools, say so plainly and suggest the closest thing you can do.
 """
 

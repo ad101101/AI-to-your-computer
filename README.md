@@ -41,6 +41,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `tools.py` | Everything Steward can do on your computer. Add new abilities here. |
 | `screen.py` | Looks at your screen and works the mouse and keyboard, step by step. |
 | `cputemp.py` + `cpu_setup.ps1` | Reads the CPU temperature on Windows. The second file sets that up, once. |
+| `sites.py` | Searches inside Google Maps, YouTube, Amazon and other sites. |
 | `webpages.py` + `chrome-helper/` | Reads and fills in web pages in Chrome. The folder is the small Chrome extension that does it. |
 | `safety.py` | Panic stop and yes/no confirmations. |
 | `config.py` | Settings you can change: model, your title, sensitivity, hotkey. |
@@ -91,7 +92,7 @@ python steward.py --text     # try this first: you type, he talks back and acts
 python steward.py            # full voice mode: just ask "What time is it?"
 ```
 
-Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "what song am I listening to?", "how busy is my CPU?", "how hot is my CPU?", "what's in my latest screenshot?", "open YouTube and play the second video", "what does this error on my screen mean?".
+Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "what song am I listening to?", "how busy is my CPU?", "how hot is my CPU?", "what's in my latest screenshot?", "search for pizza near me in Google Maps", "open YouTube and play the second video", "what does this error on my screen mean?".
 
 Just ask: "What's 3 plus 3?" or "Open Spotify". You don't have to say "Steward" first. Without his name he only reacts to things that sound like a question or a request.
 
@@ -121,7 +122,8 @@ Like everything else you send to free AI services, don't show him anything priva
 
 Ask for something inside an app or website, like "play the second video", "scroll down" or "turn on dark mode in
 Settings". Steward looks at your screen, moves the mouse, clicks and types, then looks again until it's done.
-While he works, he prints each step in his window.
+While he works, he prints each step in his window. In voice mode on Windows he puts that window away first, so it
+doesn't cover what he has to click, and brings it back afterwards, behind your other windows.
 
 - **Change his mind:** say "no, the other one" or "Steward, use the blue one".
 - **Stop him:** say "stop", press Ctrl+Shift+X, or just grab the mouse.
