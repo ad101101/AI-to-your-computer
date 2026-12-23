@@ -3,6 +3,8 @@ Things Steward tells you without being asked:
 - "You've been at the computer for 1 hour. Might I suggest a short break?"
 - "Your CPU is at 93 degrees, which is too hot."  (and the same for the GPU)
 - The laptop battery is nearly empty, or the disk is nearly full.
+- When he starts: that he's watching the temperatures, and that he can check files for viruses.
+  Out loud the first time, after that as a short note in his window.
 
 Everything is checked on this computer, so it's free and works offline. Change it by asking:
 "remind me to take a break every 2 hours", "turn off break reminders", "turn off heat warnings",
@@ -21,6 +23,7 @@ import cputemp
 import gputemp
 import safety
 import timers
+import virus_check
 import window_link
 
 FILE = Path(__file__).resolve().parent / "suggestions.json"
@@ -48,7 +51,7 @@ _lock = threading.Lock()
 def _load() -> dict:
     chosen = {"break_minutes": config.BREAK_MINUTES, "breaks": config.BREAK_MINUTES > 0, "heat": config.HEAT_WARNINGS,
               "cpu_limit": config.CPU_TOO_HOT, "gpu_limit": config.GPU_TOO_HOT, "other": config.OTHER_WARNINGS,
-              "cpu_setup_tries": 0}
+              "cpu_setup_tries": 0, "watching_said": False}
     chosen["break_minutes"] = chosen["break_minutes"] or 60  # for when they're switched on again
     try:
         saved = json.loads(FILE.read_text(encoding="utf-8"))
@@ -236,11 +239,34 @@ def set_up_cpu():
             announce(str(e))
 
 
+def tell_watching():
+    """Let the user know what he's looking after. Only what really works on this computer is mentioned."""
+    now = time.time()
+    temps = {"CPU": _watcher.cpu(now), "GPU": _watcher.gpu(now)} if settings["heat"] else {}
+    temps = {part: degrees for part, degrees in temps.items() if degrees is not None}
+    can_check = virus_check.available()
+    ask = 'Ask me "is this file safe?" and I\'ll check it for viruses.'
+    if not settings["watching_said"] and (temps or can_check):
+        said = [f"I'm keeping an eye on how hot your {' and '.join(temps)} "
+                f"{'get' if len(temps) > 1 else 'gets'}, and I'll tell you if it's too hot."] if temps else []
+        announce(f"By the way, {config.YOUR_TITLE}. " + " ".join(said + [ask] * can_check))
+        _change(watching_said=True)
+        return
+    notes = ["Watching your temperatures: " + ", ".join(f"{part} {degrees:.0f} °C" for part, degrees in temps.items())
+             + ". I'll tell you if it gets too hot."] if temps else []
+    if notes or can_check:
+        _note(" ".join(notes + [ask] * can_check))
+
+
 def _run():
     try:
         set_up_cpu()
     except Exception as e:  # the other suggestions work without it
         print(f"[suggestions] CPU setup: {type(e).__name__}: {e}")
+    try:
+        tell_watching()
+    except Exception as e:
+        print(f"[suggestions] {type(e).__name__}: {e}")
     while True:
         time.sleep(TICK)
         try:

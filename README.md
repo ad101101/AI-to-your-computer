@@ -152,6 +152,10 @@ Steward speaks up by himself, with a chime, when:
   starts: click **Yes** when Windows asks. If you click No, he won't ask again, and only warns about the GPU.
 - **Your laptop battery is at 15% or less** and not charging, or **your disk has less than 5 GB free**.
 
+When he starts, Steward also tells you what he's looking after: how hot your CPU and GPU are right now, and that he can
+check a file for viruses when you ask. He says it out loud the first time, and after that it's a short note in his window.
+He only mentions what works on your computer.
+
 Change it by saying or typing:
 
 - "remind me to take a break every 2 hours" (anything from 5 minutes to 12 hours)
@@ -213,6 +217,8 @@ or Gemini if Groq can't answer, or Claude (Haiku, a fraction of a cent) as a las
 Like everything else you send to free AI services, don't show him anything private.
 
 ## Checking a file for viruses
+
+Steward checks when you ask; he doesn't scan by himself in the background. Your antivirus already does that.
 
 1. Click the file once in File Explorer, so it's selected. (Or skip this: he then takes your newest download.)
 2. Ask "is this file safe?". You can also say a name or a folder: "check setup.exe for viruses", "scan my Downloads folder".
