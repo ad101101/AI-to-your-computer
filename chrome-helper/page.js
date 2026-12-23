@@ -74,7 +74,14 @@ globalThis.__steward ??= (() => {
   const isButton = (el) => el.tagName === "BUTTON" || (el.tagName === "INPUT" && ["submit", "button", "image"].includes(el.type))
     || ["button", "option", "combobox", "listbox"].includes(el.getAttribute("role"));
   const off = (el) => el.disabled || el.readOnly || el.getAttribute("aria-disabled") === "true" || el.getAttribute("aria-readonly") === "true";
-  const text = (el) => "value" in el && el.tagName !== "BUTTON" ? el.value : el.innerText;
+  const isSlate = (el) => el.hasAttribute("data-slate-editor"); // the kind of box Twitch's chat uses
+  function text(el) {
+    if ("value" in el && el.tagName !== "BUTTON") return el.value;
+    let t = el.innerText || "";
+    // An empty box of this kind holds its grey hint and an invisible character: neither is your writing.
+    for (const hint of isSlate(el) ? el.querySelectorAll("[data-slate-placeholder]") : []) t = t.replace(hint.innerText, "");
+    return t.replace(/[\u200b\ufeff]/g, "");
+  }
   const ticked = (el) => "checked" in el ? el.checked : el.getAttribute("aria-checked") === "true";
   const get = (n) => { const el = found.get(n); return el?.isConnected ? el : null; };
 
@@ -89,7 +96,8 @@ globalThis.__steward ??= (() => {
       if (off(el) || !visible(el)) continue;
       if (k) {
         if (isPrivate(el)) { skipped++; continue; }
-        const f = { ref: next, kind: k, label: label(el), group: k === "radio" || k === "checkbox" ? group(el) : "" };
+        const f = { ref: next, kind: k, label: label(el), group: k === "radio" || k === "checkbox" ? group(el) : "",
+          mark: el.getAttribute("data-a-target") || "" };
         if (k === "radio" || k === "checkbox") f.ticked = ticked(el);
         else if (k === "choice") f.options = [...el.options].slice(0, 25).map((o) => tidy(o.text, 40));
         else f.has_text = !!text(el).trim();
@@ -99,7 +107,7 @@ globalThis.__steward ??= (() => {
         if (!l) continue;
         // Buttons beside a box matter most, e.g. Send rather than the site's menus.
         const near = !!el.closest("form,[role=dialog],dialog") || el.type === "submit" || el.getAttribute("role") === "option";
-        buttons.push({ ref: next, label: l, near });
+        buttons.push({ ref: next, label: l, near, mark: el.getAttribute("data-a-target") || "" });
       }
       found.set(next++, el);
     }
@@ -121,9 +129,9 @@ globalThis.__steward ??= (() => {
       s.removeAllRanges();
       s.addRange(range);
     }
-    await new Promise((r) => setTimeout(r, 60)); // some editors notice the selection a moment later
-    if (!box && value.includes("\n")) {
-      // Fancy editors (social media posts, chat apps) lose lines when typed at, but handle a paste well.
+    await new Promise((r) => setTimeout(r, !box && isSlate(el) ? 250 : 60)); // some editors notice the selection a moment later
+    if (!box && (value.includes("\n") || isSlate(el))) {
+      // Fancy editors (social media posts, chat apps) lose lines or miss words when typed at, but handle a paste well.
       const data = new DataTransfer();
       data.setData("text/plain", value);
       const handled = !el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));

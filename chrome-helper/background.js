@@ -36,7 +36,8 @@ async function talkToSteward() {
 }
 
 async function doJob(job) {
-  if (job.op === "scan") return scan();
+  if (job.op === "scan") return scan(job.tab);
+  if (job.op === "open") return open(job.url, job.like);
   const [r] = await chrome.scripting.executeScript({
     target: { tabId: job.tab, documentIds: [job.doc] },
     func: (op, args) => globalThis.__steward ? globalThis.__steward[op](...args) : { gone: true },
@@ -45,8 +46,22 @@ async function doJob(job) {
   return r.result;
 }
 
-async function scan() {
-  let [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+// Switch to a tab that's already on this page, or open the page in a new tab.
+async function open(url, like) {
+  const wanted = new RegExp(like, "i");
+  const tabs = (await chrome.tabs.query({ windowType: "normal" })).filter((t) => wanted.test(t.url || ""));
+  const [front] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  let tab = tabs.find((t) => t.id === front?.id)
+    || tabs.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))[0];
+  if (!tab && !url) return { none: true };
+  if (tab) await chrome.tabs.update(tab.id, { active: true });
+  else tab = await chrome.tabs.create({ url });
+  await chrome.windows.update(tab.windowId, { focused: true });
+  return { tab: tab.id, url: tab.url || url };
+}
+
+async function scan(id) { // the given tab, or else the one you're looking at
+  let tab = id ? await chrome.tabs.get(id) : (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
   if (!tab) return { error: "no Chrome tab is open" };
   for (let i = 0; i < 20 && tab.status !== "complete"; i++) {
     await sleep(400);

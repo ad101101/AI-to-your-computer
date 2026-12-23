@@ -82,11 +82,13 @@ ASKING = re.compile(
     r"will|would|should|has|have)(?:'s|s|'re|'d|'ll|n't)?\b"
     r"|^(?:open|launch|close|play|pause|search|find|look|show|tell|explain|give|make|create|write|read|"
     r"list|type|press|click|take|set|turn|mute|unmute|increase|decrease|delete|remove|move|copy|rename|"
-    r"go to|name (?:this|that)|google|visit|start|check|calculate|translate|describe|define|summarize|remind|help|call me|"
+    r"go (?:to|in|into|on|onto)|name (?:this|that)|google|visit|start|check|calculate|translate|describe|define|summarize|remind|help|call me|"
     r"fill|compose|draft|reply|send|email|put|enter)\b")
-ON_A_SITE = re.compile(r"^(?:in|on|inside) (?:the |this |that |my )?(?:google|chrome|youtube|maps|amazon|spotify|reddit|netflix|"
+# "say hello in xqc's chat", "message the Twitch chat that I'm late".
+IN_CHAT = re.compile(r"^(?:say|tell|message|write|chat)\b.*\b(?:twitch|chat)\b")
+ON_A_SITE = re.compile(r"^(?:in|on|inside) (?:the |this |that |my )?(?:google|chrome|youtube|maps|amazon|spotify|reddit|netflix|twitch|"
                        r"page|website|site|screen|tab|window|app)\b.*\b(?:go|open|click|press|search|find|look|type|scroll|play|pick|"
-                       r"choose|show|select|close|write)\b")
+                       r"choose|show|select|close|write|say|send|message)\b")
 NEED_NAME = re.compile(r"\b(?:only|just) (?:answer|listen|respond|reply|react)\b.*\b(?:name|to|say)$"
                        r"|\bwait for your name\b")
 NO_NAME = re.compile(r"\b(?:don't|do not|dont) (?:need|have) (?:to say )?your name\b"
@@ -110,7 +112,7 @@ def sounds_meant_for_me(heard: str) -> bool:
         return False  # that's somebody talking, not a question
     if MOVE_IT.match(text):
         return True  # "on this browser behind you"
-    if words >= 4 and ON_A_SITE.match(text):
+    if words >= 4 and (ON_A_SITE.match(text) or IN_CHAT.match(text)):
         return True  # "on this Google Maps, go to the search box"
     return (words >= 2 and bool(ASKING.match(text))) or (words >= 3 and heard.rstrip().endswith("?"))
 
