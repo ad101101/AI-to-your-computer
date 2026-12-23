@@ -897,6 +897,7 @@ def make_window_class():
                 left = max(0, math.ceil(timer["ends"] - time.time()))
                 clock = f"{left // 3600}:{left % 3600 // 60:02}:{left % 60:02}" if left >= 3600 else f"{left // 60}:{left % 60:02}"
                 texts.append(clock + (f"  {timer['label']}" if timer.get("label") else ""))
+            self.title(f"{texts[0]} - Steward" if texts else "Steward")
             if texts:
                 self.clocks.configure(text="\n".join(texts), font=self.font(24 if len(texts) == 1 else 17, "bold"))
                 self.clocks.pack(after=self.status, pady=(0, self.s(8)))

@@ -27,6 +27,8 @@ _later = []  # typed during a job, but not about that job
 _question = 0  # number of the question on the screen now, 0 = none
 _questions = 0
 _level_sent = 0.0
+_timers_shown = []
+now = ""  # what he's doing, see status()
 
 
 def send(kind: str, **data):
@@ -35,9 +37,21 @@ def send(kind: str, **data):
         sys.stdout.flush()
 
 
-def status(now: str):
+def status(doing: str):
     """Tell the window what he's doing: "listening", "thinking" or "speaking"."""
-    send("status", now=now)
+    global now
+    now = doing
+    send("status", now=doing)
+
+
+def show_timers():
+    """Pass the running timers to the window when they change. timers.py calls this a few times a second."""
+    global _timers_shown
+    import timers
+    running = [{"label": t["label"], "ends": t["ends"]} for t in timers.snapshot()]
+    if running != _timers_shown:
+        _timers_shown = running
+        send("timers", running=running)
 
 
 def level(value: float):
