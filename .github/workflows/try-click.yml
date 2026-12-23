@@ -10,5 +10,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
       - run: pip install pyautogui pynput pillow psutil anthropic numpy
-      - run: python .github/workflows/try_click.py
+      - run: python .github/workflows/try_app.py
+        env: {PYTHONPATH: ., PYTHONUTF8: "1"}
+      - if: always()
+        run: python .github/workflows/try_click.py
         env: {PYTHONPATH: ., PYTHONUTF8: "1"}
