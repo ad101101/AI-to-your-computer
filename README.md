@@ -99,6 +99,8 @@ Things to try: "open Notepad", "search the web for weather in London", "set the 
 
 Just ask: "What's 3 plus 3?" or "Open Spotify". You don't have to say "Steward" first. Without his name he only reacts to things that sound like a question or a request.
 
+If he hears something but isn't sure it was for him, he tells you out loud, at most once every 30 seconds. To have him only write it in the window, set `SAY_WHEN_SKIPPED = False` in `config.py`.
+
 **TV or other people setting him off?** Say "Steward, only answer to your name". To go back, say "Steward, answer without your name". He remembers your choice.
 
 Say "goodbye Steward" to quit.
