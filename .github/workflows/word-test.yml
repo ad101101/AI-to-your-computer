@@ -25,6 +25,11 @@ jobs:
             <Display Level="None" AcceptEULA="TRUE" />
           </Configuration>
           '@ | Set-Content c.xml
+          foreach ($k in 'Common\General','FirstRun','Registration','Common\Licensing') { New-Item "HKCU:\Software\Microsoft\Office\16.0\$k" -Force | Out-Null }
+          Set-ItemProperty HKCU:\Software\Microsoft\Office\16.0\Common\General ShownFirstRunOptin 1 -Type DWord
+          Set-ItemProperty HKCU:\Software\Microsoft\Office\16.0\FirstRun BootedRTM 1 -Type DWord
+          Set-ItemProperty HKCU:\Software\Microsoft\Office\16.0\FirstRun disablemovie 1 -Type DWord
+          Set-ItemProperty HKCU:\Software\Microsoft\Office\16.0\Registration AcceptAllEulas 1 -Type DWord
           Start-Process .\setup.exe -ArgumentList '/configure','c.xml' -Wait
           Test-Path "C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE"
       - shell: pwsh
@@ -35,4 +40,4 @@ jobs:
           python word_test_temp.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: shots, path: "*.png", if-no-files-found: ignore}
+        with: {name: shots, path: "[fso]*.png", if-no-files-found: ignore}

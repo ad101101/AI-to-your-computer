@@ -9,6 +9,15 @@ def job(changes, **more):
     return r
 print("closed:", job([]))
 app = wc.DispatchEx("Word.Application"); app.Visible = True; app.DisplayAlerts = 0
+import win32process, pywintypes
+def clear_boxes():
+    for _ in range(40):
+        def show(h, _):
+            if win32gui.IsWindowVisible(h) and win32gui.GetClassName(h) in ("NUIDialog", "#32770"):
+                print("box:", win32gui.GetClassName(h), win32gui.GetWindowText(h)); win32gui.PostMessage(h, 0x10, 0, 0)
+        win32gui.EnumWindows(show, None)
+        time.sleep(0.5)
+time.sleep(6); ImageGrab.grab().save("first.png"); __import__("threading").Thread(target=clear_boxes, daemon=True).start(); time.sleep(8)
 doc = app.Documents.Add()
 doc.Content.Text = "\r".join(["___Yo estaba en el centro comercial.______ (¿Dónde?)", "____Mis amigos estaron conmigo______", "Link: here is estaron again", "", "Last one"])
 doc.Hyperlinks.Add(doc.Range(doc.Paragraphs(3).Range.Start, doc.Paragraphs(3).Range.Start+4), "https://example.com/a/long/address")
@@ -48,7 +57,7 @@ big.Protect(3); job([{"p":1,"old":"Line","new":"X"}]); big.Unprotect()
 app.Quit(0); note.kill()
 # Word that never lost focus, so it isn't in the list of running programs: the window way
 exe = r"C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE"
-subprocess.Popen([exe, "/q", path]); time.sleep(15); ImageGrab.grab().save("own.png")
+subprocess.Popen([exe, "/q", path]); time.sleep(10); clear_boxes(); ImageGrab.grab().save("own.png")
 r = subprocess.run(["powershell","-NoProfile","-Command","try{[void][Runtime.InteropServices.Marshal]::GetActiveObject('Word.Application');'listed'}catch{'not listed'}"],capture_output=True,text=True); print(r.stdout)
 job([{"p":2,"old":"conmigo","new":"contigo"}])
 src = open("word_edit.ps1").read(); open("word_edit.ps1","w").write(src.replace("GetActiveObject('Word.Application')","GetActiveObject('Nope.Nope')"))

@@ -84,11 +84,16 @@ try {
     $job = [Console]::In.ReadToEnd() | ConvertFrom-Json
     $word = $null
     try { $word = [Runtime.InteropServices.Marshal]::GetActiveObject('Word.Application') } catch { }
-    if ($null -eq $word -or $word.Documents.Count -eq 0) {
+    $empty = $false
+    if ($null -ne $word) { try { $empty = $word.Documents.Count -eq 0 } catch { } }
+    if ($null -eq $word -or $empty) {
         $other = Get-WordFromWindow
         if ($null -ne $other) { $word = $other }
     }
     if ($null -eq $word) { Answer @{ problem = 'closed' } }
+    for ($try = 1; $try -le 8; $try++) {  # Word can be busy for a moment, so give it a few seconds
+        try { [void]$word.Documents.Count; break } catch { Start-Sleep -Milliseconds 400 }
+    }
     if ($word.Documents.Count -eq 0) {
         if ($word.ProtectedViewWindows.Count -gt 0) { Answer @{ problem = 'protected' } }
         Answer @{ problem = 'no document' }
@@ -114,14 +119,18 @@ try {
         # They come last one first, so a change never moves the ones still to do.
         foreach ($change in $job.changes) {
             if (Test-Path -LiteralPath $job.stop) { break }
-            $place = Find-Place $doc $change
-            if ($null -eq $place) { continue }
-            if ($null -ne $change.new -and $change.new -cne $change.old) { $place.Text = [string]$change.new }
-            if ($null -ne $change.highlight) { $place.HighlightColorIndex = [int]$change.highlight }
-            if ($null -ne $change.bold) { $place.Font.Bold = [int]$change.bold }
-            if ($null -ne $change.italic) { $place.Font.Italic = [int]$change.italic }
-            if ($null -ne $change.underline) { $place.Font.Underline = [int]$change.underline }
-            [void]$done.Add([int]$change.id)
+            try {
+                $place = Find-Place $doc $change
+                if ($null -eq $place) { continue }
+                if ($null -ne $change.new -and $change.new -cne $change.old) { $place.Text = [string]$change.new }
+                if ($null -ne $change.highlight) { $place.HighlightColorIndex = [int]$change.highlight }
+                if ($null -ne $change.bold) { $place.Font.Bold = [int]$change.bold }
+                if ($null -ne $change.italic) { $place.Font.Italic = [int]$change.italic }
+                if ($null -ne $change.underline) { $place.Font.Underline = [int]$change.underline }
+                [void]$done.Add([int]$change.id)
+            } catch {
+                if ($done.Count -eq 0) { throw }  # nothing worked yet: say why. Otherwise report what was done
+            }
         }
     } finally {
         $word.UndoRecord.EndCustomRecord()
