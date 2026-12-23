@@ -29,4 +29,4 @@ with screen._out_of_the_picture(): screen.grab().save("uitest/full_left_out.png"
 window_link.send("mini"); time.sleep(1.5); n[0]=1
 print("RESULT2",screen.use_screen("test"))
 time.sleep(1); window_link.send("shot",name="after_mini"); time.sleep(1.2)
-print("SAID",said); window_link.send("finish"); time.sleep(2)
+print("SAID",said); window_link.send("back"); time.sleep(1); window_link.send("finish"); time.sleep(2)

@@ -1107,6 +1107,7 @@ def make_window_class():
             self.minsize(self.s(380), self.s(520))
             self.geometry(before["place"])
             if before["was"] == "iconic":
+                self.update_idletasks()  # get its size back first
                 self.iconify()
 
         def show_work(self, text):
