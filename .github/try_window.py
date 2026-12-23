@@ -39,6 +39,11 @@ def windows():
         return True
     u.EnumWindows(f, 0); return out
 def procs():
+    for _ in range(5):
+        try: return procs_once()
+        except OSError as e: print('psutil', e); time.sleep(1)
+    return []
+def procs_once():
     import psutil
     r = []
     for p in psutil.process_iter(["pid", "name", "cmdline"]):
@@ -94,6 +99,7 @@ if "fresh" in sys.argv:
         kill(); print(subprocess.run(["open", str(pathlib.Path.home() / "Desktop/Steward.app")], capture_output=True))
     print("shortcut started", ready(d / "app", 60)); shot("shortcut"); print(windows(), procs()); kill()
 else:
+    import atexit; atexit.register(kill)
     s = http.server.ThreadingHTTPServer(("127.0.0.1", 8099), functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT / "docs/download")))
     threading.Thread(target=s.serve_forever, daemon=True).start()
     d = prepare(old, "old"); c = d / "app/config.py"
