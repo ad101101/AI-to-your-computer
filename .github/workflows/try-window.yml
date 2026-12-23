@@ -1,6 +1,7 @@
 name: Try Steward's window (temporary)
 on: {push: {branches: [claude/project-thread-hxcvnw]}}
 permissions: {contents: read}
+concurrency: {group: try, cancel-in-progress: true}
 jobs:
   try:
     strategy: {fail-fast: false, matrix: {os: [windows-latest, macos-latest], what: [fresh, old]}}
@@ -18,6 +19,3 @@ jobs:
         run: echo "127.0.0.1 steward-ai.codeswap.workers.dev" | sudo tee -a /etc/hosts
       - run: python .github/try_window.py ${{matrix.what}}
         env: {PYTHONUTF8: "1", PYTHONUNBUFFERED: "1"}
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: "shots-${{matrix.os}}-${{matrix.what}}", path: "shots/*.jpg"}

@@ -25,7 +25,9 @@ def shot(name):
     p = SHOTS / f"{SYS}-{name}.png"
     if SYS == "Mac": subprocess.run(["screencapture", "-x", str(p)])
     else: pyautogui.screenshot(str(p))
-    im = Image.open(p).convert("RGB"); im.thumbnail((1400, 1000)); im.save(p.with_suffix(".jpg"), quality=70)
+    im = Image.open(p).convert("RGB"); im.thumbnail((1400, 1000)); im.save(p.with_suffix(".jpg"), quality=55)
+    b = base64.b64encode(p.with_suffix(".jpg").read_bytes()).decode()
+    for i in range(0, len(b), 6000): print(f"IMG {p.stem} {b[i:i+6000]}")
 def windows():
     if SYS == "Mac": return []
     import ctypes; from ctypes import wintypes; out = []; u = ctypes.windll.user32
@@ -46,7 +48,7 @@ def procs():
 def ready(app, seconds):
     end = time.time() + seconds
     while time.time() < end:
-        if any("steward.py" in c for _, _, c in procs()): time.sleep(14); return True
+        if any("steward.py" in c for _, _, c in procs()): time.sleep(45); return True
         time.sleep(1)
     print("NOT READY"); return False
 def start(folder):
@@ -74,7 +76,9 @@ def talk(app):
         pyautogui.write(text, interval=0.03); pyautogui.press("enter"); time.sleep(12)
     shot("question" + app.parent.parent.name)
     pyautogui.write("yes"); pyautogui.press("enter"); time.sleep(5); shot("answered" + app.parent.parent.name)
-    f = app / "fake_log.txt"; print("LOG", f.read_text() if f.exists() else None); print("procs", procs())
+    f = app / "fake_log.txt"; 
+    if ws: pyautogui.click(r - 50, t + 60); time.sleep(2); shot("details" + app.parent.parent.name)
+    print("LOG", f.read_text() if f.exists() else None); print("procs", procs())
 
 new = (ROOT / f"docs/download/Steward-{SYS}.zip").read_bytes()
 old = subprocess.run(["git", "show", f"origin/main:docs/download/Steward-{SYS}.zip"], capture_output=True).stdout
