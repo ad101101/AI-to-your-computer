@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start Steward on Mac or Linux. The first run sets everything up (a few minutes).
+# Start Steward on Mac or Linux. The first run sets everything up (a minute or two).
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$0")" || exit 1
 [ -f app/steward.py ] && cd app
@@ -20,7 +20,7 @@ fi
 if [ $# -eq 0 ] && "$PY" app.py --launch; then exit 0; fi
 
 if [ ! -x .venv/bin/python ]; then
-  echo "First run: getting Steward ready. This takes a few minutes, once."
+  echo "First run: getting Steward ready. This takes a minute or two, once."
   "$PY" -m venv .venv || { echo "Could not create the Python environment."; read -r -p "Press Enter to close." _; exit 1; }
 fi
 # shellcheck disable=SC1091
@@ -32,8 +32,8 @@ if [ ! -f .venv/steward-installed.txt ]; then
   if [ "$(uname)" = "Linux" ]; then
     echo "Linux: if sound fails, also run: sudo apt install espeak-ng libportaudio2"
   fi
-  echo "Downloading and installing the parts Steward needs. This can take a few minutes..."
-  python -m pip install --upgrade pip && python install_deps.py \
+  echo "Downloading and installing the parts Steward needs. This can take a minute or two..."
+  python install_deps.py \
     || { echo "Setup failed. Scroll up for the error, or delete the .venv folder and try again."; read -r -p "Press Enter to close." _; exit 1; }
   echo done > .venv/steward-installed.txt
 fi

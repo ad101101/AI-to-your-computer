@@ -14,6 +14,7 @@ import os
 import platform
 import queue
 import re
+import signal
 import socket
 import struct
 import subprocess
@@ -110,7 +111,7 @@ class Behind(threading.Thread):
 
     def do(self, *args, each_line=lambda line: None) -> int:
         """Run something to the end and put what it prints in the log."""
-        proc = self.start_program(args, stdin=subprocess.DEVNULL)
+        proc = self.start_program(args, stdin=subprocess.DEVNULL, start_new_session=not WINDOWS)  # see stop()
         for line in proc.stdout:
             if line.strip():
                 self.tell("log", text=line.rstrip())
@@ -155,16 +156,10 @@ class Behind(threading.Thread):
                 raise RuntimeError("Python couldn't make the .venv folder")
         if not INSTALLED.exists():
             self.tell("step", text="Downloading the parts I need")
-            def install_line(line):
-                m = re.match(r"(?:Collecting|Downloading) ([A-Za-z0-9_.]+?)(?:-\d|[\s<>=~!\[(]|$)", line)
-                if m:
-                    self.tell("step", text=f"Downloading the parts I need: {m.group(1)}")
-                elif line.startswith("Installing collected"):
-                    self.tell("step", text="Installing the parts")
-            self.do(VENV_PYTHON, "-m", "pip", "install", "--upgrade", "pip", "--disable-pip-version-check")
-            if self.do(VENV_PYTHON, "install_deps.py", each_line=install_line) != 0:
+            if self.do(VENV_PYTHON, "install_deps.py", each_line=self.install_line()) != 0:
                 raise RuntimeError("some parts couldn't be installed. Is the internet working?")
             INSTALLED.write_text("done\n")
+        self.tell("step", text="Nearly there")
         self.do(VENV_PYTHON, "make_shortcut.py", "--first-run")
 
         if not has_key("groq"):
@@ -172,6 +167,30 @@ class Behind(threading.Thread):
             if not others or not GROQ_SKIPPED.exists():
                 self.tell("need_key", can_skip=others)
                 self.key_ready.wait()
+
+    def install_line(self):
+        """Makes a function that turns each line install_deps.py prints into progress for the window."""
+        sizes, done = {}, set()  # uv's big downloads in MB, and the ones that are in
+
+        def line_printed(line):
+            if m := re.match(r"Downloading (\S+) \(([\d.]+)([KMG])iB\)", line):  # uv
+                sizes[m[1]] = float(m[2]) * {"K": 1 / 1024, "M": 1, "G": 1024}[m[3]]
+            elif (m := re.match(r"Downloaded (\S+)", line)) and m[1] in sizes:  # uv
+                done.add(m[1])
+            elif line.startswith("Prepared "):  # uv
+                self.tell("step", text="Installing the parts", part=1.0)
+                return
+            elif m := re.match(r"Installing collected packages: (.+)", line):  # pip, if uv didn't work
+                self.tell("step", text=f"Installing {m[1].count(',') + 1} parts. This can take a few minutes")
+                return
+            elif m := re.match(r"Collecting ([\w.-]+)", line):  # pip
+                self.tell("step", text=f"Downloading the parts I need: {m[1]}")
+                return
+            else:
+                return
+            total, got = sum(sizes.values()), sum(sizes[name] for name in done)
+            self.tell("step", text=f"Downloading the parts I need: {got:.0f} of {total:.0f} MB", part=got / total)
+        return line_printed
 
     def run_steward(self):
         self.tell("step", text="Waking up")
@@ -206,12 +225,21 @@ class Behind(threading.Thread):
         with self.lock:
             self.closing = True
             proc = self.proc
-        if proc and proc.poll() is None:
-            self.send("quit")
-            try:
-                proc.wait(timeout=1.5 if proc.stdin else 0)
-            except subprocess.TimeoutExpired:
-                proc.terminate()
+        if not proc or proc.poll() is not None:
+            return
+        if not proc.stdin:
+            # Still installing. Its helpers must stop too, or they'd get in the way of the next start.
+            if WINDOWS:
+                subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+            else:
+                os.killpg(proc.pid, signal.SIGTERM)
+            return
+        self.send("quit")
+        try:
+            proc.wait(timeout=1.5)
+        except subprocess.TimeoutExpired:
+            proc.terminate()  # not its helpers: those can be apps he opened for you
 
 
 def watch_hotkey(pressed):
@@ -626,6 +654,7 @@ def make_window_class():
             self.crest.pack()
             self.status = self.label(talk, "", 15, SOFT, wraplength=s(400))
             self.status.pack(pady=(0, s(8)))
+            self.bar = tk.Canvas(talk, bg=BG, highlightthickness=0, width=s(240), height=s(10))  # while downloading
             self.clocks = self.label(talk, "", 24, CREAM, "bold", wraplength=s(420))  # only there while a timer runs
 
             under = tk.Frame(talk, bg=BG)
@@ -867,7 +896,12 @@ def make_window_class():
             text, self.crest.colour, self.crest.busy = looks["question" if self.question and self.now != "speaking" else self.now]
             if self.now == "listening" and not self.has_mic and not self.question:
                 text = "Type to me below."
-            self.status.configure(text=self.step_text if self.now == "starting" else text)
+            if self.now == "starting":
+                text, took = self.step_text, int(time.time() - self.started)
+                if took >= 10 and self.current_page == "talk":  # so you can see he isn't stuck
+                    text += f"\n{took // 60}:{took % 60:02} so far"
+            self.status.configure(text=text)
+            self.show_bar(self.step_part if self.now == "starting" else None)
             if self.has_mic:
                 self.mic_button.set("Mic on" if self.mic else "Mic off", enabled=self.ready)
             else:
@@ -879,17 +913,39 @@ def make_window_class():
             if self.brain_button.enabled != can_change:
                 self.brain_button.set("Brain", enabled=can_change)
 
-        step_text = "Starting"
+        step_text, step_part, started, second_job = "Starting", None, time.time(), None
 
-        def on_step(self, text):
-            self.now, self.step_text = "starting", text + "..."
+        def on_step(self, text, part=None):
+            """part is how much of this step is done, from 0 to 1. None when there's no telling."""
+            if self.now != "starting" or self.step_text == "Starting":
+                self.started = time.time()
+            self.now, self.step_text, self.step_part = "starting", text + "...", part
             self.show_status()
+            if not self.second_job:
+                self.second_job = self.after(1000, self.each_second)
+
+        def each_second(self):
+            self.second_job = None
+            if self.now == "starting":
+                self.show_status()
+                self.second_job = self.after(1000, self.each_second)
+
+        def show_bar(self, part):
+            if part is None:
+                self.bar.pack_forget()
+                return
+            self.bar.delete("all")
+            width, y, thick = self.s(240), self.s(5), self.s(6)
+            for end, colour in ((1, LINE), (part, CREAM)):
+                if end > 0:
+                    self.bar.create_line(y, y, y + (width - 2 * y) * end, y, fill=colour, width=thick, capstyle="round")
+            self.bar.pack(after=self.status, pady=(0, self.s(8)))
 
         def on_first_time(self):
-            self.chat.add("note", "First start: I'm getting my parts from the internet. This takes a few minutes, just once.")
+            self.chat.add("note", "First start: I'm getting my parts from the internet. It usually takes a minute or two, just once.")
 
         def on_need_key(self, can_skip):
-            self.now, self.step_text = "starting", "Waiting for a key"
+            self.now, self.step_text, self.step_part = "starting", "Waiting for a key", None
             self.show_status()
             self.brain = "groq"
             self.open_brain(can_skip)
@@ -987,9 +1043,9 @@ def make_window_class():
                 self.chat.add("note", line.removeprefix("[ears] "))
             elif line.startswith(("[ears] Noted:", "[ears] The microphone was silent", "[tip] No need")):
                 self.chat.add("note", line.split("] ", 1)[1])
-            elif line.startswith("[ears] Loading Whisper"):
+            elif line.startswith("[ears] Loading Whisper") and not self.ready:
                 self.on_step("Getting my ears ready. The first time takes a few minutes")
-            elif line.startswith("[ears] Measuring"):
+            elif line.startswith("[ears] Measuring") and not self.ready:
                 self.on_step("Listening to the room. Please stay quiet for a second")
 
         def on_failed(self, text):

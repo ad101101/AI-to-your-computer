@@ -57,7 +57,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 
 1. Install Python 3.10 or newer from python.org (Windows: tick "Add Python to PATH").
 2. Double-click **Start Steward (Windows).bat**, or **Start Steward (Mac).command** on a Mac (first time: right-click, Open). On Linux run `./start-steward.sh`. Steward's own window opens, and does the rest.
-3. The first run installs everything (a few minutes) and asks you to pick a brain, once:
+3. The first run installs everything (a minute or two) and asks you to pick a brain, once:
    - **1 = Groq (free with an account, fastest).** It opens [console.groq.com/keys](https://console.groq.com/keys): sign in (Continue with Google is easiest), click *Create API Key*, name it, Submit, Copy, and paste it in the box. Saved in `groq_key.txt`. If you also have a Gemini key, Gemini is the automatic backup when Groq is busy.
    - **2 = Google Gemini (free).** It opens [aistudio.google.com/apikey](https://aistudio.google.com/apikey): sign in with Google, click *Create API key*, paste it in. Saved in `gemini_key.txt`.
    - **3 = Claude (paid, smartest).** Paste a key from console.anthropic.com. Saved in `api_key.txt`.
