@@ -1,8 +1,8 @@
 """
 CPU temperature on Windows.
 
-Windows doesn't share the CPU temperature by itself. The first time you ask, Steward sets up a small
-reader (cpu_setup.ps1 does the work). Windows shows its own "allow changes?" box once, and you click Yes.
+Windows doesn't share the CPU temperature by itself. When Steward first starts, he sets up a small
+reader for his heat warnings (cpu_setup.ps1 does the work). Windows shows its own "allow changes?" box once, and you click Yes.
 After that, each check runs the reader for a second or two and nothing stays open in between. Steward checks when
 you ask, and every two minutes for his heat warnings (see suggestions.py).
 """
@@ -28,6 +28,7 @@ say = print
 
 
 _one_at_a_time = threading.Lock()  # you can ask while a heat check is running
+_setting_up = threading.Lock()  # and while he's still setting the reader up
 
 
 class NotSetUp(Exception):
@@ -36,6 +37,14 @@ class NotSetUp(Exception):
 
 class Problem(Exception):
     """Something to tell the user, in plain words."""
+
+
+class Declined(Problem):
+    """The user clicked No on the Windows box."""
+
+
+class TryLater(Problem):
+    """The user said Yes, but the setup didn't work this time (no internet, for example)."""
 
 
 def _last_reading():
@@ -114,7 +123,7 @@ def _run_as_admin(program, arguments):
     if not shell32.ShellExecuteExW(ctypes.byref(info)):
         error = ctypes.get_last_error()
         if error == 1223:  # they clicked No
-            raise Problem("The user clicked No on the Windows box, so nothing was installed. "
+            raise Declined("The user clicked No on the Windows box, so nothing was installed. "
                           "Don't try again unless they ask.")
         raise Problem(f"Windows wouldn't start the setup (error {error}).")
     try:
@@ -123,7 +132,7 @@ def _run_as_admin(program, arguments):
             if safety.PANIC.is_set():
                 raise Problem("Stopped waiting. The setup may still finish in the background.")
             if time.monotonic() > end:
-                raise Problem("The setup is taking very long. Check the internet connection, then ask again later.")
+                raise TryLater("The setup is taking very long. Check the internet connection, then ask again later.")
         code = wintypes.DWORD()
         kernel32.GetExitCodeProcess(info.hProcess, ctypes.byref(code))
         return code.value
@@ -145,17 +154,30 @@ def _setup_arguments():
     return f'-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "{command}"'
 
 
-def set_up():
+def set_up_for_warnings(explain) -> bool:
+    """Install the reader for the heat warnings, unless it's there already. Returns True if it was installed now.
+    explain(text) tells the user what's coming before the Windows box appears."""
+    with _setting_up:
+        try:
+            read()
+            return False
+        except NotSetUp:
+            pass
+        set_up(explain, "So that I can warn you if your CPU gets too hot, I need to set up a small temperature reader. "
+                        "It's free. Windows will ask for permission, just this once: please click Yes, or No if you'd "
+                        "rather not. If you don't see it, look for a shield icon on the taskbar.")
+        return True
+
+
+def set_up(explain, why):
     """Install the reader. Raises Problem if it didn't work."""
-    say("I need to set up a small temperature reader first, sir. It's free, and only needed once. "
-        "Windows will ask for permission: please click Yes. If you don't see it, look for a shield icon on the taskbar. "
-        "Then give me about a minute.")
+    explain(why)
     code = _run_as_admin(_SYSTEM32 / "WindowsPowerShell" / "v1.0" / "powershell.exe", _setup_arguments())
     if code == 0:
         return
     if code == 10:
         raise Problem("The reader is installed, but Windows needs a restart before it works. "
-                      "Restart the computer, then ask again.")
+                      "Please restart the computer when it suits you.")
     if code == 5:
         raise Problem("This Windows account isn't an administrator, so the temperature can't be read from it. "
                       "It works from an administrator account.")
@@ -163,7 +185,7 @@ def set_up():
         why = (FOLDER / "problem.txt").read_text(encoding="utf-8-sig").strip()
     except OSError:
         why = f"code {code}"
-    raise Problem(f"The temperature reader couldn't be set up: {why} Ask again to retry.")
+    raise TryLater(f"The temperature reader couldn't be set up: {why} Ask again to retry.")
 
 
 def temperatures():
@@ -172,7 +194,13 @@ def temperatures():
         return read()
     except NotSetUp:
         pass
-    set_up()
+    with _setting_up:
+        try:
+            return read()  # it may have been set up while we waited
+        except NotSetUp:
+            set_up(say, "I need to set up a small temperature reader first, sir. It's free, and only needed once. "
+                        "Windows will ask for permission: please click Yes. If you don't see it, look for a shield icon on "
+                        "the taskbar. Then give me about a minute.")
     try:
         return read()
     except NotSetUp:

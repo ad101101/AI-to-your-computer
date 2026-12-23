@@ -146,7 +146,8 @@ Steward speaks up by himself, with a chime, when:
 - **You've been at the computer for 1 hour.** He suggests a break, and again after every further hour. Leaving the mouse
   and keyboard alone for 5 minutes counts as a break, unless a video or game is keeping the screen awake.
 - **Your CPU reaches 90 °C or your GPU reaches 85 °C** and stays there, so short peaks don't count. He repeats it at most
-  every 30 minutes. On Windows, ask "how hot is my CPU?" once first, because that sets up the CPU reading.
+  every 30 minutes. On Windows he sets up the CPU reading by himself when he
+  starts: click **Yes** when Windows asks. If you click No, he won't ask again, and only warns about the GPU.
 - **Your laptop battery is at 15% or less** and not charging, or **your disk has less than 5 GB free**.
 
 Change it by saying or typing:
@@ -268,11 +269,13 @@ chat?* Say yes and it's sent from your account. Say no and it stays in the box, 
 
 ## CPU temperature
 
-"How busy is my CPU?" and "How hot is my CPU?" both just work. On Windows, the first time you ask how hot it is:
+"How busy is my CPU?" and "How hot is my CPU?" both just work. On Windows, the first time Steward starts:
 
-1. Steward says he needs to set up a small temperature reader.
+1. He says he needs to set up a small temperature reader, so he can warn you when the CPU gets too hot.
 2. Windows asks "Do you want to allow this app to make changes?" (it says **Windows PowerShell**). Click **Yes**.
-3. Wait about a minute, and he tells you the temperature.
+3. About a minute later he says it's ready.
+
+If you click No, he doesn't ask again at the next start. Changed your mind? Ask "how hot is my CPU?" and click Yes.
 
 After that he answers in a few seconds, and nothing stays open in between.
 He also checks every two minutes from then on, so he can warn you when it's too hot (see "Break reminders and warnings").
