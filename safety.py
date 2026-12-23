@@ -86,6 +86,10 @@ def _already_approved(question: str, kind: str, name: str) -> bool:
             if kind in risks(old) and any(
                     re.search(rf"(?<!\w){re.escape(n.lower())}(?!\w)", old.lower()) for n in (name, stem)):
                 return True
+        elif kind == "chat":
+            # name is "channel, new line, message": a yes to one message is never a yes to another.
+            if all(part.lower() in old.lower() for part in name.split("\n")):
+                return True
         elif risks(question) and risks(question) <= risks(old) and _details(question) <= _details(old):
             return True
     return False

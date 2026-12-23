@@ -171,6 +171,23 @@ Say "send it" and he reads back who it's to and asks once before pressing the bu
   The rest of the page, and what's already written in the boxes, doesn't.
 - It can't work in Google Docs or on Chrome's own settings pages. In Google Docs, click the page and say "type ...".
 
+## Sending Twitch chat messages
+
+Steward can send a message in a Twitch chat for you. It uses the same Chrome helper as above, so set that up first, and
+sign in to Twitch in Chrome. Then say:
+
+- "Go on Twitch and say good luck in xqc's chat"
+- "Send hello everyone in this Twitch chat" (when a channel is already open in Chrome)
+
+He opens the channel, types the message where you can see it, and asks once: *Shall I send "good luck" in xqc's Twitch
+chat?* Say yes and it's sent from your account. Say no and it stays in the box, unsent.
+
+- The first time in a channel, Twitch may show its chat rules. Read them, click **Okay, Got It**, and ask Steward again.
+- If he mishears a channel's name, type the request in his window instead.
+- He only chats when you ask. He doesn't read the chat or answer viewers by himself.
+- He won't send Twitch commands, such as /ban or /raid.
+- Some chats only let followers or subscribers write, or want you to accept their rules first. He tells you when a message didn't go.
+
 ## CPU temperature
 
 "How busy is my CPU?" and "How hot is my CPU?" both just work. On Windows, the first time you ask how hot it is:
