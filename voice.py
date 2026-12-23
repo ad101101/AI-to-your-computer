@@ -5,6 +5,7 @@ Groq key, with Whisper on your own computer as the backup. Speaking: edge-tts, w
 your system voice as the backup.
 """
 import collections
+import concurrent.futures
 import io
 import json
 import os
@@ -520,6 +521,11 @@ class Mouth:
 
     # ---- first choice: edge-tts ----
     def _edge_say(self, text: str):
+        self._play(*self._edge_sound(text))
+
+    @staticmethod
+    def _edge_sound(text: str):
+        """Turn text into sound: (samples, how many per second)."""
         import edge_tts
         import miniaudio
         import numpy as np
@@ -532,11 +538,10 @@ class Mouth:
         # 2. Turn the MP3 into raw sound samples.
         rate = 24000
         decoded = miniaudio.decode(mp3, output_format=miniaudio.SampleFormat.SIGNED16, nchannels=1, sample_rate=rate)
-        samples = np.frombuffer(decoded.samples, dtype=np.int16)
-        # 3. Play it, checking the panic stop every 50 ms.
-        self._play(samples, rate)
+        return np.frombuffer(decoded.samples, dtype=np.int16), rate
 
     def _play(self, samples, rate):
+        """Play it, checking the panic stop every 50 ms."""
         import numpy as np
         import sounddevice as sd
         sd.play(samples, rate)
@@ -606,6 +611,40 @@ class Mouth:
                     self._speak(text)
             finally:
                 window_link.status("thinking")
+
+    def read_out(self, texts: list, go_on):
+        """Read a long text out loud, piece by piece. go_on(i) is called after piece i, and says whether to carry on.
+        A panic stop or something typed ends it at once, in the middle of a piece; go_on isn't called for that one."""
+        maker = concurrent.futures.ThreadPoolExecutor(1)  # makes the next piece while this one plays, so there are no gaps
+        try:
+            ahead = None
+            for i, text in enumerate(texts):
+                with self.lock:  # only for one piece at a time, so a timer can have its say in between
+                    window_link.hush.clear()
+                    if safety.PANIC.is_set() or window_link.typed_waiting():
+                        return
+                    window_link.status("speaking")
+                    sound = None
+                    if self.edge_ok:
+                        ahead = ahead or maker.submit(self._edge_sound, text)
+                        while not ahead.done():
+                            if self._stopped():
+                                return
+                            time.sleep(0.02)
+                        sound = None if ahead.exception() else ahead.result()
+                    ahead = maker.submit(self._edge_sound, texts[i + 1]) if self.edge_ok and i + 1 < len(texts) else None
+                    if sound:
+                        self._play(*sound)
+                    else:
+                        self._speak(text)  # tries once more, then uses the system voice
+                    if self._stopped():
+                        return
+                time.sleep(0.05)
+                if not go_on(i):
+                    return
+        finally:
+            maker.shutdown(wait=False, cancel_futures=True)
+            window_link.status("thinking")
 
     def _speak(self, text: str):
         if self.edge_ok:

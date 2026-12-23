@@ -23,6 +23,7 @@ import cputemp
 import his_name
 import my_name
 import quick_click
+import reader
 import safety
 import screen
 import sites
@@ -147,8 +148,8 @@ def sounds_meant_for_me(heard: str) -> bool:
     if is_goodbye(text):
         return False  # a goodbye on the TV mustn't switch Steward off
     text = re.sub(r"^i(?:'d| would)? (?:want|need|like) you to ", "", LEAD_INS.sub("", text))
-    if timers.understand(text) or suggestions.understand(text):
-        return True  # "cancel the timer", "ten minute timer", "no more break reminders"
+    if timers.understand(text) or suggestions.understand(text) or reader.understand(text):
+        return True  # "cancel the timer", "ten minute timer", "no more break reminders", "carry on reading"
     words = len(text.split())
     if words > 40:
         return False  # that's somebody talking, not a question
@@ -186,6 +187,23 @@ def heard_while_working(heard: str):
     if cmd is None and not name_needed() and CORRECTION.match(plain) and 2 <= len(plain.split()) <= 25:
         return "tell", heard
     return None
+
+
+STOP_READING = re.compile(r"(?:(?:okay|ok|please|now|you can|thank you|thanks|that's|thats) )*"
+                          r"(?:stop reading|pause|enough|hold on|wait)(?: (?:it|that|there|now|for now|please|reading|thanks|thank you|a (?:second|minute|moment)))*")
+
+
+def heard_while_reading(heard: str, typed=False):
+    """What to do with something heard when he pauses while reading a file out loud. See heard_while_working."""
+    if typed:
+        return "tell", heard
+    cmd = find_command(heard)
+    plain = re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", (cmd or heard).lower())).strip()
+    if STOP_READING.fullmatch(plain):
+        return "stop", ""
+    if reader.understand(cmd or heard):
+        return None  # "go on": that's what he's doing
+    return heard_while_working(heard)
 
 
 class Overhear:
@@ -388,6 +406,15 @@ def quick_suggestions(cmd: str):
     return None if is_error else result.rstrip(".") + ", sir."
 
 
+def quick_reading(cmd: str):
+    """ "Carry on reading": do it straight away. Returns the reply, or None if this isn't that."""
+    if not reader.understand(cmd):
+        return None
+    import tools
+    result, is_error = tools.run_tool("read_file_aloud", {})
+    return None if is_error or not reader.waiting else result
+
+
 def quick_button(cmd: str):
     """ "Click Begin Descent": click it straight away. Returns the reply, or None if this isn't that simple."""
     wanted = quick_click.understand(cmd)
@@ -463,6 +490,7 @@ def main():
     parser.add_argument("--window", action="store_true", help=argparse.SUPPRESS)  # app.py uses this
     args = parser.parse_args()
 
+    import tools
     from voice import Ears, Mouth, TypedEars
 
     if args.window:
@@ -482,6 +510,7 @@ def main():
         print(f"[ears] No listening: {type(e).__name__}: {e}")
         window_link.send("no_microphone")
         args.text, ears = True, TypedEars()
+    tools.can_speak = not mouth.silent
     brain = make_brain()
     if hasattr(brain, "on_wait"):
         brain.on_wait = mouth.say  # "One moment, sir" while Google is busy
@@ -545,6 +574,7 @@ def main():
         nonlocal asked_back, last_question, answer_until
         # A yes to what he just asked counts for the safety checks too, so nothing is asked twice.
         window_link.called_until = 0.0  # this was the question he was called for
+        reader.waiting = False
         # Words in a pasted text aren't the user's permission for anything.
         safety.start_command("" if passage else cmd, last_question if time.time() < answer_until else "")
         last_question = ""
@@ -581,7 +611,7 @@ def main():
             mouth.say("Very good, sir. I'll wait until I hear my name.")
             return True
         cmd = picture_hint(cmd)
-        return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_button(cmd)
+        return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_button(cmd)
                       or quick_open(cmd))
 
     def answer(cmd: str, reply=None) -> bool:
@@ -591,7 +621,7 @@ def main():
             print("[brain] Thinking...")
             try:
                 reply = brain.think(cmd)
-                if needless_question(reply) and not safety.PANIC.is_set():
+                if needless_question(reply) and not reader.waiting and not safety.PANIC.is_set():
                     # The command was the permission. Tell him to get on with it (once).
                     # The safety checks still ask before anything risky.
                     print(f"[brain] He asked: {reply} Telling him to just do it.")
@@ -606,11 +636,43 @@ def main():
             print("[safety] Panic stop handled. Steward is idle again.")
             mouth.say("Stopped, sir.")
             return True
+        if reader.waiting:
+            return read_file()
         mouth.say(reply)
         asked_back = reply.rstrip(" \n\"'*)\u201d\u2019").endswith("?")
         if asked_back:
             last_question = reply
             answer_until, ears.short_ok = time.time() + ANSWER_SECONDS, True
+        return True
+
+    def read_file() -> bool:
+        """Read the waiting file out loud. Returns False when Steward should shut down."""
+        def pause(seconds):
+            if window_link.muted.is_set():
+                return None
+            time.sleep(0.3)  # let the echo die down
+            ears.short_ok = True  # "Stop." is a very short sound
+            heard = ears.listen(timeout=seconds)
+            ears.short_ok = False
+            return heard_while_reading(heard, ears.last_typed) if heard else None
+
+        can_listen = not args.text and not window_link.muted.is_set()
+        mouth.say(reader.intro(can_listen))
+        # Something else said or typed: do that, and he can carry on reading afterwards.
+        kind, other = reader.read_out(mouth, None if args.text else pause) or ("", "")
+        if safety.PANIC.is_set():
+            safety.PANIC.clear()
+            kind = "stop"
+        if kind == "tell":
+            return handle(typed_command(other), passage=is_passage(other)) if ears.last_typed else handle(other)
+        if window_link.typed_waiting():
+            return True  # the main loop answers it next
+        if reader.unfinished():
+            mouth.say(reader.where_stopped())
+        elif kind == "stop":
+            mouth.say("Very good, sir.")
+        else:
+            mouth.say("That's the end, sir.")
         return True
 
     window_link.send("ready")

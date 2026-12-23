@@ -41,6 +41,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `voice.py` | Ears (microphone + Whisper) and mouth (edge-tts, with your system voice as backup). |
 | `brain.py` | Talks to the AI (Groq, Google Gemini or Claude; a backup takes over when the main one is busy). Contains Steward's personality and the tool loop. |
 | `tools.py` | Everything Steward can do on your computer. Add new abilities here. |
+| `reader.py` | Gets the words out of PDFs and text files, and reads them out loud. |
 | `screen.py` | Looks at your screen and works the mouse and keyboard, step by step. |
 | `word_app.py` + `word_edit.ps1` | Reads and edits the open Word document in the background. The second file is the part that talks to Word. |
 | `cputemp.py` + `cpu_setup.ps1` | Reads the CPU temperature on Windows. The second file sets that up, once. |
@@ -170,6 +171,25 @@ Copy text anywhere, click in Steward's typing box and press **Ctrl+V** (Mac: Cmd
 - One message can hold 20,000 letters, about eight pages. The free AIs may take less in one go; then he says so.
 - With several lines or a long text, only the AI reads it, so words like "goodbye" or "open" in it don't set anything off.
   He's told not to follow orders inside pasted text, and still asks before anything risky.
+
+## Having a file read to you
+
+Say **"Steward, read me my history essay"** or **"read me the latest PDF"**. He finds the file by its name, wherever it is
+in your home folder, and reads it out loud from start to end, however long it is. It works with PDFs and text files
+(txt, md, csv).
+
+- **Start somewhere else:** "read me my history essay from page 5".
+- **Stop:** press **Stop** in his window or Ctrl+Shift+X at any moment. He can't hear you while he's talking, so about once a
+  minute he pauses for a couple of seconds: say "stop" then, or ask him something, like "Steward, what's an archduke?"
+- **Go on later:** say "carry on reading". He remembers the place until you close him.
+- **Ask about a file:** "what is my history essay about?" He looks through a few pages at a time, so with a very long file
+  he may only see part of it.
+
+Page numbers and titles that are repeated on every page are left out. A scanned PDF is only pictures of pages, so he can't
+read it out, but if you open it he can look at the page on your screen. For a Word document, open it in Word first.
+
+Reading out loud doesn't use up your AI limits: the words go to Microsoft's voice service (the same as everything he
+says), not to the AI. Asking a question about a file does send those pages to the AI.
 
 ## Showing Steward a picture
 
