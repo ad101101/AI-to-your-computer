@@ -138,11 +138,25 @@ def _make_room(move, scale, screen):
     reply = window_link.ask_window("make_room", spots=spots)
     if reply and os.name == "nt" and _hand_over_keyboard(reply.get("window")):
         reply["keyboard"] = False
-    if not reply or not reply.get("clear"):
+    if not reply or not reply.get("clear") or (os.name == "nt" and not _gone_from(spots, reply.get("window"))):
         return "the owner's Steward window was in the way"
     if reply.get("keyboard") and move.get("do") in ("type", "keys"):
         return "Steward's own window had the keyboard, so nothing was typed. Click in the app you need first"
     return None
+
+
+def _gone_from(spots, window):
+    """Windows: wait until Steward's window has really left these spots, at most half a second. False if it's still there."""
+    from ctypes import WinDLL, wintypes
+    user32 = WinDLL("user32")
+    user32.WindowFromPoint.argtypes, user32.WindowFromPoint.restype = [wintypes.POINT], wintypes.HWND
+    user32.GetAncestor.argtypes, user32.GetAncestor.restype = [wintypes.HWND, wintypes.UINT], wintypes.HWND
+    end = time.time() + 0.5
+    while any(user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(*spot)), 2) == window for spot in spots):
+        if time.time() > end:
+            return False
+        time.sleep(0.02)
+    return True
 
 
 def _hand_over_keyboard(window):
