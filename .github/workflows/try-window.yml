@@ -1,0 +1,23 @@
+name: Try Steward's window (temporary)
+on: {push: {branches: [claude/project-thread-hxcvnw]}}
+permissions: {contents: read}
+jobs:
+  try:
+    strategy: {fail-fast: false, matrix: {os: [windows-latest, macos-latest], what: [fresh, old]}}
+    runs-on: ${{matrix.os}}
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install pyautogui pillow psutil
+      - if: runner.os == 'Windows'
+        run: Add-Content $env:windir\System32\drivers\etc\hosts "127.0.0.1 steward-ai.codeswap.workers.dev"
+      - if: runner.os == 'macOS'
+        run: echo "127.0.0.1 steward-ai.codeswap.workers.dev" | sudo tee -a /etc/hosts
+      - run: python .github/try_window.py ${{matrix.what}}
+        env: {PYTHONUTF8: "1", PYTHONUNBUFFERED: "1"}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "shots-${{matrix.os}}-${{matrix.what}}", path: "shots/*.jpg"}

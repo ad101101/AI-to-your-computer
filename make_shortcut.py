@@ -16,7 +16,9 @@ TOP = HERE.parent if HERE.name == "app" else HERE  # folder with the start files
 ICON = HERE / "steward.ico"
 DONE = HERE / "shortcut_made.txt"  # so we only make it once, and don't bring back one you deleted
 # Bump this when the shortcut itself changes, so everyone's shortcut gets remade once.
-SHORTCUT_VERSION = "v2"  # v2: Windows shortcut runs cmd.exe, so it always opens the black window
+SHORTCUT_VERSION = "v3"  # v3: opens Steward's own window (app.py) instead of the terminal
+
+VENV = HERE / ".venv"
 
 # PowerShell reads the paths from environment variables, so spaces and quotes in them are safe.
 WINDOWS_SCRIPT = r"""
@@ -25,10 +27,8 @@ $made = @()
 foreach ($folder in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) {
   if (-not $folder) { continue }
   $link = $shell.CreateShortcut((Join-Path $folder 'Steward.lnk'))
-  # Run the start file through cmd.exe, so the shortcut always opens the black window,
-  # even if .bat files were set to open in Notepad or another app.
-  $link.TargetPath = $env:STEWARD_CMD
-  $link.Arguments = '/c ""' + $env:STEWARD_TARGET + '""'
+  $link.TargetPath = $env:STEWARD_PROGRAM
+  $link.Arguments = $env:STEWARD_ARGUMENTS
   $link.WorkingDirectory = $env:STEWARD_DIR
   if (Test-Path $env:STEWARD_ICON) { $link.IconLocation = $env:STEWARD_ICON + ',0' }
   $link.Description = 'Start Steward, your voice assistant'
@@ -47,13 +47,27 @@ def desktop_folder():
     return None
 
 
+def has_window():
+    """Can this Python show Steward's own window? If not, the shortcut opens the terminal."""
+    try:
+        import tkinter  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
 def windows():
-    target = TOP / "Start Steward (Windows).bat"
-    if not target.exists():
-        raise RuntimeError(f"couldn't find {target.name}")
-    cmd = os.environ.get("ComSpec") or r"C:\Windows\System32\cmd.exe"
-    env = dict(os.environ, STEWARD_TARGET=str(target), STEWARD_DIR=str(TOP), STEWARD_ICON=str(ICON),
-               STEWARD_CMD=cmd)
+    program = VENV / "Scripts" / "pythonw.exe"  # the Python without a black window
+    arguments = f'"{HERE / "app.py"}"'
+    if not program.exists() or not has_window():
+        # Run the start file through cmd.exe, so it works even if .bat files were set to open in Notepad.
+        target = TOP / "Start Steward (Windows).bat"
+        if not target.exists():
+            raise RuntimeError(f"couldn't find {target.name}")
+        program = os.environ.get("ComSpec") or r"C:\Windows\System32\cmd.exe"
+        arguments = f'/c ""{target}""'
+    env = dict(os.environ, STEWARD_PROGRAM=str(program), STEWARD_ARGUMENTS=arguments, STEWARD_DIR=str(TOP),
+               STEWARD_ICON=str(ICON))
     out = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", WINDOWS_SCRIPT],
                          env=env, capture_output=True, text=True, timeout=60)
     if out.returncode != 0 or not out.stdout.strip():
@@ -66,6 +80,11 @@ def mac():
     if not desk:
         raise RuntimeError("couldn't find your Desktop folder")
     link = desk / "Steward.command"
+    if has_window():
+        app = mac_app(desk / "Steward.app")
+        if link.exists() and "Shortcut made by Steward" in link.read_text(errors="ignore"):
+            link.unlink()  # the old shortcut, which opened the Terminal
+        return f"your Desktop ({app.name})"
     start = TOP / "Start Steward (Mac).command"
     link.write_text(f"#!/bin/bash\n# Shortcut made by Steward. Double-click to start him.\n"
                     f"exec {shlex.quote(str(start))}\n")
@@ -73,10 +92,29 @@ def mac():
     return "your Desktop (Steward.command)"
 
 
+def mac_app(app):
+    """A small Mac app that opens Steward's window, without the Terminal."""
+    import plistlib
+    program = app / "Contents" / "MacOS" / "Steward"
+    program.parent.mkdir(parents=True, exist_ok=True)
+    (app / "Contents" / "Info.plist").write_bytes(plistlib.dumps({
+        "CFBundleName": "Steward", "CFBundleDisplayName": "Steward", "CFBundleIdentifier": "app.steward.voice",
+        "CFBundleExecutable": "Steward", "CFBundlePackageType": "APPL", "CFBundleVersion": "1",
+        "CFBundleShortVersionString": "1.0", "NSHighResolutionCapable": True,
+        "NSMicrophoneUsageDescription": "Steward listens to what you ask him.",
+        "NSAppleEventsUsageDescription": "Steward opens apps and checks what is playing when you ask."}))
+    program.write_text(f"#!/bin/bash\ncd {shlex.quote(str(HERE))} || exit 1\n"
+                       f"exec {shlex.quote(str(VENV / 'bin' / 'python'))} app.py\n")
+    program.chmod(0o755)
+    return app
+
+
 def linux():
-    start = TOP / "start-steward.sh"
+    window = has_window()
+    command = (f"{shlex.quote(str(VENV / 'bin' / 'python'))} {shlex.quote(str(HERE / 'app.py'))}" if window
+               else f"bash {shlex.quote(str(TOP / 'start-steward.sh'))}")
     entry = ("[Desktop Entry]\nType=Application\nName=Steward\nComment=Start Steward, your voice assistant\n"
-             f"Exec=bash {shlex.quote(str(start))}\nPath={TOP}\nIcon={ICON}\nTerminal=true\n")
+             f"Exec={command}\nPath={TOP}\nIcon={ICON}\nTerminal={str(not window).lower()}\nStartupWMClass=Steward\n")
     places = []
     apps = Path.home() / ".local" / "share" / "applications"
     apps.mkdir(parents=True, exist_ok=True)

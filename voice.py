@@ -22,6 +22,7 @@ import wave
 
 import config
 import safety
+import window_link
 
 SAMPLE_RATE = 16000
 BLOCK = 480  # 30 ms of audio per block
@@ -54,6 +55,8 @@ class Keyboard:
     def enter_pressed(self):
         """None if Enter hasn't been pressed. Otherwise the text typed before it ("" if none).
         Never waits."""
+        if window_link.active:
+            return window_link.next_typed()  # typed in Steward's window
         if not self.ok:
             return None
         if self.windows:
@@ -91,7 +94,7 @@ class Keyboard:
 
     def flush(self):
         """Throw away anything typed so far."""
-        if not self.ok:
+        if window_link.active or not self.ok:  # the window keeps what you typed until he's ready for it
             return
         try:
             self.buffer = ""
@@ -181,7 +184,7 @@ class Ears:
         with self.sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
                                  blocksize=BLOCK, callback=callback):
             while True:
-                if safety.PANIC.is_set() or self.interrupt.is_set():
+                if safety.PANIC.is_set() or self.interrupt.is_set() or window_link.muted.is_set():
                     return None
                 typed = KEYBOARD.enter_pressed()
                 if typed is not None:
@@ -199,6 +202,8 @@ class Ears:
                 except queue.Empty:
                     continue
                 level = float(np.sqrt(np.mean(block ** 2)))
+                if not self.in_background:
+                    window_link.level(level / self.threshold / 6)
                 loud = level > self.threshold
                 if not started:
                     # Keep learning how noisy the room is (the quieter 30% of the last 3 seconds),
@@ -229,7 +234,15 @@ class Ears:
 
     def listen(self, timeout=None) -> str:
         self.last_typed = False
-        audio = self._record_utterance(timeout=timeout)
+        if not self.in_background:
+            window_link.status("listening")
+        if window_link.muted.is_set():  # microphone switched off in the window: only typing counts
+            audio = window_link.wait_typed(timeout, lambda: safety.PANIC.is_set() or self.interrupt.is_set()
+                                           or not window_link.muted.is_set())
+        else:
+            audio = self._record_utterance(timeout=timeout)
+        if audio is not None and not self.in_background:
+            window_link.status("thinking")
         if isinstance(audio, str):  # Enter was pressed: type instead of talking
             self.last_typed = True
             if self.in_background and not audio:
@@ -250,6 +263,8 @@ class Ears:
             text = ""
         if text:
             print(f"You: {text}")
+            if not self.in_background:
+                window_link.send("you", text=text)
         return text
 
 
@@ -315,6 +330,12 @@ class TypedEars:
     last_typed = True
 
     def listen(self, timeout=None) -> str:
+        if window_link.active:
+            window_link.status("listening")
+            text = window_link.wait_typed(timeout, safety.PANIC.is_set) or ""
+            if text:
+                window_link.status("thinking")
+            return text
         try:
             return input("You: ").strip()
         except EOFError:
@@ -346,8 +367,8 @@ class Mouth:
                 import miniaudio  # noqa: F401
                 import sounddevice  # noqa: F401
                 print(f"[mouth] Using edge-tts voice {config.EDGE_VOICE} (system voice as backup).")
-            except ImportError as e:
-                print(f"[mouth] edge-tts not installed ({e}); using the system voice.")
+            except (ImportError, OSError) as e:
+                print(f"[mouth] edge-tts can't be used ({e}); using the system voice.")
                 self.edge_ok = False
         try:
             self._init_system_voice()
@@ -373,13 +394,13 @@ class Mouth:
     def _system_say(self, text: str):
         # Speak sentence by sentence so the panic stop can cut in between.
         for sentence in re.split(r"(?<=[.!?])\s+", text):
-            if safety.PANIC.is_set():
+            if safety.PANIC.is_set() or window_link.hush.is_set():
                 return
             if self.mac_voice is not None:
                 cmd = ["say", "-r", str(config.SPEAKING_RATE)] + (["-v", self.mac_voice] if self.mac_voice else [])
                 proc = subprocess.Popen(cmd + [sentence])
                 while proc.poll() is None:
-                    if safety.PANIC.is_set():
+                    if safety.PANIC.is_set() or window_link.hush.is_set():
                         proc.terminate()
                         return
                     time.sleep(0.05)
@@ -405,15 +426,28 @@ class Mouth:
         samples = np.frombuffer(decoded.samples, dtype=np.int16)
         # 3. Play it, checking the panic stop every 50 ms.
         sd.play(samples, rate)
-        end = time.time() + len(samples) / rate + 0.3
+        start = time.time()
+        end = start + len(samples) / rate + 0.3
         while time.time() < end:
-            if safety.PANIC.is_set():
+            if safety.PANIC.is_set() or window_link.hush.is_set():
                 sd.stop()
                 return
+            now = samples[int((time.time() - start) * rate):][:rate // 20]
+            if len(now):
+                window_link.level(np.sqrt(np.mean((now / 32768.0) ** 2)) * 5)
             time.sleep(0.05)
         sd.wait()
 
     def say(self, text: str):
+        window_link.hush.clear()
+        window_link.send("said", text=text)
+        window_link.status("speaking")
+        try:
+            self._say(text)
+        finally:
+            window_link.status("thinking")
+
+    def _say(self, text: str):
         print(f"Steward: {text}")
         if self.silent or not text or safety.PANIC.is_set():
             return

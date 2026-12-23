@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import safety
+import window_link
 
 PORT = 47822  # the same number is in chrome-helper/background.js
 HELPER = Path(__file__).resolve().parent / "chrome-helper"
@@ -190,6 +191,7 @@ def _need_chrome():
     if _line.connected():
         return None
     print(SETUP.format(folder=HELPER))
+    window_link.send("note", text=re.sub(r" *-{4,} *", "", SETUP).strip().format(folder=HELPER), copy=str(HELPER))
     if SEEN_FILE.exists():
         return ("Chrome isn't answering. Tell the user to check that Chrome is open and that \"Steward's Chrome "
                 "helper\" and Developer mode are both switched on at chrome://extensions. The set-up steps are in the Steward window.")

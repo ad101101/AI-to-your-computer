@@ -14,6 +14,11 @@ if [ -z "$PY" ]; then
   read -r -p "Press Enter to close." _; exit 1
 fi
 
+# Open Steward's own window. It does all the setting up, so this terminal can close.
+# The rest of this file is the old way, in the terminal: for when that can't open, or if you
+# start this file with something after its name, like --text.
+if [ $# -eq 0 ] && "$PY" app.py --launch; then exit 0; fi
+
 if [ ! -x .venv/bin/python ]; then
   echo "First run: getting Steward ready. This takes a few minutes, once."
   "$PY" -m venv .venv || { echo "Could not create the Python environment."; read -r -p "Press Enter to close." _; exit 1; }
