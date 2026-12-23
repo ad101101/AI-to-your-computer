@@ -29,6 +29,7 @@ import screen
 import sites
 import suggestions
 import timers
+import virus_check
 import webpages
 import word_app
 
@@ -758,6 +759,32 @@ def look_at_picture(question: str = "What is in this picture?", path: str = ""):
     return f"Picture: {p.name}. What it shows: {vision.look(p, question)}"
 
 
+def check_for_viruses(path: str = ""):
+    """Check a file or folder with the computer's own antivirus (the work is done in virus_check.py)."""
+    wanted = path.strip().strip('"')
+    if not wanted:  # "is this file safe?": the one selected in File Explorer, or else the newest download
+        selected = virus_check.selected_files()
+        if len(selected) > 1:
+            return "Several files are selected, so ask the user which one to check: " + ", ".join(p.name for p in selected[:10])
+        wanted = str(selected[0]) if selected else "latest download"
+    if wanted.lower() in ("latest download", "newest download", "last download"):
+        newest = virus_check.newest_download()
+        if newest is None:
+            return "There is no file in the Downloads folder. Ask the user which file to check."
+        wanted = str(newest)
+    elif not re.search(r"[\\/~]", wanted):  # only a name, like "setup.exe"
+        found = virus_check.by_name(wanted)
+        if len(found) > 1:
+            return "There are several with that name, so ask the user which one to check: " + ", ".join(map(str, found))
+        if not found:
+            return f"There is no {wanted} in Downloads, Desktop or Documents. Use find_files to find it, then give the full path."
+        wanted = str(found[0])
+    p = _safe_path(wanted)
+    if not p.exists():
+        return f"{p} does not exist. If it was there a moment ago, the antivirus may already have removed it."
+    return virus_check.check(p)
+
+
 def ask_user_to_confirm(question: str):
     """Claude calls this before anything that sends, posts, buys, or can't be undone."""
     ok = safety.confirm(question)
@@ -821,6 +848,9 @@ TOOLS = [
     _tool("write_text_file", "Create or save a plain text file. Asks the user before overwriting.",
           {"path": S, "content": S}, ["path", "content"]),
     _tool("delete_file", "Move a file to the recycle bin. Always asks the user first.", {"path": S}, ["path"]),
+    _tool("check_for_viruses", "Check a file or folder for viruses with the computer's own antivirus, for 'is this file safe?' "
+          "or 'scan my Downloads'. It only looks: it never opens or deletes anything. Never call a file safe without it.",
+          {"path": {"type": "string", "description": "A path, a file name, or 'latest download'. Leave out for 'this file'."}}),
     _tool("type_text", "Type text into whatever window is currently focused, as if on the keyboard.",
           {"text": S}, ["text"]),
     _tool("read_web_page", "See which boxes (text fields, choices, tick boxes) and buttons are on the web page showing "
@@ -898,7 +928,7 @@ HANDLERS = {
     "set_volume": set_volume, "mute_toggle": mute_toggle, "list_files": list_files, "find_files": find_files,
     "open_file": open_file, "read_text_file": read_text_file, "read_file_aloud": read_file_aloud,
     "write_text_file": write_text_file,
-    "delete_file": delete_file, "type_text": type_text, "press_keys": press_keys,
+    "delete_file": delete_file, "check_for_viruses": check_for_viruses, "type_text": type_text, "press_keys": press_keys,
     "read_web_page": webpages.read_web_page, "fill_web_page": webpages.fill_web_page,
     "press_web_button": webpages.press_web_button,
     "send_twitch_message": webpages.send_twitch_message,

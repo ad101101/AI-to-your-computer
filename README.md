@@ -44,6 +44,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `reader.py` | Gets the words out of PDFs and text files, and reads them out loud. |
 | `screen.py` | Looks at your screen and works the mouse and keyboard, step by step. |
 | `word_app.py` + `word_edit.ps1` | Reads and edits the open Word document in the background. The second file is the part that talks to Word. |
+| `virus_check.py` | Checks a file or folder for viruses with the computer's own antivirus. |
 | `cputemp.py` + `cpu_setup.ps1` | Reads the CPU temperature on Windows. The second file sets that up, once. |
 | `gputemp.py` | Reads the graphics card (GPU) temperature. |
 | `suggestions.py` + `at_computer.py` | Break reminders, and warnings when the CPU or GPU is too hot. The second file checks if you're at the computer. |
@@ -102,7 +103,7 @@ python steward.py --text     # try this first: you type, he talks back and acts
 python steward.py            # full voice mode: just ask "What time is it?"
 ```
 
-Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "what song am I listening to?", "how busy is my CPU?", "how hot is my CPU?", "how hot is my GPU?", "what's in my latest screenshot?", "search for pizza near me in Google Maps", "open YouTube and play the second video", "what does this error on my screen mean?", "set a timer for 10 minutes".
+Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "what song am I listening to?", "how busy is my CPU?", "how hot is my CPU?", "how hot is my GPU?", "what's in my latest screenshot?", "search for pizza near me in Google Maps", "open YouTube and play the second video", "what does this error on my screen mean?", "set a timer for 10 minutes", "is my latest download safe?".
 
 Just ask: "What's 3 plus 3?" or "Open Spotify". You don't have to say "Steward" first. Without his name he only reacts to things that sound like a question or a request.
 
@@ -209,6 +210,19 @@ and is cleared out when you paste another one a day or more later. On Linux, pas
 `sudo apt install xclip` (or `wl-clipboard`). Pictures are sent to Groq (free model `qwen/qwen3.8-27b`),
 or Gemini if Groq can't answer, or Claude (Haiku, a fraction of a cent) as a last resort.
 Like everything else you send to free AI services, don't show him anything private.
+
+## Checking a file for viruses
+
+1. Click the file once in File Explorer, so it's selected. (Or skip this: he then takes your newest download.)
+2. Ask "is this file safe?". You can also say a name or a folder: "check setup.exe for viruses", "scan my Downloads folder".
+3. He says what he found. If it's a virus, he offers to move it to the Recycle Bin, and asks before doing it.
+
+- On Windows he uses **Microsoft Defender**, which is free and already there. On Mac and Linux he needs the free
+  **ClamAV** (`brew install clamav`, then `freshclam`, or `sudo apt install clamav`).
+- The file is checked on your computer. It isn't opened, and it isn't sent to anyone; the AI only hears its name and the result.
+- If you use another antivirus such as Norton or McAfee, Defender is usually off. Steward then says he couldn't check,
+  and you can right-click the file and scan it with that one.
+- "Nothing found" means no *known* virus. If you don't trust where a file came from, still don't open it.
 
 ## Working on your screen
 
