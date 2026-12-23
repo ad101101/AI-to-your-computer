@@ -141,14 +141,34 @@ class Ears:
     def __init__(self):
         import numpy as np
         import sounddevice as sd
-        from faster_whisper import WhisperModel
 
         self.np, self.sd = np, sd
-        print(f"[ears] Loading Whisper '{config.WHISPER_MODEL}' (the first time, this downloads about 150 MB and can take a few minutes)...")
-        self.model = WhisperModel(config.WHISPER_MODEL, device="cpu", compute_type="int8")
         self.threshold = self._calibrate()
+        self.model = None
+        self.loading = threading.Lock()
         if config.LISTEN_WITH == "auto" and os.environ.get("GROQ_API_KEY", "").strip():
             print("[ears] Listening with Groq's Whisper large-v3 (local Whisper as backup).")
+            # The backup gets ready in the background, so you don't have to wait for it.
+            threading.Thread(target=self._load_backup, daemon=True).start()
+        else:
+            self._local_whisper()
+
+    def _local_whisper(self, what="Loading"):
+        """The Whisper on this computer. Loaded once; a second caller waits for the first."""
+        with self.loading:
+            if self.model is None:
+                print(f"[ears] {what} Whisper '{config.WHISPER_MODEL}' (the first time, this downloads about "
+                      "150 MB and can take a few minutes)...")
+                from faster_whisper import WhisperModel
+                self.model = WhisperModel(config.WHISPER_MODEL, device="cpu", compute_type="int8")
+            return self.model
+
+    def _load_backup(self):
+        try:
+            self._local_whisper("In the background, loading the backup")
+            print("[ears] The backup Whisper is ready.")
+        except Exception as e:  # tried again if it's ever needed
+            print(f"[ears] Couldn't load the backup Whisper ({type(e).__name__}: {e}).")
 
     def _calibrate(self) -> float:
         print("[ears] Measuring room noise, stay quiet for a second...")
@@ -285,10 +305,17 @@ class Ears:
             return ""
         text = self._groq_transcribe(audio)
         if text is None:  # no Groq key, or Groq couldn't answer: use the local Whisper
-            segments, _ = self.model.transcribe(audio, language="en", beam_size=1,
-                                                condition_on_previous_text=False,
-                                                without_timestamps=True,
-                                                initial_prompt=hint())
+            try:
+                model = self._local_whisper()
+            except Exception as e:
+                if not os.environ.get("GROQ_API_KEY", "").strip():
+                    raise
+                print(f"[ears] Couldn't load the backup Whisper ({type(e).__name__}: {e}).")
+                return ""
+            segments, _ = model.transcribe(audio, language="en", beam_size=1,
+                                           condition_on_previous_text=False,
+                                           without_timestamps=True,
+                                           initial_prompt=hint())
             text = " ".join(_keep_speech(segments, lambda s, k: getattr(s, k))).strip()
         if text.lower().strip(" .!?,") in HALLUCINATIONS:
             text = ""

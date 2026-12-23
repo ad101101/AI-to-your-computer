@@ -33,7 +33,7 @@ if [ ! -f .venv/steward-installed.txt ]; then
     echo "Linux: if sound fails, also run: sudo apt install espeak-ng libportaudio2"
   fi
   echo "Downloading and installing the parts Steward needs. This can take a few minutes..."
-  python -m pip install --upgrade pip && python install_deps.py \
+  python install_deps.py \
     || { echo "Setup failed. Scroll up for the error, or delete the .venv folder and try again."; read -r -p "Press Enter to close." _; exit 1; }
   echo done > .venv/steward-installed.txt
 fi

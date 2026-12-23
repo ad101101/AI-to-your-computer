@@ -27,7 +27,6 @@ python update.py & if errorlevel 3 (start "Steward" "%SELF%" %* & exit)
 if exist ".venv\steward-installed.txt" goto installed
 echo.
 echo Downloading and installing the parts Steward needs. This can take a few minutes...
-python -m pip install --upgrade pip
 python install_deps.py
 if errorlevel 1 goto fail
 echo done> ".venv\steward-installed.txt"
