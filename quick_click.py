@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 import safety
+import window_link
 
 READER = Path(__file__).resolve().parent / "screen_reader.ps1"
 
@@ -122,7 +123,8 @@ def start():
 
 
 def _windows():
-    """(the window in front that isn't Steward's, the places of Steward's own windows)."""
+    """(the window in front that isn't Steward's, the places of the terminal he runs in, if any).
+    The app's own window isn't in the second list: it stays out of pictures and steps aside by itself."""
     import ctypes
     from ctypes import wintypes
 
@@ -140,6 +142,11 @@ def _windows():
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     def check(handle, _):
         window = wintypes.HWND(handle)
+        kind, title = ctypes.create_unicode_buffer(64), ctypes.create_unicode_buffer(256)
+        user32.GetClassNameW(window, kind, 64)
+        user32.GetWindowTextW(window, title, 256)
+        if kind.value == "TkTopLevel" and "steward" in title.value.lower():
+            return True
         if handle in own or not user32.IsWindowVisible(window) or user32.IsIconic(window) \
                 or not user32.GetWindowTextLengthW(window):
             return True
@@ -168,7 +175,8 @@ def _words(own):
     """[[(word, place), ...] for each line] read from a picture of the screen, without Steward's own window."""
     import screen
     from PIL import ImageDraw
-    picture = screen.grab()
+    with screen._out_of_the_picture():
+        picture = screen.grab()
     draw = ImageDraw.Draw(picture)
     for x, y, w, h in own:  # or he'd find what you just said to him in the chat
         draw.rectangle((x, y, x + w, y + h), fill="black")
@@ -251,11 +259,14 @@ def click(kind, name):
     if os.name != "nt" or safety.PANIC.is_set():
         return None
     started = time.time()
+    window_link.send("working", step=f"Click {name}"[:60])  # his window becomes a small panel that can step aside
     try:
         return _click(kind, name, started)
     except Exception as e:
         print(f"  [click] {type(e).__name__}: {e}")
         return None
+    finally:
+        window_link.send("work_over")
 
 
 def _look(name, window, own):
@@ -278,7 +289,12 @@ def _shows(window, x, y):
     user32 = ctypes.WinDLL("user32")
     user32.WindowFromPoint.argtypes, user32.WindowFromPoint.restype = [wintypes.POINT], wintypes.HWND
     user32.GetAncestor.argtypes, user32.GetAncestor.restype = [wintypes.HWND, wintypes.UINT], wintypes.HWND
-    return user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(x, y)), 2) == window
+    top = user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(x, y)), 2)
+    if top == window:
+        return True
+    title = ctypes.create_unicode_buffer(256)
+    user32.GetWindowTextW(wintypes.HWND(top), title, 256)
+    return window_link.active and "steward" in title.value.lower()  # his own window will step aside
 
 
 def _click(kind, name, started):
@@ -310,6 +326,10 @@ def _click(kind, name, started):
         if safety.PANIC.is_set():
             return "Stopped, sir."
         if not (2 <= x < width - 2 and 2 <= y < height - 2):
+            return None
+        problem = screen._make_room({"do": kind, "x": x, "y": y}, (width, height), (width, height))
+        if problem:
+            print(f"  [click] {problem}")
             return None
         gui.moveTo(x, y, duration=0.1)
         if kind == "right_click":

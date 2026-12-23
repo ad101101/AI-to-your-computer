@@ -320,7 +320,7 @@ def _helpers():
         order = [config.SCREEN_BRAIN]
     helpers = [(name, asks[name]) for name in order if have[name]]
     if ("groq", _ask_groq) in helpers and os.name == "nt":
-        helpers.insert(helpers.index(("groq", _ask_groq)), ("groq", _ask_groq_reading))
+        helpers.insert(helpers.index(("groq", _ask_groq)), ("groq reading", _ask_groq_reading))
     return helpers
 
 
