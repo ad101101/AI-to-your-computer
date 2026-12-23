@@ -23,6 +23,7 @@ import browser_window
 import config
 import cputemp
 import gputemp
+import reader
 import safety
 import screen
 import sites
@@ -392,11 +393,76 @@ def open_file(path: str):
     return f"Opened {p}."
 
 
-def read_text_file(path: str):
-    p = _safe_path(path)
-    if p.stat().st_size > 200_000:
-        return "That file is too large for me to read aloud, sir."
-    return p.read_text(encoding="utf-8", errors="replace")[:8000]
+def _find_document(path: str):
+    """The file to read, from a path, just a name ("history essay") or "latest pdf". Raises reader.Problem if it
+    can't be found, or if several fit."""
+    want = path.strip().strip("\"'")
+    latest = re.fullmatch(r"(?:the |my )?(?:latest|newest|last) (pdf|file|download|document)", want.lower())
+    if latest:
+        home = Path.home()
+        folders = [home / "Downloads"] if latest[1] == "download" else [
+            base / name for base in (home, home / "OneDrive") for name in ("Downloads", "Desktop", "Documents")]
+        types = {".pdf"} if latest[1] == "pdf" else reader.READABLE
+        files = [f for folder in folders if folder.is_dir() for f in folder.iterdir() if f.suffix.lower() in types and f.is_file()]
+        if not files:
+            raise reader.Problem("There's no such file in the Downloads, Desktop or Documents folders.")
+        return _safe_path(str(max(files, key=lambda f: f.stat().st_mtime)))
+    if Path(os.path.expandvars(os.path.expanduser(want))).is_file():
+        return _safe_path(want)
+
+    # Not there (Windows often keeps the Desktop inside OneDrive, and the AI guesses folders), so look for the name.
+    def plain(name):
+        return re.sub(r"[\W_]+", " ", name.lower()).strip()
+
+    name = re.split(r"[\\/]", want)[-1]
+    stem, dot, ending = name.rpartition(".")
+    if not dot or "." + ending.lower() not in reader.READABLE | reader.TEXT_TYPES:
+        stem, ending = name, ""
+    if not plain(stem):
+        raise reader.Problem("Ask the user which file to read.")
+    exact, close = [], []
+    for allowed in config.ALLOWED_FOLDERS:
+        for folder, inside, files in os.walk(_safe_path(allowed)):
+            if safety.PANIC.is_set():
+                raise reader.Problem("Stopped.")
+            inside[:] = [d for d in inside if not d.startswith(".") and d not in ("node_modules", "AppData", "Library", "site-packages")]
+            for f in files:
+                f_stem, f_ending = os.path.splitext(f)
+                if f_ending.lower() != "." + ending.lower() if ending else f_ending.lower() not in reader.READABLE:
+                    continue
+                if plain(f_stem) == plain(stem):
+                    exact.append(Path(folder, f))
+                elif plain(stem) in plain(f_stem):
+                    close.append(Path(folder, f))
+    found = exact or close
+    if not found:
+        raise reader.Problem(f"I couldn't find a PDF or text file called {name}.")
+    if len(found) > 1:
+        found.sort(key=lambda f: f.stat().st_mtime, reverse=True)
+        raise reader.Problem("Several files fit. Ask the user which one, then call this again with its full path. Newest first:\n"
+                             + "\n".join(map(str, found[:8])))
+    return found[0]
+
+
+def read_text_file(path: str, page: int = 1):
+    try:
+        return reader.for_ai(reader.load(_find_document(path)), int(page))
+    except reader.Problem as e:
+        return str(e)
+
+
+can_speak = True  # steward.py sets this to False when he can only write
+
+
+def read_file_aloud(path: str = "", page: int = None):
+    """Get a file ready to be read out loud. steward.py starts the reading when the AI has finished its reply."""
+    if not can_speak:
+        return "Reading out loud isn't possible: there are no speakers, or the voice is off. Say so, and offer to open the file."
+    try:
+        doc = reader.load(_find_document(path)) if path.strip() else None
+        return reader.choose(doc, None if page is None else int(page))
+    except reader.Problem as e:
+        return str(e)
 
 
 def write_text_file(path: str, content: str):
@@ -769,7 +835,16 @@ TOOLS = [
     _tool("find_files", "Search for files whose name contains some text, under a folder (default home).",
           {"name_contains": S, "folder": S}, ["name_contains"]),
     _tool("open_file", "Open a file with its default program.", {"path": S}, ["path"]),
-    _tool("read_text_file", "Read a plain text file (txt, md, csv, code).", {"path": S}, ["path"]),
+    _tool("read_file_aloud", "Read a PDF or text file out loud to the user, word for word, however long it is. Use it when they "
+          "want to hear a file: 'read me my history essay', 'read this PDF to me', 'start at page 5'. For 'this file' or 'this "
+          "PDF' that's open, get its name with look_at_screen first. To answer a question about a file or sum it up, use read_text_file.",
+          {"path": {"type": "string", "description": "A path, just the file's name, or 'latest pdf' or 'latest download'. "
+                                                     "Leave out to carry on with the file read last."},
+           "page": {"type": "integer", "description": "The page to start at. Only if the user said."}}),
+    _tool("read_text_file", "See what a PDF or text file (txt, md, csv, code) says, to answer a question about it or sum it up. "
+          "Long files come a few pages at a time.",
+          {"path": {"type": "string", "description": "A path, just the file's name, or 'latest pdf' or 'latest download'."},
+           "page": {"type": "integer", "description": "The page to start at. Default 1."}}, ["path"]),
     _tool("write_text_file", "Create or save a plain text file. Asks the user before overwriting.",
           {"path": S, "content": S}, ["path", "content"]),
     _tool("delete_file", "Move a file to the recycle bin. Always asks the user first.", {"path": S}, ["path"]),
@@ -851,7 +926,8 @@ HANDLERS = {
     "get_time": get_time, "open_app": open_app, "search_web": search_web, "search_site": search_site, "open_website": open_website,
     "open_top_result": open_top_result,
     "set_volume": set_volume, "mute_toggle": mute_toggle, "list_files": list_files, "find_files": find_files,
-    "open_file": open_file, "read_text_file": read_text_file, "write_text_file": write_text_file,
+    "open_file": open_file, "read_text_file": read_text_file, "read_file_aloud": read_file_aloud,
+    "write_text_file": write_text_file,
     "delete_file": delete_file, "check_for_viruses": check_for_viruses, "type_text": type_text, "press_keys": press_keys,
     "read_web_page": webpages.read_web_page, "fill_web_page": webpages.fill_web_page,
     "press_web_button": webpages.press_web_button,
