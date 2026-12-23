@@ -15,32 +15,15 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: grep -rh "KMTQAITYPE_ADAPTERPERFDATA" "/c/Program Files (x86)/Windows Kits/10/Include/"*/shared/d3dkmthk.h | head -4
-      - name: sensors
+      - name: gpu call
+        if: runner.os == 'Windows'
         shell: python
         run: |
-          import sys, time, ctypes, platform, subprocess, os
+          import sys, os, ctypes, inspect, textwrap
           sys.path.insert(0, os.getcwd())
-          import at_computer as a, gputemp, tools
-          print("idle", a.idle_seconds()); time.sleep(3); print("idle +3s", a.idle_seconds())
-          import pyautogui
-          pyautogui.moveTo(200, 200); pyautogui.moveTo(300, 260); time.sleep(1)
-          print("idle after a mouse move", a.idle_seconds())
-          print("watching before", a.watching())
-          if platform.system() == "Windows":
-              ctypes.windll.kernel32.SetThreadExecutionState(0x80000002); time.sleep(1)
-              print("watching with SetThreadExecutionState", a.watching())
-              ctypes.windll.kernel32.SetThreadExecutionState(0x80000000); time.sleep(1)
-              print("and off again", a.watching())
-              # The newer way, which browsers use
-              class R(ctypes.Structure): _fields_ = [("v", ctypes.c_ulong), ("f", ctypes.c_ulong), ("s", ctypes.c_wchar_p), ("pad", ctypes.c_void_p * 3)]
-              k = ctypes.WinDLL("kernel32"); k.PowerCreateRequest.restype = ctypes.c_void_p
-              h = ctypes.c_void_p(k.PowerCreateRequest(ctypes.byref(R(0, 1, "video"))))
-              print("set", k.PowerSetRequest(h, 0)); time.sleep(1); print("watching with PowerSetRequest", a.watching())
-              print("gpu windows", gputemp._windows())
-          else:
-              p = subprocess.Popen(["caffeinate", "-d"]); time.sleep(1); print("watching with caffeinate", a.watching()); p.kill()
-              time.sleep(1); print("and off again", a.watching())
-          print("gpu", gputemp.read(), tools.gpu_temperature())
+          import gputemp
+          src = textwrap.dedent(inspect.getsource(gputemp._windows)).replace("    temps = []\n", "    temps = []; print('adapters', found.count, [(a.handle, a.sources) for a in adapters])\n").replace("        if gdi32.D3DKMTQueryAdapterInfo(ctypes.byref(query)) == 0:", "        r = gdi32.D3DKMTQueryAdapterInfo(ctypes.byref(query)); print('query', hex(r & 0xffffffff), 'size', query.size, data.temperature)\n        if r == 0:")
+          exec(src); print("temps", _windows())
       - name: whole app
         shell: python
         run: |
@@ -51,8 +34,9 @@ jobs:
           lines = []
           threading.Thread(target=lambda: [(lines.append(l), print(repr(l))) for l in p.stdout], daemon=True).start()
           def typed(t): p.stdin.write('{"kind":"typed","text":"%s"}\n' % t); p.stdin.flush()
-          for i in range(45):
-              time.sleep(1); pyautogui.moveTo(200 + i, 200)
+          end = time.time() + 100
+          while time.time() < end and "a short break" not in "".join(lines):
+              time.sleep(1); pyautogui.press("shift")
           typed("remind me to take a break every 2 hours"); time.sleep(4); typed("turn off heat warnings"); time.sleep(4); typed("how long have I been on the computer"); time.sleep(4)
           print(pathlib.Path("suggestions.json").read_text()); p.kill()
           text = "".join(lines)
