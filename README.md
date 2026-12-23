@@ -35,6 +35,8 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 
 | File | What it does |
 |---|---|
+| `app.py` | Steward's window. It also does the updates and the first-time setup, then runs `steward.py` in the background. |
+| `window_link.py` | The line between the window and `steward.py`. |
 | `steward.py` | The main loop: listen for "Steward", think, act, speak. Start here. |
 | `voice.py` | Ears (microphone + Whisper) and mouth (edge-tts, with your system voice as backup). |
 | `brain.py` | Talks to the AI (Groq, Google Gemini or Claude; a backup takes over when the main one is busy). Contains Steward's personality and the tool loop. |
@@ -52,9 +54,9 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 ## Easiest setup: double-click
 
 1. Install Python 3.10 or newer from python.org (Windows: tick "Add Python to PATH").
-2. Double-click **Start Steward (Windows).bat**, or **Start Steward (Mac).command** on a Mac (first time: right-click, Open). On Linux run `./start-steward.sh`.
+2. Double-click **Start Steward (Windows).bat**, or **Start Steward (Mac).command** on a Mac (first time: right-click, Open). On Linux run `./start-steward.sh`. Steward's own window opens, and does the rest.
 3. The first run installs everything (a few minutes) and asks you to pick a brain, once:
-   - **1 = Groq (free with an account, fastest).** It opens [console.groq.com/keys](https://console.groq.com/keys): sign in (Continue with Google is easiest), click *Create API Key*, name it, Submit, Copy, and paste it in. Saved in `groq_key.txt`. If you also have a Gemini key, Gemini is the automatic backup when Groq is busy.
+   - **1 = Groq (free with an account, fastest).** It opens [console.groq.com/keys](https://console.groq.com/keys): sign in (Continue with Google is easiest), click *Create API Key*, name it, Submit, Copy, and paste it in the box. Saved in `groq_key.txt`. If you also have a Gemini key, Gemini is the automatic backup when Groq is busy.
    - **2 = Google Gemini (free).** It opens [aistudio.google.com/apikey](https://aistudio.google.com/apikey): sign in with Google, click *Create API key*, paste it in. Saved in `gemini_key.txt`.
    - **3 = Claude (paid, smartest).** Paste a key from console.anthropic.com. Saved in `api_key.txt`.
 
@@ -105,12 +107,16 @@ If he hears something but isn't sure it was for him, he tells you out loud, at m
 
 Say "goodbye Steward" to quit.
 
-**Rather type?** In voice mode you can also just type your question in the Steward window and press Enter (no need to say "Steward"). Anything you type while Steward is talking or thinking is ignored.
+**Rather type?** Type in the box at the bottom of the window and press Enter (no need to say "Steward"). Typing while he talks makes him stop talking and answer that next.
+
+**The buttons:** **Mic on / Mic off** switches the microphone. **Stop** (or Esc) stops whatever he's doing. **Yes** and **No** appear when he asks before something risky; you can also just say it. **Brain** changes the AI or its key. **Details** shows everything he does behind the scenes, for when something goes wrong. Closing the window switches Steward off.
+
+**Prefer the terminal?** Start him with `python steward.py`, or put `--text` after the name of the start file to type without a window.
 
 ## Timers
 
 - **Set one:** "set a timer for 10 minutes", "set a 5 minute pasta timer", or "remind me in 20 minutes to call Mum". You can have several at once.
-- **See the time left:** it counts down in the title bar of Steward's window. In voice mode on Windows it also ticks down inside the window while he's listening.
+- **See the time left:** it counts down in Steward's window, and in its title bar, so you also see it in the taskbar.
 - **Ask:** "how much time is left?" on the timer, or "what timers are running?"
 - **Cancel:** "cancel the timer", "cancel the pasta timer" or "cancel all timers".
 
@@ -121,9 +127,9 @@ and the longest is 24 hours. The panic stop silences a timer that's going off, b
 
 Steward can look at a picture file and tell you what's in it, read the writing in it, or answer a question about it.
 
-1. Open the Steward window (the black window where he prints what he hears).
-2. Type your question, for example `what does this say?` (or type nothing for a description).
-3. Open File Explorer, find the picture, and **drag it into the Steward window**. Its location appears after your question.
+1. Open the Steward window.
+2. Press **Add picture** and choose the picture.
+3. Type your question, like "What's in this?"
 4. Press **Enter**. Steward looks and answers out loud.
 
 Then ask follow-ups by voice or typing, like "what colour is the car?", and he looks again.
@@ -148,7 +154,7 @@ doesn't cover what he has to click, and brings it back afterwards, behind your o
   To add Gemini next to Groq, save the key in a file called `gemini_key.txt` in the app folder.
 - **Privacy:** while he works, pictures of your main screen go to that AI, and Google may use what's sent on its free tier to
   improve its products. Close anything private first.
-- He sees the main screen only, and he's too slow for fast games. On a Mac, allow the Terminal under Privacy & Security >
+- He sees the main screen only, and he's too slow for fast games. On a Mac, allow Steward (or the Terminal) under Privacy & Security >
   Screen Recording and Accessibility.
 
 ## Writing in websites (Chrome, one-time setup)
@@ -211,7 +217,7 @@ Linux works without any setup. Macs don't share the temperature; a free app like
 
 ## Safety
 
-- **Panic stop:** press **Ctrl+Shift+X** at any time. Steward stops talking, stops acting, and forgets the current task. Ctrl+C in the terminal also quits him.
+- **Panic stop:** press **Ctrl+Shift+X** at any time. Steward stops talking, stops acting, and forgets the current task. The **Stop** button in his window does the same.
 - While he is moving the mouse or typing, slamming the mouse into a screen corner aborts too.
 - He **just does** harmless things: opening apps, links, files and the top search result, searching, changing the volume.
 - He **asks first** before deleting (files go to the Recycle Bin, not gone forever), overwriting a file, pressing Enter (unless you told him to press it), pressing a website button that might send something, or sending, posting, or buying anything. Only a clear "yes" counts; anything else is a no.
@@ -232,9 +238,9 @@ Listening (Whisper) and speaking (edge-tts, no key needed) are free. The brain c
 - **He doesn't hear you:** lower `SPEECH_SENSITIVITY` in `config.py` (e.g. 1.5). **He reacts to noise:** raise it (e.g. 3.0).
 - **He mishears "Steward":** add the word Whisper hears to `WAKE_WORDS` (it prints what it heard as `You: ...`).
 - **Slow to understand:** use `WHISPER_MODEL = "tiny.en"`.
-- **Robotic voice instead of Aria:** edge-tts needs internet. The terminal shows `[mouth] edge-tts failed (...)` with the reason. To always use the offline voice, set `VOICE_ENGINE = "system"` in `config.py`.
+- **Robotic voice instead of Aria:** edge-tts needs internet. **Details** in the window shows `[mouth] edge-tts failed (...)` with the reason. To always use the offline voice, set `VOICE_ENGINE = "system"` in `config.py`.
 - **Try other voices:** run `edge-tts --list-voices`, then set `EDGE_VOICE` in `config.py` (e.g. `en-GB-ThomasNeural`).
-- **"API key appears to be missing":** step 4 above, then open a new terminal. Using the start file? Delete `gemini_key.txt` or `api_key.txt` and start again to re-enter it.
+- **"API key appears to be missing":** step 4 above, then open a new terminal. Using Steward's window? Press **Brain** and paste the key again.
 - **"Used up my free thinking":** you hit Gemini's free limit. Wait a minute (or until midnight Pacific time for the daily limit), or switch to Claude.
 
 ## What's next (planned)

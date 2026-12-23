@@ -1,7 +1,8 @@
 """
 Steward, your voice butler. Start him with:
 
-    python steward.py            # talk to him (say "Steward, ...")
+    python app.py                # his own window (what the start files and the shortcut open)
+    python steward.py            # talk to him in the terminal (say "Steward, ...")
     python steward.py --text     # type instead of talking (good for testing)
     python steward.py --text --quiet   # type, and he answers in text only
 
@@ -26,6 +27,7 @@ import screen
 import sites
 import timers
 import webpages
+import window_link
 from brain import make_brain
 
 
@@ -186,6 +188,7 @@ class Overhear:
         self.ears.interrupt.clear()
         self.ears.in_background = False
         self.thread = None
+        window_link.job_done()
 
     def _run(self, off):
         while not off.is_set() and not safety.PANIC.is_set():
@@ -198,6 +201,8 @@ class Overhear:
                 continue
             what = heard_while_working(heard)
             if what is None:
+                if self.ears.last_typed:
+                    window_link.keep_for_later(heard)
                 continue
             if what[0] == "stop":
                 safety.panic("you said stop")
@@ -415,14 +420,25 @@ def main():
     parser = argparse.ArgumentParser(description="Steward, your voice butler")
     parser.add_argument("--text", action="store_true", help="type instead of speaking")
     parser.add_argument("--quiet", action="store_true", help="no spoken voice, text only")
+    parser.add_argument("--window", action="store_true", help=argparse.SUPPRESS)  # app.py uses this
     args = parser.parse_args()
 
     from voice import Ears, Mouth, TypedEars
 
+    if args.window:
+        window_link.start(on_stop=lambda: safety.panic("you pressed Stop"))
     safety.start_panic_hotkey()
     webpages.start()  # the line to the Chrome helper
     mouth = Mouth(silent=args.quiet)
-    ears = TypedEars() if args.text else Ears()
+    try:
+        ears = TypedEars() if args.text else Ears()
+    except Exception as e:
+        if not args.window:
+            raise
+        # In the window you can always type, so a missing microphone doesn't have to stop him.
+        print(f"[ears] No listening: {type(e).__name__}: {e}")
+        window_link.send("no_microphone")
+        args.text, ears = True, TypedEars()
     brain = make_brain()
     if hasattr(brain, "on_wait"):
         brain.on_wait = mouth.say  # "One moment, sir" while Google is busy
@@ -431,10 +447,11 @@ def main():
         if safety.PANIC.is_set():
             return False  # a panic always means "no"
         # Out loud, a timer that ends now waits until you've answered, so your yes can't get lost in it.
-        with contextlib.nullcontext() if args.text else mouth.lock:
+        with window_link.question(question), contextlib.nullcontext() if args.text else mouth.lock:
             mouth.say(question)
             ears.short_ok = True  # "Yes." is a very short sound
-            answer = ears.listen(timeout=10) if args.text else listen_for(ears, 10)
+            seconds = 30 if args.window else 10  # finding the Yes button can take a moment
+            answer = ears.listen(timeout=seconds) if args.text else listen_for(ears, seconds)
             ears.short_ok = False
         ok = safety.is_yes(answer)
         print(f"  [confirm] {'YES' if ok else 'NO'} ({answer!r})")
@@ -451,7 +468,7 @@ def main():
     cputemp.say = mouth.say  # he explains the Windows permission box before it appears
 
     timers.announce = lambda text: mouth.announce(text, ears)
-    timers.on_tick = countdown.show_title
+    timers.on_tick = window_link.show_timers if args.window else countdown.show_title
 
     screen.say = mouth.say
     if not args.text:
@@ -542,6 +559,7 @@ def main():
             answer_until, ears.short_ok = time.time() + ANSWER_SECONDS, True
         return True
 
+    window_link.send("ready")
     # First start only: "What would you like to call me?", then "What would you like me to call you?"
     met = his_name.ask_first_time(mouth, ears, listen_once, ask_yes_no)
     my_name.ask_first_time(mouth, ears, listen_once, introduced=met)

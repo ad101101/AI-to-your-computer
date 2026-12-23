@@ -115,7 +115,7 @@ hide_window = False  # steward.py turns this on in voice mode (when typing, you 
 
 
 def _own_windows():
-    """Steward's window(s) on Windows: a terminal with "Steward" in its title."""
+    """Steward's window(s) on Windows: his own window, or a terminal with "Steward" in its title."""
     import ctypes
     from ctypes import wintypes
     user32 = ctypes.WinDLL("user32")
@@ -126,7 +126,7 @@ def _own_windows():
         kind, title = ctypes.create_unicode_buffer(64), ctypes.create_unicode_buffer(256)
         user32.GetClassNameW(wintypes.HWND(window), kind, 64)
         user32.GetWindowTextW(wintypes.HWND(window), title, 256)
-        if kind.value in ("CASCADIA_HOSTING_WINDOW_CLASS", "ConsoleWindowClass") and "steward" in title.value.lower() \
+        if kind.value in ("CASCADIA_HOSTING_WINDOW_CLASS", "ConsoleWindowClass", "TkTopLevel") and "steward" in title.value.lower() \
                 and user32.IsWindowVisible(wintypes.HWND(window)) and not user32.IsIconic(wintypes.HWND(window)):
             found.append(window)
         return True

@@ -5,7 +5,7 @@ new download for your kind of computer, checks it isn't damaged, and copies the 
 ones. Your keys (gemini_key.txt, api_key.txt) and the .venv folder are never
 touched. If you changed config.py, your copy is kept as config-before-update.py.
 
-Exit codes: 0 = carry on, 3 = the start file itself changed, so start again.
+Exit codes: 0 = carry on, 3 = the start file or the window (app.py) changed, so start again.
 Any problem (offline, website down) just means "carry on with what you have".
 """
 import hashlib
@@ -135,8 +135,8 @@ def main():
             marker.unlink()  # new parts to install: the start file will do it
             print("[update] This update needs some new parts. They'll download next (a minute or two).")
     print(f"[update] Update finished ({len(changed)} file(s) updated).")
-    if changed & START_FILES:
-        print("[update] Restarting Steward in a new window to finish the update...")
+    if changed & (START_FILES | {"app.py"}):  # app.py is his window
+        print("[update] Restarting Steward to finish the update...")
         return 3
     return 0
 

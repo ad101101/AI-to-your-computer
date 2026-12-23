@@ -1,6 +1,7 @@
 @echo off
 rem Double-click this file to start Steward. The first run sets everything up (a few minutes).
 title Steward
+set "SELF=%~f0"
 cd /d "%~dp0"
 if exist "app\steward.py" cd app
 
@@ -9,6 +10,11 @@ py -3 --version >nul 2>nul && set "PY=py -3"
 if not defined PY python --version >nul 2>nul && set "PY=python"
 if not defined PY goto nopython
 
+rem Open Steward's own window. It does all the setting up, so this black window can close.
+rem The rest of this file is the old way, in this window: for when that can't open, or if you
+rem start this file with something after its name, like --text.
+if "%~1"=="" (%PY% app.py --launch && exit 0)
+
 if exist ".venv\Scripts\python.exe" goto venvready
 echo First run: getting Steward ready. This takes a few minutes, once.
 %PY% -m venv .venv
@@ -16,7 +22,7 @@ if errorlevel 1 goto fail
 :venvready
 call ".venv\Scripts\activate.bat"
 rem Get the newest Steward first. (One line on purpose: this file may be replaced by the update.)
-python update.py & if errorlevel 3 (start "Steward" "%~f0" %* & exit)
+python update.py & if errorlevel 3 (start "Steward" "%SELF%" %* & exit)
 
 if exist ".venv\steward-installed.txt" goto installed
 echo.
