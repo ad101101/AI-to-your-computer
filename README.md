@@ -35,6 +35,8 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 
 | File | What it does |
 |---|---|
+| `app.py` | Steward's window. It also does the updates and the first-time setup, then runs `steward.py` in the background. |
+| `window_link.py` | The line between the window and `steward.py`. |
 | `steward.py` | The main loop: listen for "Steward", think, act, speak. Start here. |
 | `voice.py` | Ears (microphone + Whisper) and mouth (edge-tts, with your system voice as backup). |
 | `brain.py` | Talks to the AI (Groq, Google Gemini or Claude; a backup takes over when the main one is busy). Contains Steward's personality and the tool loop. |
@@ -46,20 +48,22 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `webpages.py` + `chrome-helper/` | Reads and fills in web pages in Chrome. The folder is the small Chrome extension that does it. |
 | `safety.py` | Panic stop and yes/no confirmations. |
 | `config.py` | Settings you can change: model, your title, sensitivity, hotkey. |
+| `his_name.py` + `my_name.py` | What you call Steward, and what he calls you. Asked once, on the first start. |
 | `make_shortcut.py` | Puts a Steward shortcut (with `steward.ico`) on your Desktop. Runs once on the first start. |
 
 ## Easiest setup: double-click
 
 1. Install Python 3.10 or newer from python.org (Windows: tick "Add Python to PATH").
-2. Double-click **Start Steward (Windows).bat**, or **Start Steward (Mac).command** on a Mac (first time: right-click, Open). On Linux run `./start-steward.sh`.
+2. Double-click **Start Steward (Windows).bat**, or **Start Steward (Mac).command** on a Mac (first time: right-click, Open). On Linux run `./start-steward.sh`. Steward's own window opens, and does the rest.
 3. The first run installs everything (a few minutes) and asks you to pick a brain, once:
-   - **1 = Groq (free with an account, fastest).** It opens [console.groq.com/keys](https://console.groq.com/keys): sign in (Continue with Google is easiest), click *Create API Key*, name it, Submit, Copy, and paste it in. Saved in `groq_key.txt`. If you also have a Gemini key, Gemini is the automatic backup when Groq is busy.
+   - **1 = Groq (free with an account, fastest).** It opens [console.groq.com/keys](https://console.groq.com/keys): sign in (Continue with Google is easiest), click *Create API Key*, name it, Submit, Copy, and paste it in the box. Saved in `groq_key.txt`. If you also have a Gemini key, Gemini is the automatic backup when Groq is busy.
    - **2 = Google Gemini (free).** It opens [aistudio.google.com/apikey](https://aistudio.google.com/apikey): sign in with Google, click *Create API key*, paste it in. Saved in `gemini_key.txt`.
    - **3 = Claude (paid, smartest).** Paste a key from console.anthropic.com. Saved in `api_key.txt`.
 
    Both files stay next to the app and git ignores them. To switch later, delete the file and start again.
 4. The first run also makes a **Steward shortcut on your Desktop** (and in the Start menu on Windows, so you can type "Steward" in Start). After that, just double-click the shortcut. Deleted it by accident? Run `python make_shortcut.py` in the app folder to make it again.
-5. Steward then asks **what you'd like him to call you** (say it, or type it and press Enter). "Bruce", "Master Wayne", "Boss": anything works. He saves it in `my_name.txt` and won't ask again. To change it later, just say "Steward, call me ..." (or delete `my_name.txt` to be asked again).
+5. Steward introduces himself and asks **what you'd like to call him**. Say "Steward" to keep his name, or pick another, like "Jarvis". He then answers to the new name (and still to "Steward"). It is saved in `his_name.txt`. To change it later, say "Steward, change your name to ...". His window and shortcut are still called Steward.
+6. He then asks **what you'd like him to call you** (say it, or type it and press Enter). "Bruce", "Master Wayne", "Boss": anything works. He saves it in `my_name.txt` and won't ask again. To change it later, just say "Steward, call me ..." (or delete `my_name.txt` to be asked again).
 
 The website has one download per system: `Steward-Windows.zip`, `Steward-Mac.zip` and `Steward-Linux.zip` in `docs/download/`. Each shows only its own start file, a READ ME and the `app` folder. (`Steward.zip` has all of them, and is only there so older copies can update themselves.) After changing the app, run `python build_download.py` to rebuild them.
 
@@ -97,19 +101,25 @@ Things to try: "open Notepad", "search the web for weather in London", "set the 
 
 Just ask: "What's 3 plus 3?" or "Open Spotify". You don't have to say "Steward" first. Without his name he only reacts to things that sound like a question or a request.
 
+If he hears something but isn't sure it was for him, he tells you out loud, at most once every 30 seconds. To have him only write it in the window, set `SAY_WHEN_SKIPPED = False` in `config.py`.
+
 **TV or other people setting him off?** Say "Steward, only answer to your name". To go back, say "Steward, answer without your name". He remembers your choice.
 
 Say "goodbye Steward" to quit.
 
-**Rather type?** In voice mode you can also just type your question in the Steward window and press Enter (no need to say "Steward"). Anything you type while Steward is talking or thinking is ignored.
+**Rather type?** Type in the box at the bottom of the window and press Enter (no need to say "Steward"). Typing while he talks makes him stop talking and answer that next.
+
+**The buttons:** **Mic on / Mic off** switches the microphone. **Stop** (or Esc) stops whatever he's doing. **Yes** and **No** appear when he asks before something risky; you can also just say it. **Brain** changes the AI or its key. **Details** shows everything he does behind the scenes, for when something goes wrong. Closing the window switches Steward off.
+
+**Prefer the terminal?** Start him with `python steward.py`, or put `--text` after the name of the start file to type without a window.
 
 ## Showing Steward a picture
 
 Steward can look at a picture file and tell you what's in it, read the writing in it, or answer a question about it.
 
-1. Open the Steward window (the black window where he prints what he hears).
-2. Type your question, for example `what does this say?` (or type nothing for a description).
-3. Open File Explorer, find the picture, and **drag it into the Steward window**. Its location appears after your question.
+1. Open the Steward window.
+2. Press **Add picture** and choose the picture.
+3. Type your question, like "What's in this?"
 4. Press **Enter**. Steward looks and answers out loud.
 
 Then ask follow-ups by voice or typing, like "what colour is the car?", and he looks again.
@@ -134,7 +144,7 @@ doesn't cover what he has to click, and brings it back afterwards, behind your o
   To add Gemini next to Groq, save the key in a file called `gemini_key.txt` in the app folder.
 - **Privacy:** while he works, pictures of your main screen go to that AI, and Google may use what's sent on its free tier to
   improve its products. Close anything private first.
-- He sees the main screen only, and he's too slow for fast games. On a Mac, allow the Terminal under Privacy & Security >
+- He sees the main screen only, and he's too slow for fast games. On a Mac, allow Steward (or the Terminal) under Privacy & Security >
   Screen Recording and Accessibility.
 
 ## Writing in websites (Chrome, one-time setup)
@@ -159,6 +169,23 @@ Say "send it" and he reads back who it's to and asks once before pressing the bu
   The rest of the page, and what's already written in the boxes, doesn't.
 - It can't work in Google Docs or on Chrome's own settings pages. In Google Docs, click the page and say "type ...".
 
+## Sending Twitch chat messages
+
+Steward can send a message in a Twitch chat for you. It uses the same Chrome helper as above, so set that up first, and
+sign in to Twitch in Chrome. Then say:
+
+- "Go on Twitch and say good luck in xqc's chat"
+- "Send hello everyone in this Twitch chat" (when a channel is already open in Chrome)
+
+He opens the channel, types the message where you can see it, and asks once: *Shall I send "good luck" in xqc's Twitch
+chat?* Say yes and it's sent from your account. Say no and it stays in the box, unsent.
+
+- The first time in a channel, Twitch may show its chat rules. Read them, click **Okay, Got It**, and ask Steward again.
+- If he mishears a channel's name, type the request in his window instead.
+- He only chats when you ask. He doesn't read the chat or answer viewers by himself.
+- He won't send Twitch commands, such as /ban or /raid.
+- Some chats only let followers or subscribers write, or want you to accept their rules first. He tells you when a message didn't go.
+
 ## CPU temperature
 
 "How busy is my CPU?" and "How hot is my CPU?" both just work. On Windows, the first time you ask how hot it is:
@@ -180,7 +207,7 @@ Linux works without any setup. Macs don't share the temperature; a free app like
 
 ## Safety
 
-- **Panic stop:** press **Ctrl+Shift+X** at any time. Steward stops talking, stops acting, and forgets the current task. Ctrl+C in the terminal also quits him.
+- **Panic stop:** press **Ctrl+Shift+X** at any time. Steward stops talking, stops acting, and forgets the current task. The **Stop** button in his window does the same.
 - While he is moving the mouse or typing, slamming the mouse into a screen corner aborts too.
 - He **just does** harmless things: opening apps, links, files and the top search result, searching, changing the volume.
 - He **asks first** before deleting (files go to the Recycle Bin, not gone forever), overwriting a file, pressing Enter (unless you told him to press it), pressing a website button that might send something, or sending, posting, or buying anything. Only a clear "yes" counts; anything else is a no.
@@ -201,9 +228,9 @@ Listening (Whisper) and speaking (edge-tts, no key needed) are free. The brain c
 - **He doesn't hear you:** lower `SPEECH_SENSITIVITY` in `config.py` (e.g. 1.5). **He reacts to noise:** raise it (e.g. 3.0).
 - **He mishears "Steward":** add the word Whisper hears to `WAKE_WORDS` (it prints what it heard as `You: ...`).
 - **Slow to understand:** use `WHISPER_MODEL = "tiny.en"`.
-- **Robotic voice instead of Aria:** edge-tts needs internet. The terminal shows `[mouth] edge-tts failed (...)` with the reason. To always use the offline voice, set `VOICE_ENGINE = "system"` in `config.py`.
+- **Robotic voice instead of Aria:** edge-tts needs internet. **Details** in the window shows `[mouth] edge-tts failed (...)` with the reason. To always use the offline voice, set `VOICE_ENGINE = "system"` in `config.py`.
 - **Try other voices:** run `edge-tts --list-voices`, then set `EDGE_VOICE` in `config.py` (e.g. `en-GB-ThomasNeural`).
-- **"API key appears to be missing":** step 4 above, then open a new terminal. Using the start file? Delete `gemini_key.txt` or `api_key.txt` and start again to re-enter it.
+- **"API key appears to be missing":** step 4 above, then open a new terminal. Using Steward's window? Press **Brain** and paste the key again.
 - **"Used up my free thinking":** you hit Gemini's free limit. Wait a minute (or until midnight Pacific time for the daily limit), or switch to Claude.
 
 ## What's next (planned)

@@ -594,7 +594,8 @@ def make_window_class():
             talk = self.pages["talk"]
             top = tk.Frame(talk, bg=BG)
             top.pack(fill="x", padx=s(14), pady=(s(12), 0))
-            self.label(top, "Steward", 24, weight="bold", kind="title").pack(side="left")
+            self.name = self.label(top, "Steward", 24, weight="bold", kind="title")
+            self.name.pack(side="left")
             Pill(top, self, "Details", lambda: self.page("details"), small=True).pack(side="right")
             self.brain_button = Pill(top, self, "Brain", self.open_brain, small=True)
             self.brain_button.pack(side="right", padx=(0, s(8)))
@@ -881,7 +882,10 @@ def make_window_class():
         def on_level(self, value):
             self.crest.target = max(self.crest.target, value)
 
-        def on_said(self, text):
+        def on_said(self, text, name="Steward"):
+            if name != self.name["text"]:  # you can give him another name
+                self.name.configure(text=name if len(name) < 14 else name[:12] + "...")
+                self.crest.itemconfigure(self.crest.letter, text=name[:1].upper())
             self.chat.add("said", text)
 
         def on_you(self, text):

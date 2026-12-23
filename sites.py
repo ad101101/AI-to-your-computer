@@ -79,7 +79,7 @@ _NEARBY = re.compile(rf"{_START}(?:{_SEARCH}|where is|where's|where are) "
 # Not a site's job: your own files, the normal web, a choice of browser, or a second step for the AI.
 _NOT_HERE = re.compile(r"\b(?:files?|search (?:bar|box|section|field)|folders?|desktop|documents|downloads|my (?:computer|pc|laptop)|the web|the internet|online|"
                        r"(?:on|in|with|using) (?:my |the |this )?(?:google|chrome|google chrome|edge|firefox|brave|opera|bing)|"
-                       r"(?:and|then) (?:then )?(?:open|click|tell|read|play|write|save|type|send|give|pick|choose))\b", re.I)
+                       r"(?:and|then) (?:then )?(?:open|click|tell|read|play|write|save|type|send|say|message|chat|give|pick|choose))\b", re.I)
 
 
 def _near_me(query):

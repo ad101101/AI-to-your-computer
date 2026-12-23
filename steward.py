@@ -18,6 +18,7 @@ from pathlib import Path
 
 import config
 import cputemp
+import his_name
 import my_name
 import safety
 import screen
@@ -28,24 +29,20 @@ from brain import make_brain
 
 
 # "Hey Steward" is just calling him, not a command.
-GREETINGS = {"", "hey", "hi", "hello", "ok", "okay", "yo", "oh", "um", "uh", "so"}
+GREETINGS = his_name.GREETINGS
 
 
 def find_command(heard: str):
     """If the wake word is in what was heard, return the command ('' if there isn't one). Else None.
     The command normally follows the name, but "What's 3 plus 3, Steward?" works too."""
+    called = his_name.find(heard)  # the name the user gave him, if it isn't Steward
+    if called:
+        return command_around(heard, called.start("name"), called.end("name"))
     for wake in sorted(config.WAKE_WORDS, key=len, reverse=True):  # "steward's" before "steward"
         # Not when the name is part of a link or file name, like steward-ai.com.
         m = re.search(rf"(?<![\w/.@-]){re.escape(wake)}(?![\w/@]|[-.]\w)", heard, re.I)
         if m:
-            # Keep dots and slashes inside the command, or "google.com" turns into "google com".
-            after = re.sub(r"^[^\w~/\\\"']+", "", heard[m.end():]).strip()
-            after = after if re.search(r"\w", after) else ""
-            before = heard[:m.start()].strip(" ,.!?;:-")
-            plain = re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", before.lower())).strip()
-            if not after and plain.endswith("shut down"):
-                return "shut down steward"  # close Steward himself, not the computer
-            return after or ("" if plain in GREETINGS else before)
+            return command_around(heard, m.start(), m.end())
     # Misheard, like "Stuward, open the top link": accept a near miss as the first or last word.
     words = heard.split()
     first = 0
@@ -58,7 +55,21 @@ def find_command(heard: str):
     return None
 
 
+def command_around(heard: str, start: int, end: int) -> str:
+    """The command before or after his name, which is at heard[start:end]."""
+    # Keep dots and slashes inside the command, or "google.com" turns into "google com".
+    after = re.sub(r"^[^\w~/\\\"']+", "", heard[end:]).strip()
+    after = after if re.search(r"\w", after) else ""
+    before = heard[:start].strip(" ,.!?;:-")
+    plain = re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", before.lower())).strip()
+    if not after and plain.endswith("shut down"):
+        return "shut down steward"  # close Steward himself, not the computer
+    return after or ("" if plain in GREETINGS else before)
+
+
 def sounds_like_name(word: str) -> bool:
+    if his_name.sounds_like(word):
+        return True
     return (word.isalpha() and word.startswith("st") and len(word) in (6, 7, 8) and word not in config.WAKE_WORDS
             and any(difflib.SequenceMatcher(None, word, name).ratio() >= 0.83 for name in ("steward", "stewart")))
 
@@ -84,11 +95,13 @@ ASKING = re.compile(
     r"will|would|should|has|have)(?:'s|s|'re|'d|'ll|n't)?\b"
     r"|^(?:open|launch|close|play|pause|search|find|look|show|tell|explain|give|make|create|write|read|"
     r"list|type|press|click|take|set|turn|mute|unmute|increase|decrease|delete|remove|move|copy|rename|"
-    r"go to|name (?:this|that)|google|visit|start|check|calculate|translate|describe|define|summarize|remind|help|call me|"
+    r"go (?:to|in|into|on|onto)|name (?:this|that)|google|visit|start|check|calculate|translate|describe|define|summarize|remind|help|call me|"
     r"fill|compose|draft|reply|send|email|put|enter)\b")
-ON_A_SITE = re.compile(r"^(?:in|on|inside) (?:the |this |that |my )?(?:google|chrome|youtube|maps|amazon|spotify|reddit|netflix|"
+# "say hello in xqc's chat", "message the Twitch chat that I'm late".
+IN_CHAT = re.compile(r"^(?:say|tell|message|write|chat)\b.*\b(?:twitch|chat)\b")
+ON_A_SITE = re.compile(r"^(?:in|on|inside) (?:the |this |that |my )?(?:google|chrome|youtube|maps|amazon|spotify|reddit|netflix|twitch|"
                        r"page|website|site|screen|tab|window|app)\b.*\b(?:go|open|click|press|search|find|look|type|scroll|play|pick|"
-                       r"choose|show|select|close|write)\b")
+                       r"choose|show|select|close|write|say|send|message)\b")
 NEED_NAME = re.compile(r"\b(?:only|just) (?:answer|listen|respond|reply|react)\b.*\b(?:name|to|say)$"
                        r"|\bwait for your name\b")
 NO_NAME = re.compile(r"\b(?:don't|do not|dont) (?:need|have) (?:to say )?your name\b"
@@ -104,6 +117,8 @@ def sounds_meant_for_me(heard: str) -> bool:
     text = re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", heard.lower())).strip()
     if is_stop(text):
         return True
+    if his_name.is_clear_request(heard):
+        return True  # "change your name to Jarvis"
     if is_goodbye(text):
         return False  # a goodbye on the TV mustn't switch Steward off
     text = re.sub(r"^i(?:'d| would)? (?:want|need|like) you to ", "", LEAD_INS.sub("", text))
@@ -112,7 +127,7 @@ def sounds_meant_for_me(heard: str) -> bool:
         return False  # that's somebody talking, not a question
     if MOVE_IT.match(text):
         return True  # "on this browser behind you"
-    if words >= 4 and ON_A_SITE.match(text):
+    if words >= 4 and (ON_A_SITE.match(text) or IN_CHAT.match(text)):
         return True  # "on this Google Maps, go to the search box"
     return (words >= 2 and bool(ASKING.match(text))) or (words >= 3 and heard.rstrip().endswith("?"))
 
@@ -364,7 +379,7 @@ def picture_hint(cmd: str) -> str:
     path, question = found
     vision.last_picture = path
     print(f"[eyes] Picture received: {path}")
-    question = re.sub(rf"^(?:{'|'.join(map(re.escape, config.WAKE_WORDS))})\b[\s,]*", "", question,
+    question = re.sub(rf"^(?:{'|'.join(map(re.escape, config.WAKE_WORDS))})\b[\s,]*", "", his_name.strip_from_start(question),
                       flags=re.I) or "Describe this picture."
     return f"{question}\n(The user just gave you a picture called {path.name}. Look at it with look_at_picture, path left empty.)"
 
@@ -424,6 +439,13 @@ def main():
         print(f"  [confirm] {'YES' if ok else 'NO'} ({answer!r})")
         return ok
 
+    def listen_once(ears, seconds: float) -> str:
+        """The answer to a question. When typing, an empty line counts as no answer."""
+        ears.short_ok = True  # "Max." is a very short sound
+        answer = ears.listen(timeout=seconds) if args.text else listen_for(ears, seconds)
+        ears.short_ok = False
+        return answer
+
     safety.set_confirm_function(ask_yes_no)
     cputemp.say = mouth.say  # he explains the Windows permission box before it appears
 
@@ -436,6 +458,18 @@ def main():
     asked_back = False  # did Steward's last answer end with a question?
     last_question = ""  # that question
     answer_until = 0.0  # until when a short answer to that question still counts
+
+    last_skip_said = float("-inf")  # when he last said out loud that he skipped something
+
+    def say_skipped():
+        """Tell the user that what was just heard wasn't answered. Said out loud, but not over
+        and over: with the TV on, he'd never stop talking."""
+        nonlocal last_skip_said
+        print("[ears] Not answered, because it didn't sound like a question or request. "
+              f'Start with "{his_name.current}" if it was for me.')
+        if config.SAY_WHEN_SKIPPED and time.time() - last_skip_said >= config.SKIPPED_QUIET_SECONDS:
+            mouth.say(f"I wasn't sure that was for me, sir. If it was, start with {his_name.current}.")
+            last_skip_said = time.time()
 
     def is_answer(heard: str) -> bool:
         return time.time() < answer_until and len(heard.split()) <= 6
@@ -455,6 +489,10 @@ def main():
             name = my_name.clean(new_name.group(1))
             my_name.use(name)
             mouth.say(f"Very good. From now on you are {name}.")
+            return True
+        his_new_name = his_name.wanted(cmd)
+        if his_new_name is not None:
+            his_name.change(his_new_name, mouth, ears, listen_once, ask_yes_no)
             return True
         if is_stop(cmd):
             brain.reset()
@@ -499,7 +537,9 @@ def main():
         return True
 
     window_link.send("ready")
-    my_name.ask_first_time(mouth, ears, listen_for)  # first start only: "What would you like me to call you?"
+    # First start only: "What would you like to call me?", then "What would you like me to call you?"
+    met = his_name.ask_first_time(mouth, ears, listen_once, ask_yes_no)
+    my_name.ask_first_time(mouth, ears, listen_once, introduced=met)
 
     if args.text:
         mouth.say(f"Good evening, {config.YOUR_TITLE}. What can I do for you?")
@@ -507,7 +547,9 @@ def main():
         mouth.say(f"Good evening, {config.YOUR_TITLE}. " + (
             "Just say my name when you need me." if name_needed() else "Just ask me anything."))
         if not name_needed():
-            print('[tip] No need to say "Steward". Too chatty with the TV on? Say "Steward, only answer to your name".')
+            print(f'[tip] No need to say "{his_name.current}". Too chatty with the TV on? '
+                  f'Say "{his_name.current}, only answer to your name".')
+        print(f'[tip] Want to call me something else? Say "{his_name.current}, change your name".')
         print("[tip] Rather type? Just type your question and press Enter. Keys pressed while Steward talks are ignored.")
 
     try:
@@ -536,12 +578,11 @@ def main():
                     cmd, unnamed = heard, not name_needed()
                 if cmd is None and not name_needed():
                     if not sounds_meant_for_me(heard):
-                        print("[ears] Not answered, because it didn't sound like a question or request. "
-                              'Start with "Steward" if it was for me.')
+                        say_skipped()
                         continue
                     cmd, unnamed = heard, True
                 if cmd is None:
-                    print(f'[ears] Not answered, because it didn\'t include "{config.WAKE_WORDS[0].title()}". '
+                    print(f'[ears] Not answered, because it didn\'t include "{his_name.current}". '
                           "Say my name first, or type it.")
                     continue  # not talking to Steward
                 if cmd == "":
@@ -567,8 +608,7 @@ def main():
                 if after_wake:
                     unnamed = False
                 elif unnamed and not asked_back and not is_answer(follow) and not sounds_meant_for_me(follow):
-                    print("[ears] Not answered, because it didn't sound like a question or request. "
-                          'Start with "Steward" if it was for me.')
+                    say_skipped()
                     break
                 follow = after_wake if after_wake else follow
                 if not handle(follow):

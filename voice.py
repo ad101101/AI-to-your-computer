@@ -21,6 +21,7 @@ import uuid
 import wave
 
 import config
+import his_name
 import safety
 import window_link
 
@@ -257,7 +258,7 @@ class Ears:
             segments, _ = self.model.transcribe(audio, language="en", beam_size=1,
                                                 condition_on_previous_text=False,
                                                 without_timestamps=True,
-                                                initial_prompt=HINT)
+                                                initial_prompt=hint())
             text = " ".join(_keep_speech(segments, lambda s, k: getattr(s, k))).strip()
         if text.lower().strip(" .!?,") in HALLUCINATIONS:
             text = ""
@@ -285,7 +286,7 @@ class Ears:
             w.setframerate(SAMPLE_RATE)
             w.writeframes((np.clip(audio, -1, 1) * 32767).astype(np.int16).tobytes())
         fields = {"model": config.GROQ_LISTEN_MODEL, "language": "en", "temperature": "0",
-                  "response_format": "verbose_json", "prompt": HINT}
+                  "response_format": "verbose_json", "prompt": hint()}
         boundary = uuid.uuid4().hex
         body = b"".join(
             f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
@@ -315,7 +316,8 @@ class Ears:
 
 
 # Helps Whisper spell the wake word and common commands right.
-HINT = "Talking to Steward, my computer assistant."
+def hint() -> str:
+    return f"Talking to {his_name.current}, my computer assistant."
 
 
 def _keep_speech(segments, get):
@@ -440,7 +442,7 @@ class Mouth:
 
     def say(self, text: str):
         window_link.hush.clear()
-        window_link.send("said", text=text)
+        window_link.send("said", text=text, name=his_name.current)
         window_link.status("speaking")
         try:
             self._say(text)
@@ -448,7 +450,7 @@ class Mouth:
             window_link.status("thinking")
 
     def _say(self, text: str):
-        print(f"Steward: {text}")
+        print(f"{his_name.current}: {text}")
         if self.silent or not text or safety.PANIC.is_set():
             return
         if self.edge_ok:
