@@ -28,6 +28,7 @@ import screen
 import sites
 import suggestions
 import timers
+import virus_check
 import webpages
 import window_link
 import word_app
@@ -120,7 +121,7 @@ ASKING = re.compile(
     r"will|would|should|has|have)(?:'s|s|'re|'d|'ll|n't)?\b"
     r"|^(?:open|launch|close|play|pause|search|find|look|show|tell|explain|give|make|create|write|read|"
     r"list|type|press|click|take|set|turn|mute|unmute|increase|decrease|delete|remove|move|copy|rename|"
-    r"go (?:to|in|into|on|onto)|name (?:this|that)|google|visit|start|check|calculate|translate|describe|define|summarize|remind|help|call me|"
+    r"go (?:to|in|into|on|onto)|name (?:this|that)|google|visit|start|check|scan|calculate|translate|describe|define|summarize|remind|help|call me|"
     r"fill|compose|draft|reply|send|email|put|enter|highlight|underline|edit|fix|correct|rewrite)\b")
 # "say hello in xqc's chat", "message the Twitch chat that I'm late".
 IN_CHAT = re.compile(r"^(?:say|tell|message|write|chat)\b.*\b(?:twitch|chat)\b")
@@ -509,6 +510,7 @@ def main():
 
     safety.set_confirm_function(ask_yes_no)
     cputemp.say = mouth.say  # he explains the Windows permission box before it appears
+    virus_check.say = mouth.say
 
     timers.announce = lambda text: mouth.announce(text, ears)
     suggestions.announce = timers.announce

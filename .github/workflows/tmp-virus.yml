@@ -1,0 +1,13 @@
+name: tmp-virus
+on: {push: {branches: [claude/project-thread-u4cfff]}}
+jobs:
+  scan:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q psutil
+      - run: python vtest/run.py
+        env: {PYTHONUTF8: "1", PYTHONPATH: "."}
