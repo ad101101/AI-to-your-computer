@@ -9,7 +9,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q pyautogui pynput pillow
-      - run: python uitest/run.py
+      - run: python uitest/hit.py
         env: {PYTHONUTF8: "1"}
       - if: always()
         shell: python
