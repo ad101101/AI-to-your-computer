@@ -143,12 +143,17 @@ def _scan_with_defender(path: Path):
     raise Problem("Microsoft Defender couldn't finish the check, so it's not known if this is safe." + _other_antivirus())
 
 
-def _other_antivirus() -> str:
-    """Another antivirus (Norton, McAfee...) switches Defender off. That one has to do the check then."""
+def _other_names() -> list:
+    """The antivirus programs on this Windows computer, apart from Defender."""
     names = [n.strip() for n in _powershell(
         "Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction SilentlyContinue "
         "| ForEach-Object { $_.displayName }").splitlines()]
-    names = [n for n in dict.fromkeys(names) if n and "defender" not in n.lower()]
+    return [n for n in dict.fromkeys(names) if n and "defender" not in n.lower()]
+
+
+def _other_antivirus() -> str:
+    """Another antivirus (Norton, McAfee...) switches Defender off. That one has to do the check then."""
+    names = _other_names()
     if names:
         return (f" {names[0]} is installed, and usually switches Defender off. The user can right-click the file "
                 f"and choose to scan it with {names[0]}.")
@@ -161,9 +166,21 @@ def _defender_age():
     return int(age) if age.isdigit() else None
 
 
-def _scan_with_clamav(path: Path):
-    program = shutil.which("clamscan") or next(
+def _clamav():
+    """ClamAV's command, or None."""
+    return shutil.which("clamscan") or next(
         (p for p in ("/opt/homebrew/bin/clamscan", "/usr/local/bin/clamscan") if os.path.exists(p)), None)
+
+
+def available() -> bool:
+    """Is there an antivirus here that Steward can use? He only offers to check files when there is."""
+    if SYSTEM == "Windows":
+        return _defender() is not None and not _other_names()  # another antivirus usually switches Defender off
+    return _clamav() is not None
+
+
+def _scan_with_clamav(path: Path):
+    program = _clamav()
     if program is None:
         how = "brew install clamav" if SYSTEM == "Darwin" else "sudo apt install clamav"
         raise Problem("There's no antivirus here that I can use. The free ClamAV works: the user can install it "
