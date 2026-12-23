@@ -255,7 +255,7 @@ document.getElementById('watching').innerHTML=parts(watching);
 
 const groups=[
 ['Apps and the web',['open Notepad','open Spotify','search the web for weather in London','open YouTube']],
-['Files',['what’s on my Desktop?','make a file on my Desktop called shopping.txt with eggs and milk','find my budget spreadsheet','read me my notes file']],
+['Files',['what’s on my Desktop?','make a file on my Desktop called shopping.txt with eggs and milk','find my budget spreadsheet','read me my history essay','read me the latest PDF']],
 ['On your screen',['play the second video','scroll down','what does this error mean?','turn on dark mode in Settings']],
 ['Sound, time and you',['set the volume to 30','set a timer for 10 minutes','remind me to take a break every hour','how hot is my GPU?']]];
 document.getElementById('groups').innerHTML=groups.map(g=>`<div><h3>${g[0]}</h3><ul class="say">${g[1].map(s=>`<li>${s}</li>`).join('')}</ul></div>`).join('');

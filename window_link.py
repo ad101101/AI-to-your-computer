@@ -150,6 +150,12 @@ def next_typed():
         return _typed.popleft() if _typed else None
 
 
+def typed_waiting() -> bool:
+    """Has something been typed that nobody has dealt with yet?"""
+    with _cond:
+        return bool(_typed)
+
+
 def wait_typed(timeout=None, give_up=lambda: False):
     """Wait for something typed in the window. None if there was nothing in time, or give_up() said so."""
     end = None if timeout is None else time.time() + timeout
