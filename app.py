@@ -779,7 +779,7 @@ def make_window_class():
         def send_typed(self):
             text = self.field.take()
             if not (text or self.attached) or not self.ready:
-                if text and self.now == "starting" and all((HERE / f).exists() for f in ("my_name.txt", "his_name.txt")):
+                if text and self.now == "starting" and (HERE / "my_name.txt").exists():
                     self.early.append(text)  # not awake yet: he gets it as soon as he is
                     self.chat.add("you", text)
                 elif text:
