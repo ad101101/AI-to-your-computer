@@ -13,9 +13,9 @@ window_link.send("ready"); time.sleep(1.5)
 gui=screen._gui(); W,H=gui.size()
 def at(x,y): return {"x":x*1000/W,"y":y*1000/H}
 bx,by=W-150,H-190
-plans=[{"see":"a","moves":[{"do":"click","target":"text box",**at(200,130)},{"do":"type","text":"hello","target":"text box"}],"status":"working","left":2},
+plans=[{"see":"a","moves":[{"do":"click","target":"text box",**at(200,(150 if os.name=="nt" else 120))},{"do":"type","text":"hello","target":"text box"}],"status":"working","left":2},
  {"see":"b","moves":[{"do":"click","target":"Play button",**at(bx,by)}],"status":"working","left":1},
- {"see":"c","moves":[{"do":"click","target":"Send","risky":True,**at(200,130)},{"do":"type","text":" there","target":"text box"}],"status":"working","left":0},
+ {"see":"c","moves":[{"do":"click","target":"Send","risky":True,**at(200,(150 if os.name=="nt" else 120))},{"do":"type","text":" there","target":"text box"}],"status":"working","left":0},
  {"see":"d","moves":[],"status":"done","report":"ok"}]
 n=[0]
 def ask(jpeg,prompt):
@@ -24,4 +24,9 @@ def ask(jpeg,prompt):
 screen._helpers=lambda:[("gemini",ask)]
 print("RESULT",screen.use_screen("test"))
 time.sleep(.5); window_link.send("shot",name="after"); time.sleep(1.2)
+
+with screen._out_of_the_picture(): screen.grab().save("uitest/full_left_out.png")
+window_link.send("mini"); time.sleep(1.5); n[0]=1
+print("RESULT2",screen.use_screen("test"))
+time.sleep(1); window_link.send("shot",name="after_mini"); time.sleep(1.2)
 print("SAID",said); window_link.send("finish"); time.sleep(2)

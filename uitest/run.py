@@ -21,6 +21,7 @@ class T(C):
             ImageGrab.grab().save(f"uitest/{name}.png")
             if app.WINDOWS and self.working and self.hidden: self.leave_out(True)
         self.after(120,snap)
+    def on_mini(self): self.iconify()
     def on_finish(self): self.after(300,self.close)
 w=T(queue.Queue()); w.after(90000,w.close); w.mainloop(); time.sleep(1.2); target.kill()
 print(open("uitest/target.log").read())

@@ -1136,7 +1136,7 @@ def make_window_class():
                 return
             left = None if self.working.get("ends") is None else math.ceil(self.working["ends"] - time.time())
             self.time_left.configure(text="Waiting for your answer" if self.question else
-                                     "Looking at your screen" if left is None else
+                                     "Working out how long" if left is None else
                                      f"About {left // 60}:{left % 60:02} left" if left > 0 else "Nearly finished")
             self.after(250, self.count_down)
 
