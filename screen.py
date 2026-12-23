@@ -7,11 +7,13 @@ How it works:
   3. Do those moves, then look again. Repeat until the job is done.
 
 While he works you can: say "stop" or press Ctrl+Shift+X, tell him something ("no, the blue one"),
-or simply grab the mouse. He always asks before sending, posting, buying or deleting.
+or simply grab the mouse. He tells you first how long he needs it, and the app's window counts down. He always asks before sending, posting, buying or deleting.
 """
 import base64
+import contextlib
 import io
 import json
+import math
 import os
 import re
 import threading
@@ -21,6 +23,7 @@ import urllib.request
 
 import config
 import safety
+import window_link
 
 # steward.py fills these in: how to speak, and how to start/stop listening during a job.
 say = print
@@ -30,6 +33,7 @@ listen_stop = lambda: None
 PICTURE_SIZE = 1280      # the screen is shrunk to this many pixels wide before it's sent
 MAX_MOVES = 5            # moves per look
 MOUSE_TAKEN = 80         # the mouse moved this far by itself: the user has taken over
+GROQ_LOOK_SECONDS = 25   # how long a look with Groq takes on average, with its free limit
 MAX_WAIT = 45            # longest wait (seconds) when the free limit for this minute is used up
 
 _told = []               # things the user said during the job
@@ -60,6 +64,7 @@ The picture shows the screen right now. First check whether your last moves work
 {{"see": "one short sentence on what the screen shows now",
  "moves": [up to {most} moves, in order],
  "status": "working" | "done" | "stuck",
+ "left": how many more pictures of the screen you expect to need after these moves before the job is done (0 or more),
  "report": "when done or stuck: one or two spoken sentences for the owner, including any answer they asked for"}}
 
 Moves (x and y are the middle of the target, {scale}):
@@ -110,12 +115,52 @@ def _shrink(img):
     return buf.getvalue(), img.size
 
 
-# Steward's own window often covers the thing he has to click, so it's put away during a job.
-hide_window = False  # steward.py turns this on in voice mode (when typing, you need the window)
+# Steward's own window must not cover the thing he has to click. The app's window turns into a small
+# panel that stays out of the pictures and steps aside (see app.py). A terminal is put away during a job.
+hide_window = False  # steward.py turns this on in voice mode (when typing, you need the terminal)
+
+
+@contextlib.contextmanager
+def _out_of_the_picture():
+    """The app's window doesn't show in pictures of the screen taken inside this block."""
+    window_link.ask_window("photo", on=True)
+    try:
+        yield
+    finally:
+        window_link.send("photo", on=False)
+
+
+def _make_room(move, scale, screen):
+    """Get the app's window out of the way of this move. Returns what's wrong, or None if the move can go ahead."""
+    if not window_link.active or move.get("do") == "wait":
+        return None
+    spots = [s for s in (_point(move, scale, screen), _point(move, scale, screen, "to_x", "to_y")) if s]
+    reply = window_link.ask_window("make_room", spots=spots)
+    if reply and os.name == "nt" and _hand_over_keyboard(reply.get("window")):
+        reply["keyboard"] = False
+    if not reply or not reply.get("clear"):
+        return "the owner's Steward window was in the way"
+    if reply.get("keyboard") and move.get("do") in ("type", "keys"):
+        return "Steward's own window had the keyboard, so nothing was typed. Click in the app you need first"
+    return None
+
+
+def _hand_over_keyboard(window):
+    """Windows: if Steward's window has the keyboard, give it to the window behind it. False if that didn't work."""
+    from ctypes import WinDLL, wintypes
+    user32 = WinDLL("user32")
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    if not window or user32.GetForegroundWindow() != window:
+        return True
+    user32.ShowWindow(wintypes.HWND(window), 6)  # minimizing passes the keyboard on
+    time.sleep(0.3)
+    user32.ShowWindow(wintypes.HWND(window), 4)  # show it again without switching to it
+    time.sleep(0.1)
+    return user32.GetForegroundWindow() != window
 
 
 def _own_windows():
-    """Steward's window(s) on Windows: his own window, or a terminal with "Steward" in its title."""
+    """The terminal Steward runs in, on Windows: the windows with "Steward" in their title."""
     import ctypes
     from ctypes import wintypes
     user32 = ctypes.WinDLL("user32")
@@ -126,7 +171,7 @@ def _own_windows():
         kind, title = ctypes.create_unicode_buffer(64), ctypes.create_unicode_buffer(256)
         user32.GetClassNameW(wintypes.HWND(window), kind, 64)
         user32.GetWindowTextW(wintypes.HWND(window), title, 256)
-        if kind.value in ("CASCADIA_HOSTING_WINDOW_CLASS", "ConsoleWindowClass", "TkTopLevel") and "steward" in title.value.lower() \
+        if kind.value in ("CASCADIA_HOSTING_WINDOW_CLASS", "ConsoleWindowClass") and "steward" in title.value.lower() \
                 and user32.IsWindowVisible(wintypes.HWND(window)) and not user32.IsIconic(wintypes.HWND(window)):
             found.append(window)
         return True
@@ -136,8 +181,8 @@ def _own_windows():
 
 
 def _put_away():
-    """Minimize Steward's window. Returns a function that brings it back, behind the other windows."""
-    if not hide_window or os.name != "nt":
+    """Minimize Steward's terminal. Returns a function that brings it back, behind the other windows."""
+    if not hide_window or window_link.active or os.name != "nt":
         return lambda: None
     try:
         from ctypes import wintypes
@@ -300,8 +345,9 @@ def _pause(seconds):
         time.sleep(0.05)
 
 
-def _next_plan(helpers, jpeg, size, make_prompt):
-    """Ask the AIs in turn. Returns (plan, scale) where scale is what x and y are out of."""
+def _next_plan(helpers, jpeg, size, make_prompt, waiting=lambda seconds: None):
+    """Ask the AIs in turn. Returns (plan, scale) where scale is what x and y are out of.
+    waiting(seconds) is called when he has to wait for the free limit."""
     problems = []
     for attempt in range(2):
         waits = []
@@ -331,6 +377,7 @@ def _next_plan(helpers, jpeg, size, make_prompt):
         if attempt == 0 and waits and min(waits) <= MAX_WAIT:
             if min(waits) > 1:
                 print(f"  [screen] The free limit for this minute is used up. Waiting {min(waits):.0f} seconds...")
+                waiting(min(waits))
             _pause(min(waits) + 0.5)
         else:
             break
@@ -476,6 +523,75 @@ def _do(gui, move, scale):
     return "ok"
 
 
+# ------------------------------------------------------------------- how long it takes ---
+
+class _TimeLeft:
+    """Guesses how much longer he needs the mouse and keyboard, tells you, and keeps the window's countdown right.
+    The AI says how many more looks it expects; how long a look takes is measured during the job."""
+
+    def __init__(self):
+        self.thinking, self.acting = [], []  # seconds each look took so far
+        self.looks = None  # looks still to come, by the AI's last guess
+        self.ends = self.promised = None
+
+    def guess(self, plan, most, helper):
+        """Work out the time left from the AI's newest plan. most = looks he may still take, helper = the AI that looks."""
+        try:
+            looks = round(float(plan.get("left")))
+        except (TypeError, ValueError, OverflowError):
+            looks = 3 if self.looks is None else self.looks - 1
+        self.looks = min(max(looks, 0), max(most, 0))
+        think = sum(self.thinking[-4:]) / len(self.thinking[-4:])
+        act = sum(self.acting[-4:]) / len(self.acting[-4:]) if self.acting else 3.0
+        if helper == "groq":  # its free limit allows about two looks a minute, however quick the first ones are
+            think = max(think, GROQ_LOOK_SECONDS)
+        # These moves, then every look still to come, and one last look to see that it worked.
+        seconds = sum(map(_move_seconds, plan["moves"])) + config.SCREEN_SETTLE_SECONDS + self.looks * (think + act) + think
+        self.ends = time.time() + seconds
+        return seconds
+
+    def later(self, seconds):
+        """Something held him up: a question, or the free limit."""
+        if self.ends:
+            self.ends += seconds
+        if self.promised:
+            self.promised += seconds
+
+    def tell(self, seconds):
+        """Say it out loud before he takes the mouse, and again if it takes much longer. True if he spoke."""
+        if self.promised is None:
+            text = f"I'll need your mouse and keyboard for {_spoken(seconds)}, sir. Say stop at any time."
+        elif time.time() > self.promised and seconds > 15:
+            text = f"This is taking longer than I thought, sir. I need {_spoken(seconds)} more."
+        else:
+            return False
+        listen_stop()  # or he'd hear himself
+        say(text)
+        listen_start()
+        self.ends = self.promised = time.time() + seconds
+        return True
+
+
+def _move_seconds(move):
+    """Roughly how long one move takes."""
+    if move.get("do") == "type":
+        return 0.3 + len(str(move.get("text") or "")) * 0.008
+    if move.get("do") == "wait":
+        try:
+            return min(max(float(move.get("seconds", 1)), 0.2), 5)
+        except (TypeError, ValueError):
+            return 1
+    return 0.6
+
+
+def _spoken(seconds):
+    """"about 40 seconds", "about 2 minutes": rounded up, because it's only a guess."""
+    if seconds <= 50:
+        return f"about {max(1, math.ceil(seconds / 10)) * 10} seconds"
+    minutes = max(1, math.ceil((seconds - 15) / 60))
+    return "about a minute" if minutes == 1 else f"about {minutes} minutes"
+
+
 # ------------------------------------------------------------------------------ the job ---
 
 def use_screen(task: str):
@@ -486,29 +602,51 @@ def use_screen(task: str):
                 "aistudio.google.com/apikey.")
     gui = _gui()
     _take_told()  # forget anything left from an earlier job
-    say("On it, sir. Say stop at any time.")
     bring_back = _put_away()
-    listen_start()
+    window_link.send("working", step="Looking at the screen")
+
+    def begin():
+        say("On it, sir. Let me look at the screen.")
+        listen_start()  # not earlier, or he'd hear himself
+    opening = threading.Thread(target=begin, daemon=True)
+    opening.start()  # the first look happens while he talks
     try:
-        return _work(gui, task, helpers)
+        return _work(gui, task, helpers, opening)
     except gui.FailSafeException:
         safety.panic("mouse in the corner")
         return "Stopped: the user pushed the mouse into a corner."
     finally:
+        opening.join()
         listen_stop()
         bring_back()
+        window_link.send("work_over")
 
 
-def _work(gui, task, helpers):
+def _far(a, b):
+    """Has the mouse moved so far that it must have been you?"""
+    return max(abs(a[0] - b[0]), abs(a[1] - b[1])) > MOUSE_TAKEN
+
+
+def _work(gui, task, helpers, opening):
     import platform
     system = {"Darwin": "Mac"}.get(platform.system(), platform.system())
     history, notes = [], []
+    clock = _TimeLeft()
+
+    def show(step):
+        window_link.send("working", step=step, ends=clock.ends)
+
+    def waiting(seconds):
+        clock.later(seconds)
+        show("Waiting for the free AI limit")
 
     for look in range(1, config.SCREEN_MAX_LOOKS + 1):
         if safety.PANIC.is_set():
             return "Stopped by the user."
         notes += _take_told()
-        jpeg, size = _shrink(grab())
+        with _out_of_the_picture():
+            picture = grab()
+        jpeg, size = _shrink(picture)
 
         def prompt(scale_words):
             said = "".join(f'The owner added while you were working: "{n}"\n' for n in notes)
@@ -517,7 +655,10 @@ def _work(gui, task, helpers):
 
         # The mouse shouldn't move while he thinks. If it does, you've taken over.
         before = gui.position()
-        plan, scale = _next_plan(helpers, jpeg, size, prompt)
+        started = time.time()
+        plan, scale = _next_plan(helpers, jpeg, size, prompt, waiting)
+        clock.thinking.append(time.time() - started)
+        opening.join()
         if safety.PANIC.is_set():
             return "Stopped by the user."
         if plan.get("see"):
@@ -536,11 +677,14 @@ def _work(gui, task, helpers):
             _pause(0.5)
             continue
 
+        now = gui.position()
+        if clock.tell(clock.guess(plan, config.SCREEN_MAX_LOOKS - look, helpers[0][0])) and not _far(before, now):
+            before = gui.position()  # you may have let go of the mouse while he was talking
+        started = time.time()
         for move in plan["moves"]:
             if safety.PANIC.is_set():
                 return "Stopped by the user."
-            now = gui.position()
-            if max(abs(now[0] - before[0]), abs(now[1] - before[1])) > MOUSE_TAKEN:
+            if _far(before, gui.position()):
                 return ("Stopped, because the user moved the mouse and took over. Not finished. So far: "
                         + ("; ".join(history[-5:]) or "nothing"))
             with _told_lock:
@@ -549,6 +693,7 @@ def _work(gui, task, helpers):
             question = _needs_yes(move)
             if question:
                 listen_stop()  # the answer must reach the question, not the job
+                asked = time.time()
                 ok = safety.confirm(question)
                 if safety.PANIC.is_set():
                     return "Stopped by the user."
@@ -556,15 +701,20 @@ def _work(gui, task, helpers):
                     return f"The user said no to: {question} It was not done, and I stopped there."
                 listen_start()
                 before = gui.position()  # you may have used the mouse while answering
+                clock.later(time.time() - asked)
+                started += time.time() - asked
             did = _describe(move)
             print(f"  [screen {look}] {did}")
-            result = _do(gui, move, scale)
+            show(did[:1].upper() + did[1:])
+            result = _make_room(move, scale, gui.size()) or _do(gui, move, scale)
             before = gui.position()
             history.append(did if result == "ok" else f"{did}: FAILED, {result}")
             if result != "ok":
                 break
             _pause(0.15)
         _pause(config.SCREEN_SETTLE_SECONDS)  # let the screen catch up before looking again
+        clock.acting.append(time.time() - started)
+        show("Looking at the screen")
     return (f"Not finished: I stopped after {config.SCREEN_MAX_LOOKS} looks at the screen. Last steps: "
             + "; ".join(history[-3:]) + ". Tell the user how far it got. Don't start again unless they ask.")
 
@@ -579,7 +729,9 @@ def look_at_screen(question: str = "What is on the screen?"):
         path = Path(folder) / "screen.png"
         bring_back = _put_away()
         try:
-            grab().save(path)
+            with _out_of_the_picture():
+                picture = grab()
+            picture.save(path)
         finally:
             bring_back()
         return "What the screen shows: " + vision.look(path, question)

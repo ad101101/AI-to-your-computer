@@ -30,6 +30,8 @@ _question = 0  # number of the question on the screen now, 0 = none
 _questions = 0
 _level_sent = 0.0
 _timers_shown = []
+_asked = 0  # number of the last thing ask_window() asked
+_replies = {}
 now = ""  # what he's doing, see status()
 
 
@@ -54,6 +56,21 @@ def show_timers():
     if running != _timers_shown:
         _timers_shown = running
         send("timers", running=running)
+
+
+def ask_window(kind: str, wait: float = 2.0, **data):
+    """Ask the window to do something and wait until it has. Returns its reply (a dict), or None if none came."""
+    global _asked
+    if not active:
+        return None
+    with _cond:
+        _asked += 1
+        number = _asked
+        _replies.clear()
+    send(kind, number=number, **data)
+    with _cond:
+        _cond.wait_for(lambda: number in _replies, wait)
+        return _replies.pop(number, None)
 
 
 def level(value: float):
@@ -104,6 +121,10 @@ def _read(lines, on_stop):
                 fits = _question and message.get("question") == _question
             if fits:
                 _add("yes" if message.get("yes") is True else "no")
+        elif kind == "reply":
+            with _cond:
+                _replies[message.get("number")] = message
+                _cond.notify_all()
         elif kind == "stop":
             on_stop()
         elif kind == "called":

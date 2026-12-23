@@ -180,8 +180,12 @@ Like everything else you send to free AI services, don't show him anything priva
 
 Ask for something inside an app or website, like "play the second video", "scroll down" or "turn on dark mode in
 Settings". Steward looks at your screen, moves the mouse, clicks and types, then looks again until it's done.
-While he works, he prints each step in his window. In voice mode on Windows he puts that window away first, so it
-doesn't cover what he has to click, and brings it back afterwards, behind your other windows.
+
+Before he takes the mouse he says how long he needs it, like "I'll need your mouse and keyboard for about 40 seconds".
+It's a guess: he says so if it takes much longer. His window stays open as a small panel in a corner, with a countdown,
+what he's doing and a Stop button. It jumps to another corner when he has to click where it is, and goes back to its
+normal size when he's done. (On Windows the panel doesn't show in screenshots or recordings while he works. When you run
+him in a terminal, he puts the terminal away instead.)
 
 - **Quickest on Windows:** name the button, like "click Begin Descent". Windows finds it by its name, so no AI is needed and
   nothing is sent anywhere.
