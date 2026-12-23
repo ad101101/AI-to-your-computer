@@ -604,6 +604,7 @@ def make_window_class():
             self.crest.pack()
             self.status = self.label(talk, "", 15, SOFT, wraplength=s(400))
             self.status.pack(pady=(0, s(8)))
+            self.clocks = self.label(talk, "", 24, CREAM, "bold", wraplength=s(420))  # only there while a timer runs
 
             under = tk.Frame(talk, bg=BG)
             under.pack(side="bottom", fill="x", padx=s(14), pady=(s(6), s(14)))
@@ -811,6 +812,7 @@ def make_window_class():
             self.behind.stop()
             self.ready, self.question, self.has_mic, self.mic = False, 0, True, True
             self.ask_with()
+            self.on_timers([])
             self.events = queue.Queue()  # whatever the old one still says doesn't matter
             self.behind = Behind(self.events)
             self.behind.start()
@@ -879,6 +881,29 @@ def make_window_class():
                 self.now = now
                 self.show_status()
 
+        def on_timers(self, running):
+            """Steward's timers changed. Each has a label and "ends", a time.time()."""
+            self.running = running
+            self.show_timers()
+
+        running, clock_job = (), None
+
+        def show_timers(self):
+            if self.clock_job:
+                self.after_cancel(self.clock_job)
+                self.clock_job = None
+            texts = []
+            for timer in self.running:
+                left = max(0, math.ceil(timer["ends"] - time.time()))
+                clock = f"{left // 3600}:{left % 3600 // 60:02}:{left % 60:02}" if left >= 3600 else f"{left // 60}:{left % 60:02}"
+                texts.append(clock + (f"  {timer['label']}" if timer.get("label") else ""))
+            if texts:
+                self.clocks.configure(text="\n".join(texts), font=self.font(24 if len(texts) == 1 else 17, "bold"))
+                self.clocks.pack(after=self.status, pady=(0, self.s(8)))
+                self.clock_job = self.after(250, self.show_timers)
+            else:
+                self.clocks.pack_forget()
+
         def on_level(self, value):
             self.crest.target = max(self.crest.target, value)
 
@@ -936,6 +961,7 @@ def make_window_class():
                 self.on_step("Listening to the room. Please stay quiet for a second")
 
         def on_failed(self, text):
+            self.on_timers([])
             self.ready, self.question, self.now = False, 0, "stopped"
             self.page("talk")
             self.chat.add("note", text + " Press Try again. If it keeps happening, the reason is in Details.")
