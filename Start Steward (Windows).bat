@@ -1,5 +1,5 @@
 @echo off
-rem Double-click this file to start Steward. The first run sets everything up (a few minutes).
+rem Double-click this file to start Steward. The first run sets everything up (a minute or two).
 title Steward
 set "SELF=%~f0"
 cd /d "%~dp0"
@@ -16,7 +16,7 @@ rem start this file with something after its name, like --text.
 if "%~1"=="" (%PY% app.py --launch && exit 0)
 
 if exist ".venv\Scripts\python.exe" goto venvready
-echo First run: getting Steward ready. This takes a few minutes, once.
+echo First run: getting Steward ready. This takes a minute or two, once.
 %PY% -m venv .venv
 if errorlevel 1 goto fail
 :venvready
@@ -26,7 +26,7 @@ python update.py & if errorlevel 3 (start "Steward" "%SELF%" %* & exit)
 
 if exist ".venv\steward-installed.txt" goto installed
 echo.
-echo Downloading and installing the parts Steward needs. This can take a few minutes...
+echo Downloading and installing the parts Steward needs. This can take a minute or two...
 python install_deps.py
 if errorlevel 1 goto fail
 echo done> ".venv\steward-installed.txt"

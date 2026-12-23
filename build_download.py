@@ -38,7 +38,7 @@ READ_ME = """HOW TO START STEWARD
 
 You need Python 3.10 or newer from https://www.python.org/downloads/{python_tip}
 
-Steward's window opens. The first start takes a few minutes while everything
+Steward's window opens. The first start takes a minute or two while everything
 installs, then asks you to pick a brain, once: Groq (FREE with a free account
 at https://console.groq.com/keys, the fastest), Google Gemini (FREE key from
 https://aistudio.google.com/apikey) or Claude (paid, from
