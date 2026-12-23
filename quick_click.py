@@ -190,7 +190,7 @@ def _words(own):
         lines = {}
         for text, x, y, w, h, line in _reader.ask(op="read", picture=path):
             lines.setdefault(line, []).append((str(text), tuple(round(v / zoom) for v in (x, y, w, h))))
-        return list(lines.values())
+        return _join_rows(list(lines.values()))
     finally:
         os.unlink(path)
 
@@ -225,6 +225,21 @@ def _union(places):
     return x, y, max(p[0] + p[2] for p in places) - x, max(p[1] + p[3] for p in places) - y
 
 
+def _join_rows(lines):
+    """Windows takes "BEGIN    DESCENT" with wide spaces for two texts. Put neighbours on the same row back together."""
+    rows = []
+    for line in sorted(lines, key=lambda l: _union([p for _, p in l])[0]):
+        x, y, _, h = _union([p for _, p in line])
+        for row in rows:
+            rx, ry, rw, rh = _union([p for _, p in row])
+            if abs((y + h / 2) - (ry + rh / 2)) < min(h, rh) / 2 and max(h, rh) < 2 * min(h, rh) and x - (rx + rw) < 2 * max(h, rh):
+                row.extend(line)
+                break
+        else:
+            rows.append(list(line))
+    return rows
+
+
 def _phrases(lines, longest):
     """Every run of words next to each other, so "BEGIN DESCENT" is found inside a longer line."""
     for line in lines:
@@ -236,8 +251,12 @@ def _phrases(lines, longest):
 _PRESSABLE = {"Button", "Hyperlink", "TabItem", "MenuItem", "ListItem", "CheckBox", "RadioButton", "SplitButton", "TreeItem", "ComboBox"}
 
 
+class Several(Exception):
+    """The same name is in more than one place: the AI has to choose."""
+
+
 def best(wanted, found):
-    """The one place that fits the name, as (text, place). None if there's no good one, or several."""
+    """The one place that fits the name, as (text, place). None if there isn't one."""
     scored = [(_score(wanted, text), text, place, kind) for text, place, kind in found]
     top = max((s for s, *_ in scored), default=0)
     if top < 0.77:
@@ -248,7 +267,7 @@ def best(wanted, found):
     _, text, place, _ = good[0]
     x, y = place[0] + place[2] / 2, place[1] + place[3] / 2
     if any(not _inside(x, y, [other[2]]) for other in good[1:]):
-        return None  # the same name in two places: let the AI choose
+        raise Several(f"there is more than one {text[:40]!r} on the screen")
     return text, place
 
 
@@ -262,6 +281,9 @@ def click(kind, name):
     window_link.send("working", step=f"Click {name}"[:60])  # his window becomes a small panel that can step aside
     try:
         return _click(kind, name, started)
+    except Several as e:
+        print(f"  [click] Leaving this to the AI: {e}.")
+        return None
     except Exception as e:
         print(f"  [click] {type(e).__name__}: {e}")
         return None
