@@ -118,7 +118,7 @@ try {
     $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
         -ExecutionTimeLimit (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
     Register-ScheduledTask -TaskName $TaskName -Action $action -Principal $principal -Settings $settings `
-        -Description "Reads the CPU temperature when you ask Steward. Only runs when asked." | Out-Null
+        -Description "Reads the CPU temperature for Steward, when you ask him and for his heat warnings." | Out-Null
 
     if ($restart) { exit 10 }
     exit 0

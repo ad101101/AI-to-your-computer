@@ -43,6 +43,8 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `tools.py` | Everything Steward can do on your computer. Add new abilities here. |
 | `screen.py` | Looks at your screen and works the mouse and keyboard, step by step. |
 | `cputemp.py` + `cpu_setup.ps1` | Reads the CPU temperature on Windows. The second file sets that up, once. |
+| `gputemp.py` | Reads the graphics card (GPU) temperature. |
+| `suggestions.py` + `at_computer.py` | Break reminders, and warnings when the CPU or GPU is too hot. The second file checks if you're at the computer. |
 | `sites.py` | Searches inside Google Maps, YouTube, Amazon and other sites. |
 | `browser_window.py` | Finds the browser window you're using, so pages open there. |
 | `webpages.py` + `chrome-helper/` | Reads and fills in web pages in Chrome. The folder is the small Chrome extension that does it. |
@@ -97,7 +99,7 @@ python steward.py --text     # try this first: you type, he talks back and acts
 python steward.py            # full voice mode: just ask "What time is it?"
 ```
 
-Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "what song am I listening to?", "how busy is my CPU?", "how hot is my CPU?", "what's in my latest screenshot?", "search for pizza near me in Google Maps", "open YouTube and play the second video", "what does this error on my screen mean?", "set a timer for 10 minutes".
+Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "what song am I listening to?", "how busy is my CPU?", "how hot is my CPU?", "how hot is my GPU?", "what's in my latest screenshot?", "search for pizza near me in Google Maps", "open YouTube and play the second video", "what does this error on my screen mean?", "set a timer for 10 minutes".
 
 Just ask: "What's 3 plus 3?" or "Open Spotify". You don't have to say "Steward" first. Without his name he only reacts to things that sound like a question or a request.
 
@@ -134,6 +136,28 @@ Enter. What you say right after pressing it is always for him, so it doesn't hav
 
 When the time is up, Steward plays a chime and tells you. Timers only run while Steward is open and the computer is awake,
 and the longest is 24 hours. The panic stop silences a timer that's going off, but leaves the others running.
+
+## Break reminders and warnings
+
+Steward speaks up by himself, with a chime, when:
+
+- **You've been at the computer for 1 hour.** He suggests a break, and again after every further hour. Leaving the mouse
+  and keyboard alone for 5 minutes counts as a break, unless a video or game is keeping the screen awake.
+- **Your CPU reaches 90 °C or your GPU reaches 85 °C** and stays there, so short peaks don't count. He repeats it at most
+  every 30 minutes. On Windows, ask "how hot is my CPU?" once first, because that sets up the CPU reading.
+- **Your laptop battery is at 15% or less** and not charging, or **your disk has less than 5 GB free**.
+
+Change it by saying or typing:
+
+- "remind me to take a break every 2 hours" (anything from 5 minutes to 12 hours)
+- "turn off break reminders", "turn on break reminders"
+- "turn off heat warnings", "warn me when my CPU is over 95 degrees"
+- "turn off battery warnings" (this covers the disk too)
+- "how long have I been on the computer?"
+
+He remembers your choices. Everything is checked on your own computer, and he only sees *when* the mouse or keyboard was
+last used, not what you type. On Linux he can't see that, so there he counts the time since he was started or the computer
+last slept. On a Mac he can't read the temperatures.
 
 ## Showing Steward a picture
 
@@ -217,6 +241,9 @@ chat?* Say yes and it's sent from your account. Say no and it stays in the box, 
 3. Wait about a minute, and he tells you the temperature.
 
 After that he answers in a few seconds, and nothing stays open in between.
+He also checks every two minutes from then on, so he can warn you when it's too hot (see "Break reminders and warnings").
+
+"How hot is my GPU?" needs no setup: Windows already knows.
 
 - **What gets installed:** the sensor library from the free, open-source LibreHardwareMonitor, and PawnIO, the driver it uses
   to read the CPU. Both come from their official GitHub pages, and Steward checks they are exactly the files he expects.
