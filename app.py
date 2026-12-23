@@ -35,6 +35,7 @@ INSTALLED = HERE / ".venv" / "steward-installed.txt"
 GROQ_SKIPPED = HERE / "groq_skip.txt"
 PORT = 47823  # so a second double-click shows the window that's already open
 MARK = "\x1e"  # see window_link.py
+LONGEST = 20_000  # letters in one message: about eight pages. More costs a lot, or doesn't fit the free AIs
 
 # The website's colours.
 BG, PANEL, DEEP, LINE = "#2a0b11", "#3f151e", "#1c070b", "#5c2a34"
@@ -242,6 +243,21 @@ class Behind(threading.Thread):
             proc.terminate()  # not its helpers: those can be apps he opened for you
 
 
+def ready_picture(size, *file) -> dict:
+    """Run pasted.py: the picture that was copied, or a preview of the given file. See there for the answer."""
+    try:
+        r = subprocess.run([str(VENV_PYTHON), "pasted.py", str(size), *file], cwd=HERE, stdin=subprocess.DEVNULL,
+                           capture_output=True, encoding="utf-8", errors="replace", timeout=30,
+                           env=dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8"),
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if r.returncode == 0:
+            return json.loads(r.stdout)
+        log = r.stderr
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+        log = f"{type(e).__name__}: {e}"
+    return {"problem": "I couldn't get that picture. The reason is in Details.", "log": f"[window] {log}"}
+
+
 def watch_hotkey(pressed):
     """Windows only: call pressed() when config.OPEN_HOTKEY is pressed in any program.
     Normally Steward's Start menu shortcut already has that key combo, which also works while he's closed
@@ -369,10 +385,16 @@ def make_window_class():
             super().__init__(parent, bg=parent["bg"], highlightthickness=0, height=app.s(46), width=app.s(120))
             self.app, self.hint, self.showing_hint = app, hint, False
             self.dots = "\u2022" if secret else ""
-            self.entry = tk.Entry(self, font=app.font(15), bg=DEEP, fg=INK, insertbackground=INK, bd=0,
-                                  highlightthickness=0, selectbackground=RED, selectforeground=INK,
-                                  disabledbackground=DEEP, disabledforeground=SOFT)
-            self.entry.bind("<Return>", lambda e: on_enter())
+            self.entry = self.make_entry(font=app.font(15), bg=DEEP, fg=INK, insertbackground=INK, bd=0,
+                                         highlightthickness=0, selectbackground=RED, selectforeground=INK)
+            self.menu = tk.Menu(self, tearoff=0)
+            for label in ("Cut", "Copy", "Paste"):
+                if label == "Paste" or not secret:
+                    self.menu.add_command(label=label, command=lambda what=label: self.entry.event_generate(f"<<{what}>>"))
+            for button in ("<Button-3>", "<Control-Button-1>") + (("<Button-2>",) if MAC else ()):
+                self.entry.bind(button, self.show_menu)
+            for key in ("<Return>", "<KP_Enter>"):
+                self.entry.bind(key, lambda e: on_enter() or "break")
             self.entry.bind("<FocusIn>", lambda e: self.redraw(True))
             self.entry.bind("<FocusOut>", lambda e: self.redraw(False))
             self.bind("<Configure>", lambda e: self.redraw())
@@ -380,28 +402,101 @@ def make_window_class():
             self.focused = False
             self.redraw(False)
 
+        def make_entry(self, **look):
+            return tk.Entry(self, **look)
+
+        def content(self):
+            return self.entry.get()
+
+        def fill(self, text, hint=False):
+            """Put this in the box, instead of what's there."""
+            self.showing_hint = hint
+            self.entry.configure(fg="#a58f88" if hint else INK, show="" if hint else self.dots)
+            self.entry.delete(0, "end")
+            self.entry.insert(0, text)
+
+        def show_menu(self, event):
+            self.entry.focus_set()
+            self.menu.tk_popup(event.x_root, event.y_root)
+            return "break"
+
         def redraw(self, focused=None):
             self.focused = self.focused if focused is None else focused
             if self.focused and self.showing_hint:
-                self.entry.delete(0, "end")
-                self.entry.configure(fg=INK, show=self.dots)
-                self.showing_hint = False
-            elif not self.focused and not self.entry.get():
-                self.entry.configure(fg="#a58f88", show="")
-                self.entry.insert(0, self.hint)
-                self.showing_hint = True
-            w, h, s = max(self.winfo_width(), self.app.s(80)), self.app.s(46), self.app.s
+                self.fill("")
+            elif not self.focused and not self.content():
+                self.fill(self.hint, hint=True)
+            self.draw()
+
+        def draw(self, tall=46, **more):
+            """tall is in the design's sizes. more is for the place the typing part gets."""
+            s = self.app.s
+            w, h = max(self.winfo_width(), s(80)), s(tall)
             self.delete("all")
-            self.picture = self.app.box(w, h, h // 2, DEEP, self["bg"], SILVER if self.focused else LINE)
+            self.picture = self.app.box(w, h, s(23), DEEP, self["bg"], SILVER if self.focused else LINE)
             self.create_image(0, 0, image=self.picture, anchor="nw")
-            self.create_window(s(18), h // 2, window=self.entry, anchor="w", width=w - s(36))
+            self.create_window(s(18), h // 2, window=self.entry, anchor="w", width=w - s(36), **more)
 
         def take(self):
-            text = "" if self.showing_hint else self.entry.get().strip()
+            text = "" if self.showing_hint else self.content().strip()
             if text:
-                self.entry.delete(0, "end")
+                self.fill("")
                 self.redraw()
             return text
+
+    class MessageField(Field):
+        """The box for your messages. It grows with longer text. Shift+Enter starts a new line."""
+        MOST_LINES = 6
+
+        def __init__(self, parent, app, hint, on_enter, on_paste):
+            self.lines = 1
+            super().__init__(parent, app, hint, on_enter)
+            self.entry.bind("<Shift-Return>", lambda e: None)  # so this one does start a new line
+            self.entry.bind("<Tab>", lambda e: e.widget.tk_focusNext().focus_set() or "break")
+            self.entry.bind("<Shift-Tab>", lambda e: e.widget.tk_focusPrev().focus_set() or "break")
+            self.entry.bind("<<Paste>>", lambda e: on_paste() or "break")
+            self.entry.bind("<<Modified>>", self.changed)
+
+        def make_entry(self, **look):
+            return tk.Text(self, wrap="word", undo=True, padx=0, pady=0, height=1, **look)
+
+        def content(self):
+            return self.entry.get("1.0", "end-1c")
+
+        def fill(self, text, hint=False):
+            self.showing_hint = hint
+            self.entry.configure(fg="#a58f88" if hint else INK)
+            self.entry.delete("1.0", "end")
+            self.entry.insert("1.0", text)
+            self.entry.edit_reset()  # Ctrl+Z mustn't bring the hint back
+
+        def paste(self, text):
+            """Add text where the cursor is. Returns False if it didn't all fit."""
+            self.entry.focus_set()
+            self.redraw(True)
+            if self.entry.tag_ranges("sel"):
+                self.entry.delete("sel.first", "sel.last")
+            room = max(0, LONGEST - len(self.content()))
+            self.entry.insert("insert", text[:room])
+            self.entry.see("insert")
+            return len(text) <= room
+
+        def changed(self, event=None):
+            if self.entry.edit_modified():
+                self.entry.edit_modified(False)
+                self.after_idle(self.redraw)
+
+        def draw(self):
+            # How many lines it takes at this width. The part on the screen has to have that width already.
+            count = self.entry.tk.call(self.entry, "count", "-displaylines", "1.0", "end-1c")
+            self.lines = min(self.MOST_LINES, int(count or 0) + 1)
+            line = self.app.font(15).metrics("linespace")
+            tall = 46 + round((self.lines - 1) * line / self.app.zoom)
+            if int(self["height"]) != self.app.s(tall):
+                self.configure(height=self.app.s(tall))
+            super().draw(tall, height=self.lines * line)
+            if self.lines < self.MOST_LINES:
+                self.entry.yview_moveto(0)
 
     class Chat(tk.Frame):
         """The conversation, as bubbles. Right-click a bubble to copy it."""
@@ -444,9 +539,9 @@ def make_window_class():
                 self.after_cancel(self.redo)
             self.redo = self.after(60, self.draw_all)
 
-        def add(self, who, text, copy=None):
-            """who: "you", "said" (Steward) or "note"."""
-            message = {"who": who, "text": text, "copy": copy, "faint": False}
+        def add(self, who, text, copy=None, preview=None):
+            """who: "you", "said" (Steward) or "note". preview is a small picture to show above it."""
+            message = {"who": who, "text": text, "copy": copy, "faint": False, "preview": preview}
             self.messages.append(message)
             if len(self.messages) > 200:
                 del self.messages[:50]
@@ -472,6 +567,12 @@ def make_window_class():
         def draw(self, message):
             s, c, who = self.app.s, self.canvas, message["who"]
             width = max(c.winfo_width(), s(200))
+            if message["preview"]:
+                c.create_image(width - s(8), self.bottom, image=message["preview"], anchor="ne")
+                self.bottom += message["preview"].height() + s(6)
+                if not message["text"]:
+                    self.bottom += s(4)
+                    return
             long_note = who == "note" and "\n" in message["text"]
             bubble = who != "note" or long_note
             pad_x, pad_y = (s(15), s(10)) if bubble else (0, s(2))
@@ -581,7 +682,8 @@ def make_window_class():
             self.events, self.log = events, []
             self.now, self.question, self.question_text = "starting", 0, ""
             self.mic, self.has_mic, self.ready, self.was_minimized = True, True, False, False
-            self.attached, self.last_you, self.brain = None, None, "groq"
+            self.attached, self.last_you, self.brain = None, None, "groq"  # attached: see on_picture
+            self.fetching, self.send_after = False, False  # a picture is being read; you already pressed Enter
             self.early, self.watching_hotkey = [], False
             self.working, self.hidden = None, False  # see "while he uses the mouse"
             self.build()
@@ -591,6 +693,7 @@ def make_window_class():
             self.minsize(self.s(380), self.s(520))
             self.protocol("WM_DELETE_WINDOW", self.close)
             self.bind("<Escape>", lambda e: self.stop())
+            self.bind("<<Paste>>", self.paste_anywhere)
             self.dark_title_bar()
             self.deiconify()
             self.field.entry.focus_set()  # you can type while he wakes up
@@ -671,9 +774,10 @@ def make_window_class():
             line = tk.Frame(under, bg=BG)
             line.pack(side="bottom", fill="x")
             self.send_button = Pill(line, self, "Send", self.send_typed, fill=CREAM, ink=DEEP)
-            self.send_button.pack(side="right", padx=(s(8), 0))
-            self.field = Field(line, self, "Type a message", self.send_typed)
+            self.send_button.pack(side="right", anchor="s", padx=(s(8), 0), pady=s(2))
+            self.field = MessageField(line, self, "Type or paste here", self.send_typed, self.paste)
             self.field.pack(side="left", fill="x", expand=True)
+            self.preview = tk.Label(under, bg=BG, bd=0)  # the picture that goes with your next message
             self.asking = tk.Frame(under, bg=BG)  # Yes and No, or Try again
             self.asking.pack(side="bottom", fill="x")
 
@@ -824,36 +928,117 @@ def make_window_class():
 
         # ---- what you do ----
         def send_typed(self):
-            text = self.field.take()
-            if not (text or self.attached) or not self.ready:
-                if text and self.now == "starting" and (HERE / "my_name.txt").exists():
-                    self.early.append(text)  # not awake yet: he gets it as soon as he is
-                    self.chat.add("you", text)
-                elif text:
-                    self.field.entry.insert(0, text)  # on the first start he has questions himself: keep it for you
+            if self.fetching:
+                self.send_after = True  # wait for the picture you just pasted
                 return
-            shown = text
-            if self.attached:
-                shown = f"{text}\n[{Path(self.attached).name}]".strip()
-                text = f'{text or "What is in this picture?"} "{self.attached}"'
+            waking = self.now == "starting" and (HERE / "my_name.txt").exists()
+            if not (self.ready or waking):
+                return  # on the first start he has questions himself: what you typed stays in the box
+            text, picture = self.field.take(), self.attached
+            if not (text or picture):
+                return
+            shown, preview = text, None
+            if len(shown) > 700 or shown.count("\n") > 11:
+                shown = "\n".join(shown[:700].split("\n")[:12]).rstrip() + f"...\n({len(text):,} letters in all)"
+            if picture:
+                preview = picture["preview"]
+                if not preview:
+                    shown = f"{shown}\n[{picture['name']}]".strip()
+                # The picture goes first, so quotes in your own text can't get mixed up with it.
+                text = f'"{picture["path"]}" {text or "What is in this picture?"}'
                 self.attach(None)
             self.last_you = None
-            self.chat.add("you", shown)
-            self.behind.send("typed", text=text)
+            self.chat.add("you", shown, preview=preview)
+            if self.ready:
+                self.behind.send("typed", text=text)
+            else:
+                self.early.append(text)  # not awake yet: he gets it as soon as he is
+
+        def paste(self):
+            """Ctrl+V, or Paste in the menu: text goes in the box, a picture goes with your message."""
+            try:
+                text = self.clipboard_get()
+                if not (WINDOWS or MAC):  # some Linux programs hand out a picture as a long row of numbers
+                    kinds = self.clipboard_get(type="TARGETS")
+                    text = "" if "image/" in kinds and not re.search(r"STRING|TEXT|text/", kinds) else text
+            except tk.TclError:
+                text = ""  # no text, so maybe a picture
+            text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\0", "")
+            # Copied picture files also come as text: their names.
+            lines = text.strip().split("\n")
+            file_names = all(re.search(r"\.(?:jpe?g|png|webp|gif|bmp|tiff?|heic)$", line, re.I) for line in lines)
+            if text.strip() and not file_names:
+                self.paste_text(text)
+            else:
+                self.fetch_picture(instead=text)
+
+        def paste_text(self, text):
+            if not self.field.paste(text):
+                self.chat.add("note", f"That's more than I can take in one go, so I kept the first {LONGEST:,} letters.")
+
+        def paste_anywhere(self, event):
+            """Ctrl+V while you're not in the typing box."""
+            if self.current_page == "talk" and event.widget is not self.field.entry:
+                self.paste()
+
+        def fetch_picture(self, *file, instead=""):
+            """Get the copied picture, or this file, ready in the background. Then on_picture gets it."""
+            if self.fetching:
+                return
+            self.fetching = True
+            self.picture_button.set("Getting it...", enabled=self.picture_button.enabled)
+
+            def work():
+                answer = ready_picture(self.s(180), *file)
+                self.events.put(("picture", {"answer": answer, "file": file, "instead": instead}))
+            threading.Thread(target=work, daemon=True).start()
+
+        def on_picture(self, answer, file, instead):
+            self.fetching = False
+            send, self.send_after = self.send_after, False
+            if answer.get("log"):
+                self.on_log(answer["log"])
+            if file and not answer.get("path"):
+                answer = {"path": file[0], "name": Path(file[0]).name}  # no preview, but he may still be able to read it
+            if answer.get("path"):
+                small = answer.get("preview")
+                self.attach({"path": answer["path"], "name": answer["name"],
+                             "preview": tk.PhotoImage(data=small) if small else None})
+            else:
+                self.attach(self.attached)
+                if instead.strip():
+                    self.paste_text(instead)
+                else:
+                    self.chat.add("note", answer["problem"])
+                    return  # don't send half of what you meant
+            if answer.get("note"):
+                self.chat.add("note", answer["note"])
+            if send:
+                self.send_typed()
 
         def add_picture(self):
+            if self.fetching:
+                return
             if self.attached:
                 self.attach(None)
                 return
             path = filedialog.askopenfilename(parent=self, title="Choose a picture for Steward", filetypes=[
                 ("Pictures", "*.png *.jpg *.jpeg *.webp *.gif *.bmp"), ("All files", "*")])
             if path:
-                self.attach(str(Path(path)))
+                self.fetch_picture(str(Path(path)))
 
-        def attach(self, path):
-            self.attached = path
-            name = Path(path).name if path else ""
-            self.picture_button.set(f"Remove {name[:14]}{'...' if len(name) > 14 else ''}" if path else "Add picture")
+        def attach(self, picture):
+            """picture is {"path", "name", "preview"}, or None to take it away."""
+            self.attached = picture
+            name = picture["name"] if picture else ""
+            self.picture_button.set(f"Remove {name[:14]}{'...' if len(name) > 14 else ''}" if picture else "Add picture",
+                                    enabled=self.picture_button.enabled)
+            if picture and picture["preview"]:
+                self.preview.small = picture["preview"].subsample(2)
+                self.preview.configure(image=self.preview.small)
+                self.preview.pack(side="bottom", anchor="w", padx=self.s(4), pady=(0, self.s(8)), before=self.asking)
+            else:
+                self.preview.pack_forget()
             self.field.entry.focus_set()
 
         def switch_mic(self):

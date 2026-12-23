@@ -676,8 +676,8 @@ def look_at_picture(question: str = "What is in this picture?", path: str = ""):
     if not path or path.strip().lower() in ("last", "that picture", "the picture"):
         p = vision.last_picture
         if p is None:
-            return ("No picture has been given yet. Tell the user to drag the picture file into this "
-                    "window (or type its path) and press Enter, or to ask about their latest screenshot.")
+            return ("No picture has been given yet. Tell the user to copy a picture and paste it into "
+                    "this window with Ctrl+V (or press Add picture), or to ask about their latest screenshot.")
     elif path.strip().lower() in ("latest screenshot", "screenshot", "latest picture", "newest picture"):
         p = vision.newest_picture("screenshot" if "screenshot" in path.lower() else "any")
         if p is None:

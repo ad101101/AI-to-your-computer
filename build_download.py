@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 TOP = ["Start Steward (Windows).bat", "Start Steward (Mac).command", "start-steward.sh"]
-APP = ["app.py", "window_link.py", "steward.py", "brain.py", "config.py", "safety.py", "tools.py", "cputemp.py", "cpu_setup.ps1", "screen.py", "word_app.py", "word_edit.ps1", "sites.py", "browser_window.py", "quick_click.py", "screen_reader.ps1", "voice.py", "vision.py", "timers.py", "suggestions.py", "at_computer.py", "gputemp.py", "countdown.py", "my_name.py", "his_name.py",
+APP = ["app.py", "window_link.py", "steward.py", "brain.py", "config.py", "safety.py", "tools.py", "cputemp.py", "cpu_setup.ps1", "screen.py", "word_app.py", "word_edit.ps1", "sites.py", "browser_window.py", "quick_click.py", "screen_reader.ps1", "voice.py", "vision.py", "pasted.py", "timers.py", "suggestions.py", "at_computer.py", "gputemp.py", "countdown.py", "my_name.py", "his_name.py",
        "requirements.txt", "install_deps.py", "update.py", "make_shortcut.py", "steward.ico", "README.md", "webpages.py",
        "chrome-helper/manifest.json", "chrome-helper/background.js", "chrome-helper/page.js"]
 EXECUTABLE = {"Start Steward (Mac).command", "start-steward.sh"}
@@ -48,6 +48,7 @@ shortcut on your Desktop, so next time just double-click that.
 The first time, he asks what you'd like to call him (Steward, or any name
 you like) and what he should call you.
 Just ask him a question out loud, no need to say his name.
+You can also type, or paste text and pictures with Ctrl+V.
 Press Ctrl+Shift+G in any program to bring up his window.
 Press Stop in his window, or Ctrl+Shift+X at any time, to stop him.
 Close the window to switch him off.
