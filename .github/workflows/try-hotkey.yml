@@ -1,0 +1,15 @@
+name: Try the hotkey (temporary)
+on: {push: {branches: [claude/project-thread-bjk8qf]}}
+permissions: {contents: read}
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install pyautogui pillow psutil
+      - run: Add-Content $env:windir\System32\drivers\etc\hosts "127.0.0.1 steward-ai.codeswap.workers.dev"
+      - run: python .github/try_hotkey.py
+        env: {PYTHONUTF8: "1", PYTHONUNBUFFERED: "1"}

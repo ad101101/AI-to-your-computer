@@ -11,12 +11,18 @@ import subprocess
 import sys
 from pathlib import Path
 
+import config
+
 HERE = Path(__file__).resolve().parent
 TOP = HERE.parent if HERE.name == "app" else HERE  # folder with the start files
 ICON = HERE / "steward.ico"
 DONE = HERE / "shortcut_made.txt"  # so we only make it once, and don't bring back one you deleted
 # Bump this when the shortcut itself changes, so everyone's shortcut gets remade once.
-SHORTCUT_VERSION = "v3"  # v3: opens Steward's own window (app.py) instead of the terminal
+SHORTCUT_VERSION = "v4"  # v4: Windows opens it with Ctrl+Shift+G
+# The key combo as Windows writes it: "Ctrl+Shift+G". It only goes on the Start menu's shortcut,
+# because two shortcuts can't share one.
+HOTKEY = config.OPEN_HOTKEY.replace("<", "").replace(">", "").title()
+MADE = f"{SHORTCUT_VERSION} {HOTKEY}".strip()  # changing the key combo remakes the shortcut too
 
 VENV = HERE / ".venv"
 
@@ -31,6 +37,7 @@ foreach ($folder in @([Environment]::GetFolderPath('Desktop'), [Environment]::Ge
   $link.Arguments = $env:STEWARD_ARGUMENTS
   $link.WorkingDirectory = $env:STEWARD_DIR
   if (Test-Path $env:STEWARD_ICON) { $link.IconLocation = $env:STEWARD_ICON + ',0' }
+  $link.Hotkey = if ($folder -eq [Environment]::GetFolderPath('Programs')) { $env:STEWARD_HOTKEY } else { '' }
   $link.Description = 'Start Steward, your voice assistant'
   $link.Save()
   $made += $folder
@@ -67,7 +74,7 @@ def windows():
         program = os.environ.get("ComSpec") or r"C:\Windows\System32\cmd.exe"
         arguments = f'/c ""{target}""'
     env = dict(os.environ, STEWARD_PROGRAM=str(program), STEWARD_ARGUMENTS=arguments, STEWARD_DIR=str(TOP),
-               STEWARD_ICON=str(ICON))
+               STEWARD_ICON=str(ICON), STEWARD_HOTKEY=HOTKEY)
     out = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", WINDOWS_SCRIPT],
                          env=env, capture_output=True, text=True, timeout=60)
     if out.returncode != 0 or not out.stdout.strip():
@@ -129,7 +136,7 @@ def linux():
 
 def main():
     first_run = "--first-run" in sys.argv
-    if first_run and DONE.exists() and SHORTCUT_VERSION in DONE.read_text():
+    if first_run and DONE.exists() and DONE.read_text().strip() in (f"made {MADE}", f"failed {MADE}"):
         return 0
     system = platform.system()
     try:
@@ -137,9 +144,9 @@ def main():
     except Exception as e:
         print(f"[shortcut] Couldn't make a desktop shortcut ({e}). You can still start Steward from this folder.")
         if first_run:
-            DONE.write_text(f"failed {SHORTCUT_VERSION}\n")  # don't try again on every start
+            DONE.write_text(f"failed {MADE}\n")  # don't try again on every start
         return 0
-    DONE.write_text(f"made {SHORTCUT_VERSION}\n")
+    DONE.write_text(f"made {MADE}\n")
     print(f"[shortcut] Made a Steward shortcut on {where}. Next time, just double-click it.")
     if system == "Linux":
         print("[shortcut] If your Desktop shows it as untrusted, right-click it and choose 'Allow Launching'.")
