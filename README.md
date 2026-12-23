@@ -170,6 +170,7 @@ sign in to Twitch in Chrome. Then say:
 He opens the channel, types the message where you can see it, and asks once: *Shall I send "good luck" in xqc's Twitch
 chat?* Say yes and it's sent from your account. Say no and it stays in the box, unsent.
 
+- The first time in a channel, Twitch may show its chat rules. Read them, click **Okay, Got It**, and ask Steward again.
 - If he mishears a channel's name, type the request in his window instead.
 - He only chats when you ask. He doesn't read the chat or answer viewers by himself.
 - He won't send Twitch commands, such as /ban or /raid.

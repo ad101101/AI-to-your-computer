@@ -434,6 +434,10 @@ def send_twitch_message(message: str, channel: str = ""):
         return "The chat box already has something in it that the user wrote, so I left it alone. Ask them to send or clear it first."
 
     r = _line.ask("fill", tab=tab, doc=box["doc"], args=[box["ref"], message, True])
+    if not r.get("ok") and not _chat_parts(tab)[0]:
+        # The first time you click in a channel's chat, Twitch covers it with that channel's rules.
+        return (f"Twitch is probably showing {name}'s chat rules on top of the chat. Nothing was sent. Tell the user to read "
+                "them, click Okay on the page, and then ask me again.")
     if not r.get("ok"):
         return f"I couldn't write in the chat box ({r.get('problem') or 'the page changed'}). Nothing was sent."
     _our_draft = tab
@@ -441,7 +445,8 @@ def send_twitch_message(message: str, channel: str = ""):
         return "User declined. The message is still in the chat box, not sent."
     _, send = _chat_parts(tab)
     if not send:
-        return "The message is in the chat box, but Twitch's send button isn't available, so it was not sent."
+        return ("The message is in the chat box, but Twitch's send button is greyed out, so it was not sent. "
+                "The user is probably not signed in to Twitch in Chrome, or this chat is limited to followers or subscribers.")
     if _line.ask("press", tab=tab, doc=send["doc"], args=[send["ref"], send["label"]]).get("gone"):
         return "The page changed before I could press send. The message was not sent."
     time.sleep(1.5)
