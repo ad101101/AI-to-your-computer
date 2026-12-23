@@ -42,6 +42,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `brain.py` | Talks to the AI (Groq, Google Gemini or Claude; a backup takes over when the main one is busy). Contains Steward's personality and the tool loop. |
 | `tools.py` | Everything Steward can do on your computer. Add new abilities here. |
 | `screen.py` | Looks at your screen and works the mouse and keyboard, step by step. |
+| `word_app.py` + `word_edit.ps1` | Reads and edits the open Word document in the background. The second file is the part that talks to Word. |
 | `cputemp.py` + `cpu_setup.ps1` | Reads the CPU temperature on Windows. The second file sets that up, once. |
 | `gputemp.py` | Reads the graphics card (GPU) temperature. |
 | `suggestions.py` + `at_computer.py` | Break reminders, and warnings when the CPU or GPU is too hot. The second file checks if you're at the computer. |
@@ -196,6 +197,19 @@ him in a terminal, he puts the terminal away instead.)
   improve its products. Close anything private first.
 - He sees the main screen only, and he's too slow for fast games. On a Mac, allow Steward (or the Terminal) under Privacy & Security >
   Screen Recording and Accessibility.
+
+## Working in Word (Windows)
+
+Open a document in Word and ask: "fix the grammar", "translate the second paragraph into Spanish", "fill in the blanks",
+"make the title bold". Steward talks to Word directly, so he doesn't need your mouse or keyboard: it takes seconds, and you
+can carry on in another window.
+
+- **See what he did:** say "highlight what you changed", and "remove the highlights" when you've checked. He remembers his
+  changes until you close him.
+- **Undo:** one Ctrl+Z in Word takes back his whole job. He doesn't save the document unless you ask.
+- He asks before taking out a large piece of text.
+- **Privacy:** the document's text goes to the AI that does his thinking (Groq, Gemini or Claude). Highlighting his changes
+  sends nothing.
 
 ## Writing in websites (Chrome, one-time setup)
 
