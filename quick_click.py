@@ -304,19 +304,29 @@ def _middle(place):
     return round(place[0] + place[2] / 2), round(place[1] + place[3] / 2)
 
 
-def _shows(window, x, y):
-    """Is this window what you'd hit at x, y, and not another one lying over it?"""
+def _hit(x, y):
+    """(the window you'd hit at x, y, its title)."""
     import ctypes
     from ctypes import wintypes
     user32 = ctypes.WinDLL("user32")
     user32.WindowFromPoint.argtypes, user32.WindowFromPoint.restype = [wintypes.POINT], wintypes.HWND
     user32.GetAncestor.argtypes, user32.GetAncestor.restype = [wintypes.HWND, wintypes.UINT], wintypes.HWND
     top = user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(x, y)), 2)
-    if top == window:
-        return True
     title = ctypes.create_unicode_buffer(256)
     user32.GetWindowTextW(wintypes.HWND(top), title, 256)
-    return window_link.active and "steward" in title.value.lower()  # his own window will step aside
+    return top, title.value
+
+
+def _is_app(title):
+    """Is this the title of Steward's own window?"""
+    return window_link.active and "steward" in title.lower()
+
+
+def _shows(window, x, y):
+    """Is this window what you'd hit at x, y, and not another one lying over it? His own window doesn't
+    count: it steps aside."""
+    top, title = _hit(x, y)
+    return top == window or _is_app(title)
 
 
 def _click(kind, name, started):
@@ -352,6 +362,14 @@ def _click(kind, name, started):
         problem = screen._make_room({"do": kind, "x": x, "y": y}, (width, height), (width, height))
         if problem:
             print(f"  [click] {problem}")
+            return None
+        for _ in range(10):  # until his window has really moved
+            title = _hit(x, y)[1]
+            if not _is_app(title):
+                break
+            time.sleep(0.05)
+        else:
+            print("  [click] My own window was in the way.")
             return None
         gui.moveTo(x, y, duration=0.1)
         if kind == "right_click":

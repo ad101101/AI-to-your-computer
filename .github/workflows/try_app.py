@@ -6,10 +6,10 @@ if len(sys.argv) > 1:   # the part behind the window
     q.start(); window_link.send("ready"); time.sleep(9)
     for cmd in ("click begin descen", "click puffer party", "click far corner", "click themed packs"):
         window_link.send("heard", text=cmd); time.sleep(.4)
-        safety.start_command(cmd); t = time.time(); print("RESULT", cmd, q.click(*q.understand(cmd)), f"{time.time()-t:.2f}s"); time.sleep(.8)
+        safety.start_command(cmd); t = time.time(); before = q._hit(874, 660); print("RESULT", before, cmd, q.click(*q.understand(cmd)), f"{time.time()-t:.2f}s", q._hit(874, 660)); time.sleep(.8)
     window_link.send("finish"); time.sleep(2); sys.exit()
 src = open(".github/workflows/try_click.py", encoding="utf8").read()
-PAGE = src.split('PAGE = """')[1].split('"""')[0] + """<button onclick="hit('far')" style="position:fixed;right:20px;bottom:20px;width:260px;height:80px">Far Corner</button>"""
+PAGE = src.split('PAGE = """')[1].split('"""')[0] + """<button onclick="hit('far')" onmousedown="hit('fardown')" style="position:fixed;right:20px;bottom:20px;width:260px;height:80px">Far Corner</button>"""
 hits = []
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(s):
