@@ -946,9 +946,10 @@ def make_window_class():
             except tk.TclError:
                 text = ""  # no text, so maybe a picture
             text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\0", "")
-            # A picture file copied on a Mac also gives its name as text.
-            file_name = "\n" not in text and re.search(r"\.(?:jpe?g|png|webp|gif|bmp|tiff?|heic)$", text.strip(), re.I)
-            if text.strip() and not (MAC and file_name):
+            # Copied picture files also come as text: their names.
+            lines = text.strip().split("\n")
+            file_names = all(re.search(r"\.(?:jpe?g|png|webp|gif|bmp|tiff?|heic)$", line, re.I) for line in lines)
+            if text.strip() and not file_names:
                 self.paste_text(text)
             else:
                 self.fetch_picture(instead=text)
