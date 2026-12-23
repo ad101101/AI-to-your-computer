@@ -740,6 +740,12 @@ TOOLS = [
           "Next or Send. It asks the user by itself before anything that might send, post or buy, so do NOT call "
           "ask_user_to_confirm as well. Only press a sending button if the user asked for it to be sent.",
           {"button": {"type": "integer"}}, ["button"]),
+    _tool("send_twitch_message", "Send a message in a Twitch channel's chat as the user, for 'go on Twitch and say hi in xqc's "
+          "chat'. It opens the channel, types the message, asks the user once by itself, then sends, so do NOT call "
+          "ask_user_to_confirm, open_website or use_screen as well.",
+          {"message": {"type": "string", "description": "The exact words to send."},
+           "channel": {"type": "string", "description": "The channel's name. Leave out for the Twitch channel already open."}},
+          ["message"]),
     _tool("press_keys", "Press a key or a shortcut, e.g. ['ctrl','s'] or ['alt','tab'] or ['space'].",
           {"keys": {"type": "array", "items": S}}, ["keys"]),
     _tool("cpu_usage", "Check how busy the computer's CPU (processor) is right now, and which programs use it most."),
@@ -777,6 +783,7 @@ HANDLERS = {
     "delete_file": delete_file, "type_text": type_text, "press_keys": press_keys,
     "read_web_page": webpages.read_web_page, "fill_web_page": webpages.fill_web_page,
     "press_web_button": webpages.press_web_button,
+    "send_twitch_message": webpages.send_twitch_message,
     "cpu_usage": cpu_usage, "cpu_temperature": cpu_temperature,
     "now_playing": now_playing,
     "use_screen": screen.use_screen, "look_at_screen": screen.look_at_screen,
