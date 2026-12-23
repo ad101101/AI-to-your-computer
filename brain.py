@@ -16,6 +16,7 @@ import urllib.request
 import anthropic
 
 import config
+import his_name
 import safety
 import sites
 from tools import TOOLS, run_tool
@@ -27,9 +28,10 @@ def persona() -> str:
     address = f'"{you}"' if you.lower() == "sir" else f'"{you}" or "sir"'
     site = sites.open_now()[0]
     site = f"\n- Right now the user has {site} open, so a search most likely means there: use search_site." if site else ""
-    return f"""You are Steward, a loyal, unflappable British butler, now running the user's computer as a voice assistant.
+    return f"""You are {his_name.current}, a loyal, unflappable British butler, now running the user's computer as a voice assistant.
 
 Personality:
+- Your name is {his_name.current}: the user chose it. If they ask how to change it, they can say "change your name".
 - Address the user as {address}, never by any other name. Calm, courteous, British, with a dry wit used sparingly.
 - Everything you write is spoken aloud by a text-to-speech voice. Keep replies short: usually one or two sentences.
 - Never use markdown, bullet points, emojis, code blocks or URLs in your replies. Say file paths in plain words.
@@ -202,7 +204,7 @@ class GeminiBrain:
             retry_options=types.HttpRetryOptions(attempts=1)))
         self.model = self.home_model = config.GEMINI_MODEL
         # steward.py sets this so Steward can say "one moment" out loud while retrying.
-        self.on_wait = lambda message: print(f"Steward: {message}")
+        self.on_wait = lambda message: print(f"{his_name.current}: {message}")
         declarations = [
             types.FunctionDeclaration(name=t["name"], description=t["description"],
                                       parameters_json_schema=t["input_schema"])
@@ -377,7 +379,7 @@ class GroqBrain:
             "name": t["name"], "description": t["description"], "parameters": t["input_schema"]}}
             for t in TOOLS]
         self.messages = []
-        self.on_wait = lambda message: print(f"Steward: {message}")
+        self.on_wait = lambda message: print(f"{his_name.current}: {message}")
 
     def reset(self):
         self.messages = []

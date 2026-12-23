@@ -54,19 +54,22 @@ def use(name: str, save: bool = True):
             print(f"[name] Couldn't save your name ({e}). I'll ask again next time.")
 
 
-def ask_first_time(mouth, ears, listen=lambda ears, seconds: ears.listen(timeout=seconds)):
-    """On the very first start, ask what to call the user. Later starts just load the saved name."""
+def ask_first_time(mouth, ears, listen=lambda ears, seconds: ears.listen(timeout=seconds), introduced=False):
+    """On the very first start, ask what to call the user. Later starts just load the saved name.
+    `introduced` is True when he has just said who he is (see his_name.py)."""
     saved = load()
     if saved:
         config.YOUR_TITLE = saved
         return
-    print("[name] First start: Steward would like to know what to call you (say it, or type it and press Enter).")
-    mouth.say("Good evening. I'm Steward, your butler. Before we begin, what would you like me to call you?")
+    import his_name  # here, because his_name.py uses this file too
+    print(f"[name] First start: {his_name.current} would like to know what to call you (say it, or type it and press Enter).")
+    mouth.say("And what would you like me to call you?" if introduced else
+              f"Good evening. I'm {his_name.current}, your butler. Before we begin, what would you like me to call you?")
     for attempt in range(2):
         name = clean(listen(ears, 15))
         if name:
             use(name)
-            print(f"[name] Saved. Steward will call you \"{name}\". Say \"call me ...\" to change it.")
+            print(f"[name] Saved. {his_name.current} will call you \"{name}\". Say \"call me ...\" to change it.")
             mouth.say(f"Very good, {name}. I shall remember that.")
             return
         if attempt == 0:
