@@ -21,6 +21,7 @@ import uuid
 import wave
 
 import config
+import countdown
 import his_name
 import safety
 
@@ -112,6 +113,9 @@ class Keyboard:
 
 KEYBOARD = Keyboard()
 
+# Set while Steward announces a timer, so the microphone doesn't take his own voice for yours.
+ANNOUNCING = threading.Event()
+
 
 def read_typed(prompt="Type: ") -> str:
     try:
@@ -127,6 +131,7 @@ class Ears:
 
     last_typed = False
     interrupt = threading.Event()  # set to make a listen() in the background give up at once
+    hearing = False  # True while somebody is in the middle of saying something
     in_background = False  # True while Steward is busy on the screen and only half listening
     short_ok = False  # True while waiting for an answer like "Yes.", which is a very short sound
 
@@ -169,6 +174,18 @@ class Ears:
 
     def _record_utterance(self, timeout=None, max_seconds=15.0):
         """Wait for speech, record until ~0.8 s of silence. Returns audio, or None on timeout."""
+        try:
+            return self._record(timeout, max_seconds)
+        finally:
+            self.hearing = False
+            countdown.hide_line()
+
+    def after_announcement(self):
+        """Put back what you were typing when a timer went off."""
+        if KEYBOARD.label_shown:
+            print(LABEL + KEYBOARD.buffer, end="", flush=True)
+
+    def _record(self, timeout, max_seconds):
         np = self.np
         q = queue.Queue()
 
@@ -187,14 +204,25 @@ class Ears:
                 typed = KEYBOARD.enter_pressed()
                 if typed is not None:
                     return typed  # a string: what was typed ("" if just Enter)
+                if ANNOUNCING.is_set():
+                    started, chunks, preroll, loud_run, loud_total = False, [], [], 0, 0
+                    self.hearing = False
+                    while not q.empty():
+                        q.get_nowait()
+                    start_time = time.time()
+                    time.sleep(0.05)
+                    continue
                 if KEYBOARD.buffer:
                     # You're typing: ignore the mic (key clicks sound like speech) and
                     # wait for Enter, however long you take.
                     started, chunks, preroll, loud_run, loud_total = False, [], [], 0, 0
+                    self.hearing = False
                     while not q.empty():
                         q.get_nowait()
                     time.sleep(0.05)
                     continue
+                if not self.in_background:
+                    countdown.show_line()  # the time left on the timers, if there are any
                 try:
                     block = q.get(timeout=0.1)
                 except queue.Empty:
@@ -215,6 +243,7 @@ class Ears:
                     loud_run = loud_run + 1 if loud else 0
                     if loud_run >= 3:
                         started, chunks, loud_total = True, list(preroll), loud_run
+                        self.hearing = True
                     elif timeout is not None and time.time() - start_time > timeout:
                         return None
                     continue
@@ -225,6 +254,7 @@ class Ears:
                     if loud_total < (MIN_LOUD_BLOCKS_ANSWER if self.short_ok else MIN_LOUD_BLOCKS):
                         # Just a click, bump or cough: not worth asking Whisper about.
                         started, chunks, preroll, loud_run, silent_blocks, loud_total = False, [], [], 0, 0, 0
+                        self.hearing = False
                         continue
                     return np.concatenate(chunks)
 
@@ -315,12 +345,21 @@ class TypedEars:
     """Keyboard instead of microphone: handy for testing (python steward.py --text)."""
 
     last_typed = True
+    hearing = False
+    waiting = False  # True while the "You: " prompt is on the screen
 
     def listen(self, timeout=None) -> str:
+        self.waiting = True
         try:
             return input("You: ").strip()
         except EOFError:
             return "goodbye"
+        finally:
+            self.waiting = False
+
+    def after_announcement(self):
+        if self.waiting:
+            print("You: ", end="", flush=True)
 
 
 # ==================================================================== MOUTH ===
@@ -335,6 +374,9 @@ class Mouth:
 
     def __init__(self, silent=False):
         self.silent = silent
+        self.lock = threading.RLock()  # one voice at a time: a timer waits until he's finished talking
+        self.made_in = threading.get_ident()
+        self.panics = None  # while announcing a timer: how many panic stops there had been before it
         self.system = platform.system()
         self.mac_voice = None
         self.engine = None
@@ -372,19 +414,37 @@ class Mouth:
                 self.engine.setProperty("voice", v.id)
                 break
 
+    def _stopped(self) -> bool:
+        """Has a panic stop asked for silence?"""
+        if self.panics is not None:  # an old panic mustn't silence a new timer, but a new one must
+            return safety.panic_count != self.panics
+        return safety.PANIC.is_set()
+
+    def _run_speech(self, cmd, **kwargs):
+        """Run a program that speaks, and end it at a panic stop."""
+        proc = subprocess.Popen(cmd, **kwargs)
+        while proc.poll() is None:
+            if self._stopped():
+                proc.terminate()
+                return
+            time.sleep(0.05)
+
     def _system_say(self, text: str):
+        if self.system == "Windows" and threading.get_ident() != self.made_in:
+            # Windows only lets the voice be used by the part of the program that made it, and timers
+            # run in another part. So ask PowerShell to say it.
+            self._run_speech(
+                ["powershell", "-NoProfile", "-Command", "Add-Type -AssemblyName System.Speech; "
+                 "(New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak($env:STEWARD_SAYS)"],
+                env={**os.environ, "STEWARD_SAYS": text}, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            return
         # Speak sentence by sentence so the panic stop can cut in between.
         for sentence in re.split(r"(?<=[.!?])\s+", text):
-            if safety.PANIC.is_set():
+            if self._stopped():
                 return
             if self.mac_voice is not None:
                 cmd = ["say", "-r", str(config.SPEAKING_RATE)] + (["-v", self.mac_voice] if self.mac_voice else [])
-                proc = subprocess.Popen(cmd + [sentence])
-                while proc.poll() is None:
-                    if safety.PANIC.is_set():
-                        proc.terminate()
-                        return
-                    time.sleep(0.05)
+                self._run_speech(cmd + [sentence])
             elif self.engine is not None:
                 self.engine.say(sentence)
                 self.engine.runAndWait()
@@ -394,7 +454,6 @@ class Mouth:
         import edge_tts
         import miniaudio
         import numpy as np
-        import sounddevice as sd
 
         # 1. Ask Microsoft's service for the speech as an MP3.
         tts = edge_tts.Communicate(text, config.EDGE_VOICE, rate=config.EDGE_RATE, pitch=config.EDGE_PITCH)
@@ -406,19 +465,65 @@ class Mouth:
         decoded = miniaudio.decode(mp3, output_format=miniaudio.SampleFormat.SIGNED16, nchannels=1, sample_rate=rate)
         samples = np.frombuffer(decoded.samples, dtype=np.int16)
         # 3. Play it, checking the panic stop every 50 ms.
+        self._play(samples, rate)
+
+    def _play(self, samples, rate):
+        import sounddevice as sd
         sd.play(samples, rate)
         end = time.time() + len(samples) / rate + 0.3
         while time.time() < end:
-            if safety.PANIC.is_set():
+            if self._stopped():
                 sd.stop()
                 return
             time.sleep(0.05)
         sd.wait()
 
+    def _chime(self):
+        """Ding-dong, twice, to get your attention before a timer is announced."""
+        try:
+            import numpy as np
+            rate = 24000
+            t = np.arange(int(rate * 0.45)) / rate
+            ding, dong = (np.sin(2 * np.pi * hz * t) * np.exp(-5 * t) for hz in (880, 660))
+            self._play((np.concatenate([ding, dong] * 2) * 0.5 * 32767).astype(np.int16), rate)
+        except Exception as e:
+            print(f"\a[mouth] Couldn't play the chime ({type(e).__name__}: {e}).")
+
+    def announce(self, text: str, ears):
+        """Say something nobody asked for just now: a timer that's done. Runs in the background."""
+        panics = safety.panic_count
+        give_up = time.time() + 20
+        while ears.hearing and time.time() < give_up:
+            time.sleep(0.05)  # let you finish your sentence
+        ANNOUNCING.set()
+        countdown.hide_line()
+        print(f"\n{his_name.current}: {text}" + ("\a" if self.silent else ""))  # \a = the window's own beep
+        ears.after_announcement()
+        try:
+            if self.silent:
+                return
+            ANNOUNCING.clear()  # keep listening while waiting for a turn to speak
+            with self.lock:
+                ANNOUNCING.set()
+                self.panics = panics
+                try:
+                    self._chime()
+                    if not self._stopped():
+                        self._speak(text)
+                    time.sleep(0.3)  # let the echo die down
+                finally:
+                    self.panics = None
+        finally:
+            ANNOUNCING.clear()
+
     def say(self, text: str):
-        print(f"{his_name.current}: {text}")
-        if self.silent or not text or safety.PANIC.is_set():
-            return
+        with self.lock:
+            print(f"{his_name.current}: {text}")
+            if self.silent or not text or safety.PANIC.is_set():
+                return
+            self._speak(text)
+
+    def _speak(self, text: str):
         if self.edge_ok:
             try:
                 self._edge_say(text)

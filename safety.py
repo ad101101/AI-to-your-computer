@@ -13,6 +13,7 @@ import threading
 import config
 
 PANIC = threading.Event()
+panic_count = 0  # goes up with every panic stop, so background speech notices even a short one
 
 # main.py replaces this with a function that asks you (by voice or keyboard)
 # and returns True only if you clearly said yes.
@@ -109,7 +110,9 @@ def confirm(question: str, kind: str = "other", name: str = "") -> bool:
 
 
 def panic(reason: str = "hotkey"):
+    global panic_count
     print(f"\n[PANIC STOP] ({reason}) Steward is stopping everything.")
+    panic_count += 1
     PANIC.set()
 
 
