@@ -251,14 +251,7 @@ def _ask_gemini(jpeg, prompt):
     return r.text
 
 
-def _ask_groq(jpeg, prompt):
-    body = {"model": config.GROQ_VISION_MODEL, "max_completion_tokens": 500,
-            "reasoning_effort": "none",  # Groq's free limit is about 1000 written tokens a minute
-            "response_format": {"type": "json_object"},
-            "messages": [{"role": "user", "content": [
-                {"type": "text", "text": prompt},
-                {"type": "image_url", "image_url": {
-                    "url": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}}]}]}
+def _post_groq(body):
     req = urllib.request.Request(
         "https://api.groq.com/openai/v1/chat/completions", data=json.dumps(body).encode(),
         headers={"Authorization": f"Bearer {os.environ['GROQ_API_KEY'].strip()}",
@@ -274,6 +267,47 @@ def _ask_groq(jpeg, prompt):
                 wait = 20.0
             raise Busy(f"Groq error {e.code}", wait)
         raise RuntimeError(f"Groq error {e.code} {e.read().decode(errors='replace')[:200]}")
+
+
+def _ask_groq(jpeg, prompt):
+    return _post_groq({
+        "model": config.GROQ_VISION_MODEL, "max_completion_tokens": 500,
+        "reasoning_effort": "none",  # Groq's free limit is about 1000 written tokens a minute
+        "response_format": {"type": "json_object"},
+        "messages": [{"role": "user", "content": [
+            {"type": "text", "text": prompt},
+            {"type": "image_url", "image_url": {
+                "url": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}}]}]})
+
+
+SKIP = 999  # seconds: longer than he ever waits, so another AI looks this time
+
+
+def _ask_groq_reading(jpeg, prompt):
+    """Give Groq the words and buttons on the screen instead of a picture. That's much quicker, and
+    Groq's free limit allows several times as many. If it needs to see colours or drawings, it says so."""
+    import quick_click
+    text = quick_click.as_text()
+    if text.count("\n") < 3:
+        raise Busy("There's too little to read on the screen, so I'm sending a picture", SKIP)
+    prompt += ("\nYou get no picture this time. Instead, here is everything that could be read on the screen, from top to bottom, "
+               "as: kind 'text' x,y. Lines marked \"words\" were read from a picture and can have small mistakes.\n" + text +
+               "\nIf you can't do the job without seeing colours, pictures or icons, answer {\"status\": \"need_picture\"}.")
+    busy = None
+    for model in dict.fromkeys([config.GROQ_MODEL, *config.GROQ_BACKUP_MODELS]):
+        if "gpt-oss" not in model:
+            continue
+        try:
+            answer = _post_groq({"model": model, "max_completion_tokens": 900, "reasoning_effort": "low",
+                                 "response_format": {"type": "json_object"},
+                                 "messages": [{"role": "user", "content": prompt}]})
+        except Busy as e:
+            busy = e
+            continue
+        if (_read_plan(answer) or {}).get("status") == "need_picture":
+            raise Busy("This needs a picture of the screen", SKIP)
+        return answer
+    raise busy or Busy("No Groq model for reading", SKIP)
 
 
 def _ask_claude(jpeg, prompt):
@@ -298,7 +332,10 @@ def _helpers():
     order = ["gemini", "groq", "claude"]
     if config.SCREEN_BRAIN in order:
         order = [config.SCREEN_BRAIN]
-    return [(name, asks[name]) for name in order if have[name]]
+    helpers = [(name, asks[name]) for name in order if have[name]]
+    if ("groq", _ask_groq) in helpers and os.name == "nt":
+        helpers.insert(helpers.index(("groq", _ask_groq)), ("groq reading", _ask_groq_reading))
+    return helpers
 
 
 def _read_plan(text):
