@@ -487,7 +487,7 @@ def main():
 
     screen.say = mouth.say
     if not args.text:
-        screen.hide_window = True  # his window mustn't cover what he has to click
+        screen.hide_window = True  # the terminal mustn't cover what he has to click
         overhear = Overhear(ears)
         screen.listen_start, screen.listen_stop = overhear.start, overhear.stop
 
