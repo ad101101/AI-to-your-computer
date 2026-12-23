@@ -25,6 +25,7 @@ import cputemp
 import safety
 import screen
 import sites
+import timers
 import webpages
 
 SYSTEM = platform.system()  # "Windows", "Darwin" (Mac), or "Linux"
@@ -748,6 +749,13 @@ TOOLS = [
     _tool("now_playing", "Find out which song, music or video is playing on the computer right now (Spotify, YouTube, "
           "any browser or player). Use it whenever the user asks what they're listening to, what song this is, or "
           "who sings it. Never ask them for the title or a screenshot."),
+    _tool("set_timer", "Set a timer or a reminder. Steward says out loud when the time is up, so don't wait for it. If the "
+          "user gave no length, ask for it. For more time on a timer, cancel it and set a new one.",
+          {"hours": {"type": "number"}, "minutes": {"type": "number"}, "seconds": {"type": "number"},
+           "label": {"type": "string", "description": "What it's for, e.g. 'pasta' or 'call Mum'. Only if the user said."}}),
+    _tool("check_timers", "See which timers are running and how much time is left."),
+    _tool("cancel_timer", "Cancel a running timer.",
+          {"which": {"type": "string", "description": "Its label or length, or 'all'. Leave out if only one is running."}}),
     _tool("look_at_picture", "Look at a picture file and answer a question about it (what's in it, read its "
           "text, describe it). Leave path empty for the picture the user just gave you; use "
           "'latest screenshot' or 'latest picture' when they ask about their newest one; or give a file path.",
@@ -779,6 +787,7 @@ HANDLERS = {
     "press_web_button": webpages.press_web_button,
     "cpu_usage": cpu_usage, "cpu_temperature": cpu_temperature,
     "now_playing": now_playing,
+    "set_timer": timers.set_timer, "check_timers": timers.check_timers, "cancel_timer": timers.cancel_timer,
     "use_screen": screen.use_screen, "look_at_screen": screen.look_at_screen,
     "look_at_picture": look_at_picture, "ask_user_to_confirm": ask_user_to_confirm,
 }

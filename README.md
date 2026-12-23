@@ -93,7 +93,7 @@ python steward.py --text     # try this first: you type, he talks back and acts
 python steward.py            # full voice mode: just ask "What time is it?"
 ```
 
-Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "what song am I listening to?", "how busy is my CPU?", "how hot is my CPU?", "what's in my latest screenshot?", "search for pizza near me in Google Maps", "open YouTube and play the second video", "what does this error on my screen mean?".
+Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "what song am I listening to?", "how busy is my CPU?", "how hot is my CPU?", "what's in my latest screenshot?", "search for pizza near me in Google Maps", "open YouTube and play the second video", "what does this error on my screen mean?", "set a timer for 10 minutes".
 
 Just ask: "What's 3 plus 3?" or "Open Spotify". You don't have to say "Steward" first. Without his name he only reacts to things that sound like a question or a request.
 
@@ -102,6 +102,16 @@ Just ask: "What's 3 plus 3?" or "Open Spotify". You don't have to say "Steward" 
 Say "goodbye Steward" to quit.
 
 **Rather type?** In voice mode you can also just type your question in the Steward window and press Enter (no need to say "Steward"). Anything you type while Steward is talking or thinking is ignored.
+
+## Timers
+
+- **Set one:** "set a timer for 10 minutes", "set a 5 minute pasta timer", or "remind me in 20 minutes to call Mum". You can have several at once.
+- **See the time left:** it counts down in the title bar of Steward's window. In voice mode on Windows it also ticks down inside the window while he's listening.
+- **Ask:** "how much time is left?" on the timer, or "what timers are running?"
+- **Cancel:** "cancel the timer", "cancel the pasta timer" or "cancel all timers".
+
+When the time is up, Steward plays a chime and tells you. Timers only run while Steward is open and the computer is awake,
+and the longest is 24 hours. The panic stop silences a timer that's going off, but leaves the others running.
 
 ## Showing Steward a picture
 
@@ -209,6 +219,6 @@ Listening (Whisper) and speaking (edge-tts, no key needed) are free. The brain c
 ## What's next (planned)
 
 1. A proper wake-word detector so Whisper isn't running on every sound.
-2. More tools: media play/pause, window switching, reminders, calendar.
+2. More tools: media play/pause, window switching, calendar.
 3. Optional ElevenLabs voice for an even more realistic Steward (paid).
 4. Screenshot-based computer use, so he can see the screen and click things.

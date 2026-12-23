@@ -8,6 +8,7 @@ Steward, your voice butler. Start him with:
 Panic stop: Ctrl+Shift+X (or say "stop", or Ctrl+C in this window).
 """
 import argparse
+import contextlib
 import difflib
 import re
 import sys
@@ -16,11 +17,13 @@ import time
 from pathlib import Path
 
 import config
+import countdown
 import cputemp
 import my_name
 import safety
 import screen
 import sites
+import timers
 import webpages
 from brain import make_brain
 
@@ -105,6 +108,8 @@ def sounds_meant_for_me(heard: str) -> bool:
     if is_goodbye(text):
         return False  # a goodbye on the TV mustn't switch Steward off
     text = re.sub(r"^i(?:'d| would)? (?:want|need|like) you to ", "", LEAD_INS.sub("", text))
+    if timers.understand(text):
+        return True  # "cancel the timer", "ten minute timer"
     words = len(text.split())
     if words > 40:
         return False  # that's somebody talking, not a question
@@ -319,6 +324,18 @@ def whats_playing(cmd: str):
     return result.rstrip(".") + ", sir."
 
 
+def quick_timer(cmd: str):
+    """Set, check or cancel a timer straight away. Returns the reply, or None if the AI should handle it."""
+    wanted = timers.understand(cmd)
+    if not wanted:
+        return None
+    import tools
+    result, is_error = tools.run_tool(*wanted)
+    if is_error or result.startswith(("Nothing was cancelled", "No time")):
+        return None  # e.g. two timers are running: the AI asks which one
+    return result.rstrip(".") + ", sir."
+
+
 def quick_open(cmd: str):
     """Open an app or website straight away for simple "open X" commands. Returns the reply, or
     None if this isn't a simple request (or the app wasn't found) so the AI should handle it."""
@@ -398,16 +415,21 @@ def main():
     def ask_yes_no(question: str) -> bool:
         if safety.PANIC.is_set():
             return False  # a panic always means "no"
-        mouth.say(question)
-        ears.short_ok = True  # "Yes." is a very short sound
-        answer = ears.listen(timeout=10) if args.text else listen_for(ears, 10)
-        ears.short_ok = False
+        # Out loud, a timer that ends now waits until you've answered, so your yes can't get lost in it.
+        with contextlib.nullcontext() if args.text else mouth.lock:
+            mouth.say(question)
+            ears.short_ok = True  # "Yes." is a very short sound
+            answer = ears.listen(timeout=10) if args.text else listen_for(ears, 10)
+            ears.short_ok = False
         ok = safety.is_yes(answer)
         print(f"  [confirm] {'YES' if ok else 'NO'} ({answer!r})")
         return ok
 
     safety.set_confirm_function(ask_yes_no)
     cputemp.say = mouth.say  # he explains the Windows permission box before it appears
+
+    timers.announce = lambda text: mouth.announce(text, ears)
+    timers.on_tick = countdown.show_title
 
     screen.say = mouth.say
     if not args.text:
@@ -430,7 +452,9 @@ def main():
         last_question = ""
         asked_back, answer_until, ears.short_ok = False, 0.0, False
         if is_goodbye(cmd):
-            mouth.say(f"Very good, {config.YOUR_TITLE}. I'll be here if you need me.")
+            left = len(timers.snapshot())
+            mouth.say(f"Very good, {config.YOUR_TITLE}. I'll be here if you need me."
+                      + (f" Mind you, your timer{'s stop' if left > 1 else ' stops'} when I do." if left else ""))
             return False
         new_name = my_name.CALL_ME.match(re.sub(r"[^\w\s'-]", " ", cmd.lower()).strip())
         if new_name and my_name.clean(new_name.group(1)):
@@ -453,7 +477,7 @@ def main():
             mouth.say("Very good, sir. I'll wait until I hear my name.")
             return True
         cmd = picture_hint(cmd)
-        reply = whats_playing(cmd) or quick_open(cmd)
+        reply = quick_timer(cmd) or whats_playing(cmd) or quick_open(cmd)
         if reply is None:
             print("[brain] Thinking...")
             try:
