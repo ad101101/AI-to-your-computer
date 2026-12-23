@@ -290,7 +290,8 @@ def quick(cmd: str):
     count, name = result
     if off:
         return f"The highlights on my changes in {name} are gone, sir."
-    return f"I've highlighted {'my one change' if count == 1 else f'all {count} of my changes'} in {name}, sir."
+    which = {1: "my one change", 2: "both of my changes"}.get(count, f"all {count} of my changes")
+    return f"I've highlighted {which} in {name}, sir."
 
 
 # -------------------------------------------------------------------------- the AI part ---
@@ -485,16 +486,23 @@ def _work(task):
         notes += "What you changed earlier: " + "; ".join(
             f'"{c["old"][:60]}" became "{c["new"][:60]}" (paragraph {c["p"]})' for c in earlier) + "\n"
 
-    items, reports, color, save = [], [], None, False
+    items, reports, color, save, unread = [], [], None, False, ""
     for n, text in enumerate(parts, 1):
         if len(parts) > 1:
             print(f"  [word] Reading part {n} of {len(parts)}...")
         part = "the whole document" if len(parts) == 1 else \
             f"part {n} of {len(parts)} of the document (do only what concerns this part, and change nothing if nothing does)"
-        answer = _ask(helpers, RULES.format(part=part, task=task, notes=notes, text=text))
+        try:
+            answer = _ask(helpers, RULES.format(part=part, task=task, notes=notes, text=text))
+        except Problem:
+            if not items or safety.PANIC.is_set():
+                raise
+            unread = f" Only the first {n - 1} of {len(parts)} parts of the document were done, because the free AI limit ran out."
+            break
         items += answer["changes"]
-        if answer.get("report"):
-            reports.append(str(answer["report"]).strip())
+        report = str(answer.get("report") or "").strip()
+        if report and report not in reports:
+            reports.append(report)
         wish = answer.get("highlight_changes")
         if wish and str(wish).lower() not in ("none", "false", "null"):
             color = COLORS.get(str(wish).lower(), COLORS["yellow"])
@@ -508,7 +516,7 @@ def _work(task):
     if losing >= ASK_BEFORE_LOSING and not safety.confirm(
             f"That takes out about {max(losing // 5, 1)} words from {doc['name']}. Shall I go ahead?", "delete", doc["name"]):
         return "User declined. The document was left unchanged."
-    report = " ".join(reports)
+    report = " ".join(reports)[:3000] + unread
     if not changes and not save:
         return f"Nothing was changed in {doc['name']}. {report}" + (
             f" ({lost} changes couldn't be placed.)" if lost else "")
