@@ -144,7 +144,7 @@ def _scan_with_defender(path: Path):
 
 
 def _other_antivirus() -> str:
-    """Another antivirus (Norton, McAfee...) switches Defender off. Then that one has to do it."""
+    """Another antivirus (Norton, McAfee...) switches Defender off. That one has to do the check then."""
     names = [n.strip() for n in _powershell(
         "Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction SilentlyContinue "
         "| ForEach-Object { $_.displayName }").splitlines()]
@@ -211,7 +211,9 @@ def check(path: Path) -> str:
     if what == "file" and _is_locked_zip(path):
         text += ("But it's a zip with a password, so the antivirus can't see inside: tell the user to check the files again "
                  "after unpacking, before opening them. ")
+    if what == "folder":
+        text += "Files that another program was using, and zips with a password, can't be checked: mention that briefly. "
     age = _defender_age() if SYSTEM == "Windows" else None
     if age is not None and age > 7:
         text += f"But Defender's list of known viruses is {age} days old: suggest running Windows Update and checking again. "
-    return text + "Say which file you checked, and that a very new virus can still be missed if they don't trust where it came from."
+    return text + f"Say which {what} you checked, and that a very new virus can still be missed if they don't trust where it came from."
