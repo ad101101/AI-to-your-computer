@@ -1,0 +1,48 @@
+name: Try opening pages in the front browser (temporary)
+on: {push: {branches: [claude/project-thread-wpivz1]}}
+permissions: {contents: read}
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install pyautogui pynput pillow psutil anthropic
+      - shell: python
+        env: {PYTHONPATH: ., PYTHONUTF8: "1"}
+        run: |
+          import subprocess, time, tempfile, os, http.server, threading
+          import tools, safety, steward, browser_window as bw
+          hits = []
+          class H(http.server.BaseHTTPRequestHandler):
+              def do_GET(s):
+                  if "favicon" not in s.path: hits.append((s.path, "Edge" if "Edg/" in s.headers["User-Agent"] else "Chrome"))
+                  s.send_response(200); s.end_headers(); s.wfile.write(b"<title>t</title>ok")
+              def log_message(s, *a): pass
+          threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8123), H).serve_forever, daemon=True).start()
+          U = "http://127.0.0.1:8123/"
+          exe = {k: tools._windows_program_path(tools.BROWSERS[k][0]) for k in ("chrome", "edge")}; print(exe)
+          subprocess.Popen('cmd /k title Steward', creationflags=subprocess.CREATE_NEW_CONSOLE)
+          def start(k, path): subprocess.Popen([exe[k], "--no-first-run", "--no-default-browser-check", U + path]); time.sleep(9)
+          def names(): return {k: v[0] for k, v in tools.BROWSERS.items()}
+          start("edge", "edge-start"); start("chrome", "chrome-start")
+          ALL = {v[0] for v in tools.BROWSERS.values()}
+          def count():
+              import ctypes; from ctypes import wintypes; n = []
+              @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+              def f(h, _):
+                  b = ctypes.create_unicode_buffer(64); ctypes.windll.user32.GetClassNameW(wintypes.HWND(h), b, 64)
+                  if b.value == "Chrome_WidgetWin_1" and ctypes.windll.user32.IsWindowVisible(wintypes.HWND(h)) and ctypes.windll.user32.GetWindowTextLengthW(wintypes.HWND(h)): n.append(h)
+                  return True
+              ctypes.windll.user32.EnumWindows(f, 0); return len(n)
+          print("front", bw.find(ALL), "windows", count())
+          before = count()
+          safety.start_command("open it"); print(tools.run_tool("open_website", {"url": U + "one", "browser": "edge"})); time.sleep(4)
+          safety.start_command("open it in edge"); print(tools.run_tool("open_website", {"url": U + "two", "browser": "edge"})); time.sleep(4)
+          print("front", bw.find(ALL))
+          safety.start_command("open it"); print(tools.run_tool("open_website", {"url": U + "three"})); time.sleep(4)
+          print(hits, "windows", before, count())
+          got = dict(hits)
+          assert got["/one"] == "Chrome" and got["/two"] == "Edge" and got["/three"] == "Edge" and before == count()

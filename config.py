@@ -15,8 +15,7 @@ BRAIN = "auto"
 
 # Groq model (must support tools). If it's busy or at its free limit, the backups are tried in order.
 GROQ_MODEL = "openai/gpt-oss-120b"
-GROQ_BACKUP_MODELS = ["llama-3.3-70b-versatile", "qwen/qwen3.8-27b", "openai/gpt-oss-20b",
-                      "llama-3.1-8b-instant"]
+GROQ_BACKUP_MODELS = ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
 
 # Steward's eyes: the Groq model that looks at pictures you give him (must accept images).
 # If Groq can't answer, Gemini (then Claude) looks instead, if you have those keys.

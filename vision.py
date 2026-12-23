@@ -99,7 +99,8 @@ def _clean(text: str) -> str:
 
 def _ask_groq(data, mime, question):
     url = f"data:{mime};base64,{base64.b64encode(data).decode()}"
-    body = {"model": getattr(config, "GROQ_VISION_MODEL", "qwen/qwen3.8-27b"), "max_completion_tokens": 1024, "messages": [
+    body = {"model": getattr(config, "GROQ_VISION_MODEL", "qwen/qwen3.8-27b"), "max_completion_tokens": 800,
+            "reasoning_effort": "none", "messages": [
         {"role": "user", "content": [{"type": "text", "text": ASK.format(q=question)},
                                      {"type": "image_url", "image_url": {"url": url}}]}]}
     req = urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",

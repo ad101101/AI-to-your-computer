@@ -108,6 +108,8 @@ def sounds_meant_for_me(heard: str) -> bool:
     words = len(text.split())
     if words > 40:
         return False  # that's somebody talking, not a question
+    if MOVE_IT.match(text):
+        return True  # "on this browser behind you"
     if words >= 4 and ON_A_SITE.match(text):
         return True  # "on this Google Maps, go to the search box"
     return (words >= 2 and bool(ASKING.match(text))) or (words >= 3 and heard.rstrip().endswith("?"))
@@ -200,7 +202,7 @@ SITES = {"youtube": "https://www.youtube.com", "google": "https://www.google.com
          "amazon": "https://www.amazon.com", "wikipedia": "https://www.wikipedia.org",
          "github": "https://github.com", "spotify": "https://open.spotify.com",
          "twitch": "https://www.twitch.tv", "google maps": "https://maps.google.com",
-         "maps": "https://maps.google.com", "chatgpt": "https://chatgpt.com",
+         "maps": "https://maps.google.com", "chatgpt": "https://chatgpt.com", "canvas": "https://canvas.instructure.com",
          "claude": "https://claude.ai", "outlook": "https://outlook.live.com",
          "tiktok": "https://www.tiktok.com", "discord": "https://discord.com/app"}
 
@@ -229,16 +231,27 @@ FILE_ENDINGS = {"txt", "md", "pdf", "doc", "docx", "xls", "xlsx", "csv", "ppt", 
                 "html", "htm", "json", "lnk", "log", "ini"}
 
 
+# "... on this browser that I opened", "... in the browser behind you": that's where pages open anyway.
+_THAT_BROWSER = (r"(?:in|on|inside|with|using) (?:the|this|that|my) (?:same |current |other |open )?(?:browser|window|browser window)"
+                 r"(?: (?:(?:that|which) )?(?:(?:i|i've|i have|you|is|it's|that's|you're)\b.*|behind\b.*|already\b.*|right\b.*|"
+                 r"in the (?:back|background)|open\b.*|here|there|instead))?")
+IN_THAT_BROWSER = re.compile(rf"\s+{_THAT_BROWSER}$", re.I)
+MOVE_IT = re.compile(rf"^(?:(?:no|not there|i said|i meant|actually|open it|put it|do it|show it|it),? )*{_THAT_BROWSER}$", re.I)
+
+
 def open_link_or_search(cmd: str):
     """Open websites, links and Google searches straight away. Returns the reply, or None if
     this isn't one of those."""
     import tools
     raw = re.sub(r"\s+", " ", cmd).strip()
+    asked, raw = raw, IN_THAT_BROWSER.sub("", raw.rstrip(" .!?,")) or raw
 
     def go(tool, args, reply):
         result, is_error = tools.run_tool(tool, args)
         return reply if not is_error and result.startswith("Opened") else None
 
+    if MOVE_IT.match(asked.strip(" .!?,")) and tools._last_url:
+        return go("open_website", {"url": tools._last_url}, "Opened it in that browser, sir.")
     m = OPEN_LINK.match(raw)
     if m:
         return go("open_website", {"url": m.group(1).rstrip(".,!")}, "Opened the link, sir.")
@@ -312,7 +325,7 @@ def quick_open(cmd: str):
     reply = open_link_or_search(cmd)
     if reply:
         return reply
-    text = re.sub(r"[^\w\s.'/-]", " ", cmd.lower())
+    text = re.sub(r"[^\w\s.'/-]", " ", IN_THAT_BROWSER.sub("", cmd.strip(" .!?,")).lower())
     text = re.sub(r"\s+", " ", text).strip(" .")
     import tools
     m = SITE_IN_BROWSER.match(text)
