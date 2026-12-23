@@ -685,6 +685,7 @@ def make_window_class():
             self.attached, self.last_you, self.brain = None, None, "groq"  # attached: see on_picture
             self.fetching, self.send_after = False, False  # a picture is being read; you already pressed Enter
             self.early, self.watching_hotkey = [], False
+            self.working, self.hidden = None, False  # see "while he uses the mouse"
             self.build()
             width, height = self.s(460), min(self.s(740), self.winfo_screenheight() - self.s(120))
             self.geometry(f"{width}x{height}+{self.winfo_screenwidth() - width - self.s(40)}"
@@ -742,7 +743,7 @@ def make_window_class():
         # ---- the pages ----
         def build(self):
             s = self.s
-            self.pages = {name: tk.Frame(self, bg=BG) for name in ("talk", "brain", "details")}
+            self.pages = {name: tk.Frame(self, bg=BG) for name in ("talk", "brain", "details", "work")}
 
             talk = self.pages["talk"]
             top = tk.Frame(talk, bg=BG)
@@ -794,10 +795,27 @@ def make_window_class():
             self.log_box = tk.Text(details, bg=DEEP, fg=SOFT, font=self.font(12), wrap="word", bd=0, padx=s(12), pady=s(10),
                                    highlightthickness=0, state="disabled", spacing3=s(3), selectbackground=RED)
             self.log_box.pack(fill="both", expand=True, padx=s(14), pady=s(12))
+
+            work = self.pages["work"]  # the small panel while he uses the mouse and keyboard
+            self.label(work, "Using your mouse and keyboard", 14, SOFT).pack(anchor="w", padx=s(16), pady=(s(12), 0))
+            self.time_left = self.label(work, "", 24, CREAM, "bold")
+            self.time_left.pack(anchor="w", padx=s(16))
+            self.work_step = self.label(work, "", 14, wraplength=s(320), justify="left")
+            self.work_step.pack(anchor="w", padx=s(16), pady=(s(4), s(10)))
+            row = tk.Frame(work, bg=BG)
+            row.pack(side="bottom", fill="x", padx=s(16), pady=(0, s(12)))
+            Pill(row, self, "Stop", self.stop, fill=RED, small=True).pack(side="right")
+            self.label(row, "Move the mouse to take over.", 12, SOFT).pack(side="left")
+            self.work_asking = tk.Frame(work, bg=BG)  # Yes and No
+            self.work_asking.pack(side="bottom", fill="x", padx=s(16))
+
             self.current_page = None
             self.page("talk")
 
         def page(self, name):
+            if self.working and name != "work":
+                self.working["page"] = name  # for when he's done
+                return
             if self.current_page:
                 self.pages[self.current_page].pack_forget()
             self.current_page = name
@@ -1039,15 +1057,17 @@ def make_window_class():
 
         def ask_with(self, *buttons):
             """Show big buttons above the typing box. With none, take them away."""
-            for child in self.asking.winfo_children():
+            asking = self.work_asking if self.working else self.asking
+            for child in asking.winfo_children():
                 child.destroy()
             if not buttons:
-                tk.Frame(self.asking, bg=BG, height=1).pack()  # makes the empty row shrink again
+                tk.Frame(asking, bg=BG, height=1).pack()  # makes the empty row shrink again
             for i, (text, command) in enumerate(buttons):
-                Pill(self.asking, self, text, command, fill=PANEL if i else CREAM, ink=INK if i else DEEP).pack(
+                Pill(asking, self, text, command, fill=PANEL if i else CREAM, ink=INK if i else DEEP).pack(
                     side="left", padx=(0, self.s(8)), pady=(0, self.s(10)))
 
         def restart_steward(self):
+            self.on_work_over()
             self.behind.stop()
             self.ready, self.question, self.has_mic, self.mic = False, 0, True, True
             self.ask_with()
@@ -1200,16 +1220,20 @@ def make_window_class():
         def on_question(self, number, text):
             self.question = number
             self.ask_with(("Yes", lambda: self.answer(True)), ("No", lambda: self.answer(False)))
-            self.was_minimized = self.state() == "iconic"  # he hides the window while he uses the screen
+            self.was_minimized = self.state() == "iconic"
             if self.was_minimized:
                 self.deiconify()
                 self.lift()
             self.page("talk")
             self.show_status()
+            if self.working:
+                self.show_work(text)
 
         def on_question_over(self):
             self.question = 0
             self.ask_with()
+            if self.working:
+                self.show_work(self.working["step"])
             if self.was_minimized:
                 self.iconify()
             self.show_status()
@@ -1233,7 +1257,127 @@ def make_window_class():
             elif line.startswith("[ears] Measuring") and not self.ready:
                 self.on_step("Listening to the room. Please stay quiet for a second")
 
+        # ---- while he uses the mouse ----
+        # The window becomes a small panel that stays on top, in a corner. It doesn't show in his pictures of
+        # the screen, and it jumps to another corner when he has to click where it is.
+        def on_working(self, step, ends=None):
+            """He's working on the screen. ends = when he thinks he'll be done, a time.time()."""
+            if not self.working:
+                was = self.state()
+                if was != "normal":
+                    self.deiconify()
+                    self.state("normal")
+                self.update_idletasks()
+                self.working = {"was": was, "place": self.geometry(), "page": self.current_page, "corner": 0, "tall": 0}
+                self.minsize(1, 1)
+                self.attributes("-topmost", True)
+                self.page("work")
+                self.ask_with()
+                self.count_down()
+            self.working["step"], self.working["ends"] = step, ends
+            if not self.question:
+                self.show_work(step)
+
+        def on_work_over(self):
+            self.on_photo(False)
+            if not self.working:
+                return
+            before, self.working = self.working, None
+            for child in self.work_asking.winfo_children():
+                child.destroy()
+            self.leave_out(False)
+            self.hidden = False
+            self.attributes("-topmost", False)
+            self.page(before["page"])
+            self.minsize(self.s(380), self.s(520))
+            self.geometry(before["place"])
+            if before["was"] == "iconic":
+                self.update_idletasks()  # get its size back first
+                self.iconify()
+
+        def show_work(self, text):
+            """Put this line on the panel, and make the panel fit it."""
+            self.work_step.configure(text=text if self.question or len(text) < 90 else text[:87] + "...")
+            self.update_idletasks()
+            tall = self.pages["work"].winfo_reqheight()
+            if tall != self.working["tall"]:
+                self.working["tall"] = tall
+                self.to_corner()
+
+        def corners(self):
+            """Where the panel can be: (x, y, width, height) with its title bar, the nicest place first."""
+            side = self.winfo_rootx() - self.winfo_x()
+            wide, tall = self.s(360) + 2 * side, self.working["tall"] + self.winfo_rooty() - self.winfo_y() + side
+            gap, taskbar = self.s(12), self.s(60)
+            left, right = gap, self.winfo_screenwidth() - wide - gap
+            top, bottom = self.s(40), self.winfo_screenheight() - tall - taskbar
+            return [(x, y, wide, tall) for x, y in ((right, bottom), (left, bottom), (right, top), (left, top))]
+
+        def to_corner(self):
+            x, y, _, _ = self.corners()[self.working["corner"]]
+            self.geometry(f"{self.s(360)}x{self.working['tall']}+{x}+{y}")
+
+        def count_down(self):
+            if not self.working:
+                return
+            left = None if self.working.get("ends") is None else math.ceil(self.working["ends"] - time.time())
+            self.time_left.configure(text="Waiting for your answer" if self.question else
+                                     "Working out how long" if left is None else
+                                     f"About {left // 60}:{left % 60:02} left" if left > 0 else "Nearly finished")
+            self.after(250, self.count_down)
+
+        def on_make_room(self, number, spots):
+            """He's about to use the mouse or keyboard at these spots: be somewhere else."""
+            def clear_of(place):
+                x, y, wide, tall = place
+                near = self.s(10)
+                return not any(x - near <= sx <= x + wide + near and y - near <= sy <= y + tall + near for sx, sy in spots)
+            clear, wait = True, 1
+            if self.working:
+                places = self.corners()
+                here = (self.winfo_x(), self.winfo_y(), *places[0][2:])
+                if not clear_of(here):
+                    free = [i for i, place in enumerate(places) if clear_of(place)]
+                    clear, wait = bool(free), 150
+                    if free:
+                        self.working["corner"] = free[0]
+                        self.to_corner()
+            self.after(wait, lambda: self.behind.send("reply", number=number, clear=clear, window=self.handle(),
+                                                      keyboard=self.focus_displayof() is not None))
+
+        def on_photo(self, on, number=None):
+            """He takes a picture of the screen: don't be in it. Newer Windows can leave a window out of
+            pictures while you still see it. Elsewhere it's see-through for a moment."""
+            wait = 1
+            if on and not self.hidden:
+                self.hidden = "left out" if self.leave_out(True) else "see-through"
+                if self.hidden == "see-through":
+                    self.attributes("-alpha", 0.0)
+                wait = 150  # until it's off the screen
+            elif not on and self.hidden == "see-through":
+                self.attributes("-alpha", 1.0)
+                self.hidden = False
+            elif not on and self.hidden and not self.working:  # during a job it can stay left out
+                self.leave_out(False)
+                self.hidden = False
+            if number is not None:
+                self.after(wait, lambda: self.behind.send("reply", number=number))
+
+        def leave_out(self, on):
+            if not WINDOWS:
+                return False
+            import ctypes
+            return bool(ctypes.windll.user32.SetWindowDisplayAffinity(ctypes.c_void_p(self.handle()), 0x11 if on else 0))
+
+        def handle(self):
+            """Windows' number for this window."""
+            if not WINDOWS:
+                return None
+            import ctypes
+            return ctypes.windll.user32.GetParent(self.winfo_id())
+
         def on_failed(self, text):
+            self.on_work_over()
             self.on_timers([])
             self.ready, self.question, self.now = False, 0, "stopped"
             self.page("talk")
@@ -1254,6 +1398,9 @@ def make_window_class():
 
         def on_show(self):
             """You pressed Ctrl+Shift+G, or opened him again: get ready for a question."""
+            if self.working:
+                self.lift()  # it's open already, and what he types must not end up here
+                return
             self.show_yourself()
             if self.ready:
                 self.page("talk")

@@ -22,6 +22,7 @@ import countdown
 import cputemp
 import his_name
 import my_name
+import quick_click
 import safety
 import screen
 import sites
@@ -387,6 +388,14 @@ def quick_suggestions(cmd: str):
     return None if is_error else result.rstrip(".") + ", sir."
 
 
+def quick_button(cmd: str):
+    """ "Click Begin Descent": click it straight away. Returns the reply, or None if this isn't that simple."""
+    wanted = quick_click.understand(cmd)
+    if not wanted:
+        return None
+    return quick_click.click(*wanted) or (None if safety.PANIC.is_set() else quick_click.slowly(*wanted))
+
+
 def quick_open(cmd: str):
     """Open an app or website straight away for simple "open X" commands. Returns the reply, or
     None if this isn't a simple request (or the app wasn't found) so the AI should handle it."""
@@ -435,7 +444,7 @@ def picture_hint(cmd: str) -> str:
 # "May I press the down arrow to open the first result?": asking permission for something harmless.
 NEEDLESS_QUESTION = re.compile(
     r"\b(?:may i|shall i|should i|would you like me to|do you want me to) (?:now |just |go ahead and )?"
-    r"(?:open|press|search|launch|click|play|visit|go to|look up|scroll|switch|set|turn)\b[^.!?]*\?\s*$", re.I)
+    r"(?:open|press|search|launch|click|play|visit|go to|look up|scroll|switch|set|turn|resume|continue|start|begin|try)\b[^.!?]*\?\s*$", re.I)
 
 
 def needless_question(reply: str) -> bool:
@@ -462,6 +471,7 @@ def main():
     safety.start_panic_hotkey(open_window=(lambda: window_link.send("show"))
                               if args.window and sys.platform != "win32" else None)
     webpages.start()  # the line to the Chrome helper
+    quick_click.start()  # finds buttons by name
     mouth = Mouth(silent=args.quiet)
     try:
         ears = TypedEars() if args.text else Ears()
@@ -506,7 +516,7 @@ def main():
 
     screen.say = mouth.say
     if not args.text:
-        screen.hide_window = True  # his window mustn't cover what he has to click
+        screen.hide_window = True  # the terminal mustn't cover what he has to click
         overhear = Overhear(ears)
         screen.listen_start, screen.listen_stop = overhear.start, overhear.stop
 
@@ -571,7 +581,8 @@ def main():
             mouth.say("Very good, sir. I'll wait until I hear my name.")
             return True
         cmd = picture_hint(cmd)
-        return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_open(cmd))
+        return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_button(cmd)
+                      or quick_open(cmd))
 
     def answer(cmd: str, reply=None) -> bool:
         """Say the reply. Without one, ask the AI first."""
