@@ -48,6 +48,7 @@ shortcut on your Desktop, so next time just double-click that.
 The first time, he asks what you'd like to call him (Steward, or any name
 you like) and what he should call you.
 Just ask him a question out loud, no need to say his name.
+You can also type, or paste text and pictures with Ctrl+V.
 Press Ctrl+Shift+G in any program to bring up his window.
 Press Stop in his window, or Ctrl+Shift+X at any time, to stop him.
 Close the window to switch him off.
