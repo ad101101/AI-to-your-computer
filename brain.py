@@ -57,7 +57,7 @@ Doing things:
 - To say something in a Twitch chat use send_twitch_message, only when the user asks for it. If they said what to say, send
   those words, not your own. It asks before sending by itself.
 - If a tool result says the user declined or a panic stop happened, stop and acknowledge it in one short sentence.
-- You can look at pictures with look_at_picture: a picture the user drags into the window or names,
+- You can look at pictures with look_at_picture: a picture the user pastes into the window, adds or names,
   or their latest screenshot. For follow-up questions about the same picture, look again with a new question.
 - You can see and work the screen. For anything inside an app or website that no other tool does (click, scroll, pick,
   play, change a setting), call use_screen once with the whole job. For a question about what's on the screen, use
@@ -366,6 +366,10 @@ class BrainUnavailable(Exception):
     """The AI couldn't answer (busy, offline, limit reached). Another brain may take over."""
 
 
+class TooLong(BrainUnavailable):
+    """What the user gave him doesn't fit in this AI's limit."""
+
+
 class GroqBrain:
     """Groq: free key from https://console.groq.com/keys , very fast. Uses Groq's
     OpenAI-style chat API with plain HTTP, so nothing extra to install."""
@@ -400,6 +404,7 @@ class GroqBrain:
 
     def _complete(self):
         """Ask Groq, moving to a backup Groq model if one is busy or at its limit."""
+        too_long = False
         for model in list(self.models):
             if safety.PANIC.is_set():
                 raise BrainUnavailable("panic stop")
@@ -408,6 +413,7 @@ class GroqBrain:
             except urllib.error.HTTPError as e:
                 detail = e.read().decode(errors="replace")[:200]
                 print(f"[groq] {model}: error {e.code} {detail}")
+                too_long = too_long or e.code == 413
                 if e.code in (401, 403):
                     raise BrainUnavailable("the Groq key was refused (check groq_key.txt)")
                 if e.code == 404 and len(self.models) > 1:
@@ -416,6 +422,8 @@ class GroqBrain:
             except (urllib.error.URLError, TimeoutError, OSError) as e:
                 print(f"[groq] {model}: {type(e).__name__}: {e}")
                 raise BrainUnavailable("couldn't reach Groq")
+        if too_long:
+            raise TooLong("that was more than Groq's free limit takes in one go")
         raise BrainUnavailable("all Groq models are busy or at their free limit")
 
     def think(self, user_text: str) -> str:
@@ -452,8 +460,12 @@ class GroqBrain:
             else:
                 self.reset()
                 spoken.append("That took rather more steps than I'd like, sir. I've stopped there.")
-        except BrainUnavailable:
+        except BrainUnavailable as e:
             del self.messages[start:]  # forget the half-finished turn
+            if isinstance(e, TooLong) and start and not used_tools:
+                print("[groq] Too long together with what was said before, so starting a fresh conversation.")
+                self.reset()
+                return self.think(user_text)
             raise
         return final_reply(spoken, used_tools)
 
@@ -486,6 +498,8 @@ class BackupBrain:
         except BrainUnavailable as e:
             if safety.PANIC.is_set():
                 return "Stopping at once, sir."
+            if self.backup is None and isinstance(e, TooLong):
+                return "That's too long for me to read in one go, sir. Do give me a shorter piece of it."
             if self.backup is None:
                 return f"I couldn't get an answer just now, sir: {e}. Do try again in a minute."
             print(f"[brain] {self.main.name}: {e}. Asking {self.backup.name} instead.")

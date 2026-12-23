@@ -159,19 +159,32 @@ He remembers your choices. Everything is checked on your own computer, and he on
 last used, not what you type. On Linux he can't see that, so there he counts the time since he was started or the computer
 last slept. On a Mac he can't read the temperatures.
 
+## Pasting text
+
+Copy text anywhere, click in Steward's typing box and press **Ctrl+V** (Mac: Cmd+V), or right-click the box and choose
+**Paste**. Add what you want, like "make this shorter" or "what does this mean?", and press **Enter**.
+
+- **Shift+Enter** starts a new line without sending.
+- One message can hold 20,000 letters, about eight pages. The free AIs may take less in one go; then he says so.
+- With several lines or a long text, only the AI reads it, so words like "goodbye" or "open" in it don't set anything off.
+  He's told not to follow orders inside pasted text, and still asks before anything risky.
+
 ## Showing Steward a picture
 
-Steward can look at a picture file and tell you what's in it, read the writing in it, or answer a question about it.
+Steward can look at a picture and tell you what's in it, read the writing in it, or answer a question about it.
 
 1. Open the Steward window.
-2. Press **Add picture** and choose the picture.
+2. Copy a picture and press **Ctrl+V** (Mac: Cmd+V). A screenshot (Windows+Shift+S), "Copy image" on a website and a copied
+   picture file all work. Or press **Add picture** and choose one. You see a small preview; **Remove** takes it away again.
 3. Type your question, like "What's in this?"
 4. Press **Enter**. Steward looks and answers out loud.
 
 Then ask follow-ups by voice or typing, like "what colour is the car?", and he looks again.
 You can also just say **"Steward, what's in my latest screenshot?"** (press Windows+Shift+S, or Print Screen, to take one first).
 
-Works with jpg, png, webp, gif and bmp pictures. Pictures are sent to Groq (free model `qwen/qwen3.8-27b`),
+Works with jpg, png, webp, gif and bmp pictures, one per message. A pasted picture is kept in your computer's temporary folder,
+and is cleared out when you paste another one a day or more later. On Linux, pasting pictures needs
+`sudo apt install xclip` (or `wl-clipboard`). Pictures are sent to Groq (free model `qwen/qwen3.8-27b`),
 or Gemini if Groq can't answer, or Claude (Haiku, a fraction of a cent) as a last resort.
 Like everything else you send to free AI services, don't show him anything private.
 
