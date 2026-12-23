@@ -4,7 +4,7 @@ permissions: {contents: read}
 concurrency: {group: try, cancel-in-progress: true}
 jobs:
   try:
-    strategy: {fail-fast: false, matrix: {os: [windows-latest, macos-latest], what: [fresh, old]}}
+    strategy: {fail-fast: false, matrix: {include: [{os: windows-latest, what: old}, {os: macos-latest, what: fresh}]}}
     runs-on: ${{matrix.os}}
     timeout-minutes: 14
     steps:

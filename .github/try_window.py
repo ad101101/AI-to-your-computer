@@ -58,7 +58,7 @@ def ready(app, seconds):
     print("NOT READY"); return False
 def start(folder):
     print("START", folder)
-    if SYS == "Windows": subprocess.Popen(["cmd", "/c", START], cwd=folder, creationflags=subprocess.CREATE_NEW_CONSOLE)
+    if SYS == "Windows": subprocess.Popen(["cmd", "/c", str(folder / START)], cwd=folder, creationflags=subprocess.CREATE_NEW_CONSOLE)
     else: subprocess.run(["bash", START], cwd=folder)
 def prepare(zip_bytes, name):
     d = WORK / name; zipfile.ZipFile(io.BytesIO(zip_bytes)).extractall(d); d = d / "Steward"

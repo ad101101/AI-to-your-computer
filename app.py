@@ -678,7 +678,7 @@ def make_window_class():
             about = ("Steward can now think with Groq, which is free and much faster. The key you have stays as the backup."
                      if can_skip else "This is the AI that does Steward's thinking. You only do this once.")
             if can_skip is None:
-                about = "With more than one key, Groq thinks first and the others are the backup."
+                about = "With more than one key, Groq thinks first and Gemini or Claude is the backup."
             self.label(page, about, 14, SOFT, wraplength=s(420), justify="left").pack(anchor="w", padx=s(16), pady=(0, s(10)))
             for name, info in BRAINS.items():
                 chosen = name == self.brain

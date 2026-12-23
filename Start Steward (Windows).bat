@@ -1,6 +1,7 @@
 @echo off
 rem Double-click this file to start Steward. The first run sets everything up (a few minutes).
 title Steward
+set "SELF=%~f0"
 cd /d "%~dp0"
 if exist "app\steward.py" cd app
 
@@ -21,7 +22,7 @@ if errorlevel 1 goto fail
 :venvready
 call ".venv\Scripts\activate.bat"
 rem Get the newest Steward first. (One line on purpose: this file may be replaced by the update.)
-python update.py & if errorlevel 3 (start "Steward" "%~f0" %* & exit)
+python update.py & if errorlevel 3 (start "Steward" "%SELF%" %* & exit)
 
 if exist ".venv\steward-installed.txt" goto installed
 echo.
