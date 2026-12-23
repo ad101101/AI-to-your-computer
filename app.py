@@ -535,9 +535,9 @@ def make_window_class():
             self.mic, self.has_mic, self.ready, self.was_minimized = True, True, False, False
             self.attached, self.last_you, self.brain = None, None, "groq"
             self.build()
-            width, height = self.s(460), min(self.s(740), self.winfo_screenheight() - self.s(90))
+            width, height = self.s(460), min(self.s(740), self.winfo_screenheight() - self.s(120))
             self.geometry(f"{width}x{height}+{self.winfo_screenwidth() - width - self.s(40)}"
-                          f"+{max(0, (self.winfo_screenheight() - height) // 2 - self.s(20))}")
+                          f"+{max(0, (self.winfo_screenheight() - height) // 2 - self.s(40))}")
             self.minsize(self.s(380), self.s(520))
             self.protocol("WM_DELETE_WINDOW", self.close)
             self.bind("<Escape>", lambda e: self.stop())

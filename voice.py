@@ -414,10 +414,29 @@ class Mouth:
             except (ImportError, OSError) as e:
                 print(f"[mouth] edge-tts can't be used ({e}); using the system voice.")
                 self.edge_ok = False
+        if not self._has_speakers():
+            # Without this, Windows' own voice waits forever for speakers that aren't there.
+            print("[mouth] No speakers or headphones found, so I'll only write. Plugged some in? Start me again.")
+            window_link.send("note", text="I couldn't find speakers or headphones, so I'll only write. Plugged some in? "
+                                          "Close me and start me again.")
+            self.silent = True
+            return
         try:
             self._init_system_voice()
         except Exception as e:
             print(f"[mouth] System voice not available ({e}).")
+
+    @staticmethod
+    def _has_speakers() -> bool:
+        try:
+            import sounddevice as sd
+        except (ImportError, OSError):
+            return True  # can't tell, so just try
+        try:
+            sd.query_devices(kind="output")
+            return True
+        except Exception:
+            return False
 
     # ---- backup: the computer's own voice ----
     def _init_system_voice(self):

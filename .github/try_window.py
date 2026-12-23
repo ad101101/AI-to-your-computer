@@ -48,7 +48,7 @@ def procs():
 def ready(app, seconds):
     end = time.time() + seconds
     while time.time() < end:
-        if any("steward.py" in c for _, _, c in procs()): time.sleep(45); return True
+        if any("steward.py" in c for _, _, c in procs()): time.sleep(30); return True
         time.sleep(1)
     print("NOT READY"); return False
 def start(folder):
@@ -99,4 +99,5 @@ else:
     d = prepare(old, "old"); c = d / "app/config.py"
     c.write_text(c.read_text(encoding="utf-8").replace("https://steward-ai.codeswap.workers.dev/download/", "http://127.0.0.1:8099/"), encoding="utf-8")
     start(d) if SYS == "Windows" else subprocess.Popen(["bash", START], cwd=d)
-    ready(d / "app", 400); shot("updated"); print("windows", windows()); print("procs", procs()); print("marker", (d / "app/shortcut_made.txt").read_text()); kill()
+    for i in range(5): time.sleep(20); shot(f"old{i}"); print(i, [w[:2] for w in windows()], procs(), flush=True)
+    ready(d / "app", 120); shot("updated"); print("windows", windows()); print("procs", procs()); print("marker", (d / "app/shortcut_made.txt").read_text()); kill()
