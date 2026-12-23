@@ -352,3 +352,112 @@ def press_web_button(button: int):
         return f"Pressed {label}. The page now:\n" + _describe(_look())
     except RuntimeError as e:
         return f"Pressed {label}. I couldn't look at the page afterwards: {e}"
+
+
+# ----------------------------------------------------------- Twitch chat ---
+
+_TWITCH = r"^https://(?:(?:www\.|m\.)?twitch\.tv/(?:popout/|moderator/)?|dashboard\.twitch\.tv/(?:popout/)?u/)"
+# Pages on Twitch that aren't somebody's channel.
+_NOT_A_CHANNEL = (r"(?!(?:directory|videos?|settings|search|downloads?|popout|moderator|u|p|subscriptions|inventory|wallet|"
+                  r"drops|friends|turbo|jobs|following|login|signup|clips?|store|broadcast|user|products|prime|bits)(?:[/?#]|$))")
+_CHANNEL_PAGE = _TWITCH + _NOT_A_CHANNEL + r"([a-z0-9_]{2,25})(?:[/?#]|$)"
+_our_draft = None  # the tab where a message of ours is still waiting, because the user said no
+
+
+def _chat_parts(tab):
+    """The chat's writing box and send button on this tab (None for one that isn't there)."""
+    box = send = None
+    for frame in _line.ask("scan", timeout=20, tab=tab)["frames"]:
+        for f in frame["fields"]:
+            if f["mark"] == "chat-input" and not box:
+                box = {**f, "doc": frame["doc"]}
+        for b in frame["buttons"]:
+            if b["mark"] == "chat-send-button" and not send:
+                send = {**b, "doc": frame["doc"]}
+    return box, send
+
+
+def _wait_for_chat(tab, seconds):
+    """Twitch draws its chat a while after the page itself."""
+    end = time.time() + seconds
+    while True:
+        box, _ = _chat_parts(tab)
+        if box or time.time() > end or safety.PANIC.is_set():
+            return box
+        time.sleep(1)
+
+
+def _channel_name(channel):
+    """"twitch.tv/xQc", "@xQc" or "x q c" -> "xqc". None if it can't be a channel's name."""
+    name = re.sub(r"^(?:https?://)?(?:www\.|m\.)?twitch\.tv/", "", channel.strip().lower())
+    name = re.sub(r"\s+", "", re.split(r"[/?#]", name)[0]).lstrip("@")
+    return name if re.fullmatch(_NOT_A_CHANNEL + r"[a-z0-9_]{2,25}", name) else None
+
+
+def send_twitch_message(message: str, channel: str = ""):
+    """Type a message in a Twitch channel's chat, ask the user, then send it."""
+    global _our_draft
+    message = re.sub(r"\s+", " ", message).strip()
+    if not message:
+        return "There is no message. Ask the user what to say."
+    if len(message) > 500:
+        return "That's too long: Twitch allows 500 characters. Nothing was sent."
+    if re.match(r"[/.][a-z]", message, re.I):
+        return "That is a Twitch command, not a message, so I won't send it. The user can type it themselves."
+    name = None
+    if channel.strip():
+        name = _channel_name(channel)
+        if not name:
+            return f"{channel} can't be a Twitch channel's name. Ask the user for the exact name."
+    problem = _need_chrome()
+    if problem:
+        return problem
+
+    if name:
+        page = _line.ask("open", url=f"https://www.twitch.tv/{name}", like=_TWITCH + name + r"(?:[/?#]|$)")
+    else:
+        page = _line.ask("open", like=_CHANNEL_PAGE)
+        if page.get("none"):
+            return "No Twitch channel is open in Chrome. Ask the user whose chat to write in."
+        name = re.match(_CHANNEL_PAGE, page["url"], re.I).group(1).lower()
+    tab = page["tab"]
+    box = _wait_for_chat(tab, 12)
+    if not box and not safety.PANIC.is_set():
+        # The chat is folded away, or the channel is offline. Twitch also has a page with only the chat.
+        tab = _line.ask("open", url=f"https://www.twitch.tv/popout/{name}/chat",
+                        like=rf"^https://www\.twitch\.tv/popout/{name}/chat")["tab"]
+        box = _wait_for_chat(tab, 12)
+    if not box:
+        return (f"I couldn't find a chat box for {name}, so nothing was sent. The name may be wrong, the user may not be "
+                "signed in to Twitch in Chrome, or this chat may not let them write.")
+    if box["has_text"] and _our_draft != tab:
+        return "The chat box already has something in it that the user wrote, so I left it alone. Ask them to send or clear it first."
+
+    r = _line.ask("fill", tab=tab, doc=box["doc"], args=[box["ref"], message, True])
+    if not r.get("ok") and not _chat_parts(tab)[0]:
+        # The first time you click in a channel's chat, Twitch covers it with that channel's rules.
+        return (f"Twitch is probably showing {name}'s chat rules on top of the chat. Nothing was sent. Tell the user to read "
+                "them, click Okay on the page, and then ask me again.")
+    if not r.get("ok"):
+        return f"I couldn't write in the chat box ({r.get('problem') or 'the page changed'}). Nothing was sent."
+    _our_draft = tab
+    if not safety.confirm(f'Shall I send "{message}" in {name}\'s Twitch chat?', "chat", f"{name}\n{message}"):
+        return "User declined. The message is still in the chat box, not sent."
+    _, send = _chat_parts(tab)
+    if not send:
+        return ("The message is in the chat box, but Twitch's send button is greyed out, so it was not sent. "
+                "The user is probably not signed in to Twitch in Chrome, or this chat is limited to followers or subscribers.")
+    if _line.ask("press", tab=tab, doc=send["doc"], args=[send["ref"], send["label"]]).get("gone"):
+        return "The page changed before I could press send. The message was not sent."
+    time.sleep(1.5)
+    try:
+        box, _ = _chat_parts(tab)
+    except RuntimeError as e:
+        return f"I pressed send, but couldn't check whether it went: {e}"
+    if box is None:
+        return "I pressed send, but the chat box went away, so I can't tell whether it was sent. Ask the user to look."
+    if box["has_text"]:
+        return ("I pressed send, but the message is still in the box, so Twitch hasn't taken it. The user may need to sign in, "
+                "follow the channel, or accept the chat's rules. Tell them to look at the Twitch page.")
+    _our_draft = None
+    return f"Sent in {name}'s Twitch chat: {message}"
