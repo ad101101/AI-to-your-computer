@@ -29,6 +29,7 @@ import suggestions
 import timers
 import webpages
 import window_link
+import word_app
 from brain import make_brain
 
 
@@ -119,7 +120,7 @@ ASKING = re.compile(
     r"|^(?:open|launch|close|play|pause|search|find|look|show|tell|explain|give|make|create|write|read|"
     r"list|type|press|click|take|set|turn|mute|unmute|increase|decrease|delete|remove|move|copy|rename|"
     r"go (?:to|in|into|on|onto)|name (?:this|that)|google|visit|start|check|calculate|translate|describe|define|summarize|remind|help|call me|"
-    r"fill|compose|draft|reply|send|email|put|enter)\b")
+    r"fill|compose|draft|reply|send|email|put|enter|highlight|underline|edit|fix|correct|rewrite)\b")
 # "say hello in xqc's chat", "message the Twitch chat that I'm late".
 IN_CHAT = re.compile(r"^(?:say|tell|message|write|chat)\b.*\b(?:twitch|chat)\b")
 ON_A_SITE = re.compile(r"^(?:in|on|inside) (?:the |this |that |my )?(?:google|chrome|youtube|maps|amazon|spotify|reddit|netflix|twitch|"
@@ -570,7 +571,7 @@ def main():
             mouth.say("Very good, sir. I'll wait until I hear my name.")
             return True
         cmd = picture_hint(cmd)
-        return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or whats_playing(cmd) or quick_open(cmd))
+        return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_open(cmd))
 
     def answer(cmd: str, reply=None) -> bool:
         """Say the reply. Without one, ask the AI first."""
