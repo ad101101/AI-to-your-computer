@@ -65,6 +65,12 @@ WAKE_WORDS = ["steward", "stewart", "stuart", "stewards", "steward's"]
 # "Steward, answer without your name".
 NEED_NAME = False
 
+# When he hears something but isn't sure it was for him, does he say so out loud?
+# False = he only writes it in the window. After saying it, he stays quiet about it for this
+# many seconds, so he doesn't keep talking over the TV or other people.
+SAY_WHEN_SKIPPED = True
+SKIPPED_QUIET_SECONDS = 30
+
 # After Steward answers, how many seconds he keeps listening for a follow-up
 # without you having to say "Steward" again. Set to 0 to turn this off.
 FOLLOW_UP_SECONDS = 15

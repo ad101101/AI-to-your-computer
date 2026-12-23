@@ -439,6 +439,18 @@ def main():
     last_question = ""  # that question
     answer_until = 0.0  # until when a short answer to that question still counts
 
+    last_skip_said = float("-inf")  # when he last said out loud that he skipped something
+
+    def say_skipped():
+        """Tell the user that what was just heard wasn't answered. Said out loud, but not over
+        and over: with the TV on, he'd never stop talking."""
+        nonlocal last_skip_said
+        print("[ears] Not answered, because it didn't sound like a question or request. "
+              f'Start with "{his_name.current}" if it was for me.')
+        if config.SAY_WHEN_SKIPPED and time.time() - last_skip_said >= config.SKIPPED_QUIET_SECONDS:
+            mouth.say(f"I wasn't sure that was for me, sir. If it was, start with {his_name.current}.")
+            last_skip_said = time.time()
+
     def is_answer(heard: str) -> bool:
         return time.time() < answer_until and len(heard.split()) <= 6
 
@@ -545,8 +557,7 @@ def main():
                     cmd, unnamed = heard, not name_needed()
                 if cmd is None and not name_needed():
                     if not sounds_meant_for_me(heard):
-                        print("[ears] Not answered, because it didn't sound like a question or request. "
-                              f'Start with "{his_name.current}" if it was for me.')
+                        say_skipped()
                         continue
                     cmd, unnamed = heard, True
                 if cmd is None:
@@ -576,8 +587,7 @@ def main():
                 if after_wake:
                     unnamed = False
                 elif unnamed and not asked_back and not is_answer(follow) and not sounds_meant_for_me(follow):
-                    print("[ears] Not answered, because it didn't sound like a question or request. "
-                          f'Start with "{his_name.current}" if it was for me.')
+                    say_skipped()
                     break
                 follow = after_wake if after_wake else follow
                 if not handle(follow):
