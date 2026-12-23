@@ -427,7 +427,9 @@ def main():
 
     if args.window:
         window_link.start(on_stop=lambda: safety.panic("you pressed Stop"))
-    safety.start_panic_hotkey()
+    # On Windows the shortcut and the window look after the key that opens him (see app.py).
+    safety.start_panic_hotkey(open_window=(lambda: window_link.send("show"))
+                              if args.window and sys.platform != "win32" else None)
     webpages.start()  # the line to the Chrome helper
     mouth = Mouth(silent=args.quiet)
     try:
@@ -499,6 +501,7 @@ def main():
         """Deal with one command. Returns False when Steward should shut down."""
         nonlocal asked_back, last_question, answer_until
         # A yes to what he just asked counts for the safety checks too, so nothing is asked twice.
+        window_link.called_until = 0.0  # this was the question he was called for
         safety.start_command(cmd, last_question if time.time() < answer_until else "")
         last_question = ""
         asked_back, answer_until, ears.short_ok = False, 0.0, False
@@ -597,7 +600,7 @@ def main():
                 cmd = find_command(heard) or heard  # typed: no need to say "Steward"
             else:
                 cmd = find_command(heard)
-                if cmd is None and is_answer(heard):
+                if cmd is None and (is_answer(heard) or window_link.just_called()):
                     cmd, unnamed = heard, not name_needed()
                 if cmd is None and not name_needed():
                     if not sounds_meant_for_me(heard):
@@ -630,7 +633,8 @@ def main():
                     continue
                 if after_wake:
                     unnamed = False
-                elif unnamed and not asked_back and not is_answer(follow) and not sounds_meant_for_me(follow):
+                elif unnamed and not asked_back and not is_answer(follow) \
+                        and not window_link.just_called() and not sounds_meant_for_me(follow):
                     say_skipped()
                     break
                 follow = after_wake if after_wake else follow

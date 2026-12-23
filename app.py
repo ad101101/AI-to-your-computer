@@ -25,6 +25,8 @@ import webbrowser
 import zlib
 from pathlib import Path
 
+import config
+
 HERE = Path(__file__).resolve().parent
 WINDOWS, MAC = os.name == "nt", platform.system() == "Darwin"
 VENV_PYTHON = HERE / ".venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
@@ -210,6 +212,24 @@ class Behind(threading.Thread):
                 proc.wait(timeout=1.5 if proc.stdin else 0)
             except subprocess.TimeoutExpired:
                 proc.terminate()
+
+
+def watch_hotkey(pressed):
+    """Windows only: call pressed() when config.OPEN_HOTKEY is pressed in any program.
+    Normally Steward's Start menu shortcut already has that key combo, which also works while he's closed
+    (see make_shortcut.py). Windows gives it to one of them, so this only helps when the shortcut is gone."""
+    import ctypes
+    from ctypes import wintypes
+    *mods, key = config.OPEN_HOTKEY.lower().replace("<", "").replace(">", "").split("+")
+    codes = {"alt": 1, "ctrl": 2, "shift": 4}
+    if len(key) != 1 or not key.isalnum() or not all(m in codes for m in mods) or not {"alt", "ctrl"} & set(mods):
+        return
+    if not ctypes.windll.user32.RegisterHotKey(None, 1, sum(codes[m] for m in set(mods)) | 0x4000, ord(key.upper())):
+        return
+    message = wintypes.MSG()
+    while ctypes.windll.user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
+        if message.message == 0x0312:  # the key combo
+            pressed()
 
 
 # ================================================================ DRAWING ===
@@ -534,6 +554,7 @@ def make_window_class():
             self.now, self.question, self.question_text = "starting", 0, ""
             self.mic, self.has_mic, self.ready, self.was_minimized = True, True, False, False
             self.attached, self.last_you, self.brain = None, None, "groq"
+            self.early, self.watching_hotkey = [], False
             self.build()
             width, height = self.s(460), min(self.s(740), self.winfo_screenheight() - self.s(120))
             self.geometry(f"{width}x{height}+{self.winfo_screenwidth() - width - self.s(40)}"
@@ -543,6 +564,7 @@ def make_window_class():
             self.bind("<Escape>", lambda e: self.stop())
             self.dark_title_bar()
             self.deiconify()
+            self.field.entry.focus_set()  # you can type while he wakes up
             self.behind = Behind(self.events)
             self.behind.start()
             self.read_events()
@@ -757,8 +779,11 @@ def make_window_class():
         def send_typed(self):
             text = self.field.take()
             if not (text or self.attached) or not self.ready:
-                if text:
-                    self.field.entry.insert(0, text)  # not awake yet: keep it for you
+                if text and self.now == "starting" and (HERE / "my_name.txt").exists():
+                    self.early.append(text)  # not awake yet: he gets it as soon as he is
+                    self.chat.add("you", text)
+                elif text:
+                    self.field.entry.insert(0, text)  # on the first start he has questions himself: keep it for you
                 return
             shown = text
             if self.attached:
@@ -875,6 +900,12 @@ def make_window_class():
             self.show_status()
             if self.current_page == "talk" and not self.field.focused:
                 self.field.entry.focus_set()
+            for text in self.early:
+                self.behind.send("typed", text=text)
+            self.early = []
+            if WINDOWS and not self.watching_hotkey:  # not earlier: the shortcut goes first
+                self.watching_hotkey = True
+                threading.Thread(target=watch_hotkey, args=(lambda: self.events.put(("show", {})),), daemon=True).start()
 
         def on_status(self, now):
             if self.ready and now != self.now:
@@ -981,10 +1012,17 @@ def make_window_class():
             self.close()
 
         def on_show(self):
+            """You pressed Ctrl+Shift+G, or opened him again: get ready for a question."""
             self.show_yourself()
+            if self.ready:
+                self.page("talk")
+                self.behind.send("called")
+            if self.current_page == "talk":
+                self.field.entry.focus_force()
 
         def show_yourself(self):
-            self.deiconify()
+            if self.state() != "zoomed":  # this would make a full-size window small
+                self.deiconify()
             self.lift()
             self.focus_force()
 
@@ -1012,6 +1050,9 @@ def only_one(events):
             break
         except OSError:
             try:
+                if WINDOWS:  # let the window that's already open come to the front
+                    import ctypes
+                    ctypes.windll.user32.AllowSetForegroundWindow(-1)
                 with socket.create_connection(("127.0.0.1", PORT), timeout=1) as other:
                     if other.recv(20) == b"steward":
                         return None

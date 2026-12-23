@@ -21,6 +21,8 @@ active = False
 muted = threading.Event()  # the microphone is switched off in the window
 hush = threading.Event()  # you typed or pressed something while he was talking: stop talking
 
+called_until = 0.0  # see just_called()
+
 _cond = threading.Condition()
 _typed = collections.deque()  # typed in the window, not dealt with yet
 _later = []  # typed during a job, but not about that job
@@ -81,7 +83,13 @@ def start(on_stop):
     threading.Thread(target=_read, args=(ours, on_stop), daemon=True).start()
 
 
+def just_called() -> bool:
+    """Did you bring up his window a moment ago (Ctrl+Shift+G)? Then what you say next is for him."""
+    return time.time() < called_until
+
+
 def _read(lines, on_stop):
+    global called_until
     for line in lines:
         try:
             message = json.loads(line)
@@ -98,6 +106,8 @@ def _read(lines, on_stop):
                 _add("yes" if message.get("yes") is True else "no")
         elif kind == "stop":
             on_stop()
+        elif kind == "called":
+            called_until = time.time() + 20
         elif kind == "mic":
             muted.clear() if message.get("on") else muted.set()
         elif kind == "quit":

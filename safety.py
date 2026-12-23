@@ -116,14 +116,22 @@ def panic(reason: str = "hotkey"):
     PANIC.set()
 
 
-def start_panic_hotkey():
-    """Listen for the panic hotkey in the background. Works even when another window is focused."""
+def start_panic_hotkey(open_window=None):
+    """Listen for the panic hotkey in the background. Works even when another window is focused.
+    open_window, if given, is called when config.OPEN_HOTKEY is pressed."""
     try:
         from pynput import keyboard
     except Exception as e:  # pynput can fail on some Linux setups (e.g. Wayland)
         print(f"[warning] Panic hotkey not available ({e}). You can still say 'stop' or press Ctrl+C.")
         return None
-    listener = keyboard.GlobalHotKeys({config.PANIC_HOTKEY: lambda: panic("hotkey")})
+    keys = {config.PANIC_HOTKEY: lambda: panic("hotkey")}
+    if open_window and config.OPEN_HOTKEY and config.OPEN_HOTKEY != config.PANIC_HOTKEY:
+        try:
+            keyboard.HotKey.parse(config.OPEN_HOTKEY)
+            keys[config.OPEN_HOTKEY] = open_window
+        except ValueError:  # a typing mistake there mustn't take the panic stop down with it
+            print(f"[warning] I don't understand OPEN_HOTKEY in config.py: {config.OPEN_HOTKEY}")
+    listener = keyboard.GlobalHotKeys(keys)
     listener.daemon = True
     listener.start()
     print(f"[safety] Panic stop ready: press {config.PANIC_HOTKEY} any time.")

@@ -47,7 +47,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `browser_window.py` | Finds the browser window you're using, so pages open there. |
 | `webpages.py` + `chrome-helper/` | Reads and fills in web pages in Chrome. The folder is the small Chrome extension that does it. |
 | `safety.py` | Panic stop and yes/no confirmations. |
-| `config.py` | Settings you can change: model, your title, sensitivity, hotkey. |
+| `config.py` | Settings you can change: model, your title, sensitivity, hotkeys. |
 | `his_name.py` + `my_name.py` | What you call Steward, and what he calls you. Asked once, on the first start. |
 | `make_shortcut.py` | Puts a Steward shortcut (with `steward.ico`) on your Desktop. Runs once on the first start. |
 
@@ -112,6 +112,18 @@ Say "goodbye Steward" to quit.
 **The buttons:** **Mic on / Mic off** switches the microphone. **Stop** (or Esc) stops whatever he's doing. **Yes** and **No** appear when he asks before something risky; you can also just say it. **Brain** changes the AI or its key. **Details** shows everything he does behind the scenes, for when something goes wrong. Closing the window switches Steward off.
 
 **Prefer the terminal?** Start him with `python steward.py`, or put `--text` after the name of the start file to type without a window.
+
+## Open him with Ctrl+Shift+G
+
+Press **Ctrl+Shift+G** in any program and Steward's window comes to the front. Then just ask out loud, or type and press
+Enter. What you say right after pressing it is always for him, so it doesn't have to sound like a question.
+
+- **Windows:** it also starts him when he's closed. He needs a few seconds to wake up then, but you can type your question
+  straight away and he answers it once he's awake. To have him ready instantly, minimize his window instead of closing it.
+- **Mac and Linux:** it works while Steward is running.
+- **Why not Shift+G?** Then he'd pop up every time you type a capital G.
+- **Another key combo:** change `OPEN_HOTKEY` in `config.py`, then start Steward again. While he has a key combo, other
+  programs can't use the same one.
 
 ## Timers
 
