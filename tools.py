@@ -626,7 +626,7 @@ def _system_cpu_temps():
 
 def cpu_celsius():
     """The CPU temperature for the heat warnings, or None if this computer doesn't share it. Never sets anything
-    up: on Windows it raises cputemp.NotSetUp until the user has asked for the temperature once."""
+    up: on Windows it raises cputemp.NotSetUp until the reader is there (see suggestions.py)."""
     return _pick_cpu_temp(cputemp.read() if SYSTEM == "Windows" else _system_cpu_temps())[1]
 
 

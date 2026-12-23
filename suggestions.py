@@ -29,8 +29,10 @@ AWAY = 5 * 60  # not at the computer for this long counts as a break
 TICK = 5  # seconds between looks at whether you're there
 HEAT_EVERY = 120  # seconds between temperature checks
 HEAT_AGAIN = 30  # a first hot reading is checked again after this, because short peaks are normal
+CPU_RETRY = 30 * 60  # seconds before trying again when the CPU reading keeps failing
 HEAT_QUIET = 30 * 60  # after a warning, don't repeat it for this long
 OTHER_EVERY = 60  # seconds between battery and disk checks
+CPU_SETUP_TRIES = 3  # how often to try again at a next start when the user said Yes but the setup failed
 BATTERY_LOW = 15  # percent
 DISK_LOW = 5  # GB
 
@@ -46,7 +48,7 @@ _lock = threading.Lock()
 def _load() -> dict:
     chosen = {"break_minutes": config.BREAK_MINUTES, "breaks": config.BREAK_MINUTES > 0, "heat": config.HEAT_WARNINGS,
               "cpu_limit": config.CPU_TOO_HOT, "gpu_limit": config.GPU_TOO_HOT, "other": config.OTHER_WARNINGS,
-              "cpu_tip_shown": False}
+              "cpu_setup_tries": 0}
     chosen["break_minutes"] = chosen["break_minutes"] or 60  # for when they're switched on again
     try:
         saved = json.loads(FILE.read_text(encoding="utf-8"))
@@ -88,7 +90,7 @@ class Watcher:
         self.next_other = now + 60
         self.hot = {"CPU": 0, "GPU": 0}  # hot readings in a row
         self.quiet_until = {"CPU": 0.0, "GPU": 0.0}
-        self.cpu_failures = 0
+        self.cpu_failures, self.cpu_wait = 0, 0.0
         self.battery_said = self.disk_said = False
 
     def tick(self, now):
@@ -137,7 +139,7 @@ class Watcher:
     def heat(self, now):
         self.next_heat = now + HEAT_EVERY
         for part, read in (("CPU", self.cpu), ("GPU", self.gpu)):
-            degrees = read()
+            degrees = read(now)
             if degrees is None or degrees < settings[f"{part.lower()}_limit"]:
                 self.hot[part] = 0
                 continue
@@ -149,26 +151,26 @@ class Watcher:
                 announce(f"Your {part} is at {degrees:.0f} degrees Celsius, {config.YOUR_TITLE}, which is too hot. "
                          "I suggest closing any game or heavy program, and checking that the fans and air vents are clear.")
 
-    def cpu(self):
-        if self.cpu_failures >= 3:
-            return None  # it doesn't work on this computer, so stop trying until the next start
+    def cpu(self, now):
+        if now < self.cpu_wait:
+            return None
         import tools  # here, because tools.py uses this file too
         try:
             degrees = tools.cpu_celsius()
             self.cpu_failures = 0
             return degrees
         except cputemp.NotSetUp:
-            if not settings["cpu_tip_shown"]:
-                _note('I can also warn you when your CPU gets too hot. Ask me "how hot is my CPU?" once, and I\'ll set that up.')
-                _change(cpu_tip_shown=True)
+            pass  # the user said No to setting it up
         except Exception as e:
             if not safety.PANIC.is_set():
                 self.cpu_failures += 1
                 print(f"[suggestions] Couldn't check the CPU temperature ({e})")
+                if self.cpu_failures >= 3:  # don't keep trying every two minutes
+                    self.cpu_failures, self.cpu_wait = 0, now + CPU_RETRY
         return None
 
     @staticmethod
-    def gpu():
+    def gpu(now):
         return max(gputemp.read(), default=None)
 
     # ---- battery and disk ----
@@ -209,7 +211,36 @@ def start():
         threading.Thread(target=_run, daemon=True).start()
 
 
+def set_up_cpu():
+    """Get the CPU heat warnings working on Windows. Windows asks the user for permission; a No is final."""
+    if at_computer.SYSTEM != "Windows" or not settings["heat"] or settings["cpu_setup_tries"] >= CPU_SETUP_TRIES:
+        return
+    tries = settings["cpu_setup_tries"]
+
+    def explain(text):
+        _change(cpu_setup_tries=CPU_SETUP_TRIES)  # saved first, so closing Steward at the Windows box counts as a No too
+        announce(text)
+
+    try:
+        if cputemp.set_up_for_warnings(explain):
+            announce(f"All set, {config.YOUR_TITLE}. I'll tell you if your CPU gets too hot.")
+    except cputemp.Declined:
+        announce(f"Very good, {config.YOUR_TITLE}. I'll leave the CPU be, and I won't ask again.")
+    except cputemp.TryLater as e:
+        _change(cpu_setup_tries=tries + 1)
+        print(f"[suggestions] {e}")
+        announce(f"I couldn't set up the CPU temperature reader, {config.YOUR_TITLE}."
+                 + (" I'll try again the next time I start." if tries + 1 < CPU_SETUP_TRIES else ""))
+    except cputemp.Problem as e:
+        if not safety.PANIC.is_set():
+            announce(str(e))
+
+
 def _run():
+    try:
+        set_up_cpu()
+    except Exception as e:  # the other suggestions work without it
+        print(f"[suggestions] CPU setup: {type(e).__name__}: {e}")
     while True:
         time.sleep(TICK)
         try:
