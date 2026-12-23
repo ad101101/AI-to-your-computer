@@ -19,6 +19,7 @@ import urllib.parse
 import webbrowser
 from pathlib import Path
 
+import browser_window
 import config
 import cputemp
 import safety
@@ -209,11 +210,42 @@ def _open_in_default(url):
     return f"Could not open {url}: no web browser answered."
 
 
+_last_url = None  # the page opened most recently, for "no, on the browser behind you"
+
+
+def _user_named(key):
+    """Did the user's own words name this browser? The AI sometimes picks one by itself."""
+    said = safety.current_command.lower()
+    return any(re.search(rf"\b{re.escape(w)}\b", said) for w, k in _BROWSER_WORDS.items() if k == key) or (
+        key == "chrome" and bool(re.search(r"\b(?:in|with|using) (?:my |the )?google\b(?! maps)", said)))
+
+
+def _open_in_front_browser(url, key=None):
+    """Open url as a new tab in the browser window you're using (Windows). With key: in that browser's
+    front window. Returns None if there is no such window."""
+    names = {exe: name for k, (exe, name, _) in BROWSERS.items() if key in (None, k)}
+    found = browser_window.find(names)
+    if not found:
+        return None
+    window, program = found
+    browser_window.bring_to_front(window)
+    subprocess.Popen([program, url])  # no shell, so odd characters in the link can't run anything
+    return f"Opened {url} in {names[os.path.basename(program).lower()]}"
+
+
 def _open_url(url, browser=None):
-    """Open url in a named browser (chrome, edge, firefox...) or, if none given, the default one."""
+    """Open url in the browser the user named, else the browser window they're using, else the default one."""
+    global _last_url
+    _last_url = url
     webpages.note_opened()
     sites.note_opened(url, browser)
     key = _browser_key(browser)
+    if SYSTEM == "Windows":
+        if key and not _user_named(key):
+            key = None
+        result = _open_in_front_browser(url, key)
+        if result:
+            return result
     if key is None:  # none given, or the AI sent something like "default": use the normal browser
         return _open_in_default(url)
     exe, mac_name, linux_cmds = BROWSERS[key]
@@ -665,7 +697,7 @@ TOOLS = [
     _tool("open_app", "Open an application on the computer by its name, e.g. 'Spotify', 'Notepad', 'Google Chrome'.",
           {"name": S}, ["name"]),
     _tool("search_web", "Open a Google search. Set browser to use a specific one.",
-          {"query": S, "browser": {"type": "string", "description": "chrome, edge, firefox, brave or opera. Leave out for the default browser."}},
+          {"query": S, "browser": {"type": "string", "description": "chrome, edge, firefox, brave or opera. Only if the user named one. Leave out for the browser they have open."}},
           ["query"]),
     _tool("search_site", "Search inside a website and show its results: " + ", ".join(sites.SEARCHES) + ". Use this, not "
           "search_web, when the user names one of these or has just opened it. For places nearby use Google Maps with "
@@ -677,8 +709,8 @@ TOOLS = [
           {"query": S, "browser": {"type": "string", "description": "chrome, edge, firefox, brave or opera. Leave out to keep the same browser."}}),
     _tool("open_website", "Open a website, e.g. 'youtube.com' or a full link (for YouTube use "
           "https://www.youtube.com, for a YouTube search https://www.youtube.com/results?search_query=...). "
-          "Set browser to open it in a specific one, e.g. when the user says 'in Chrome'.",
-          {"url": S, "browser": {"type": "string", "description": "chrome, edge, firefox, brave or opera. Leave out for the default browser."}},
+          "Set browser only when the user names one, e.g. 'in Chrome'. 'This browser' or 'the browser behind you' is the one it uses anyway.",
+          {"url": S, "browser": {"type": "string", "description": "chrome, edge, firefox, brave or opera. Only if the user named one. Leave out for the browser they have open."}},
           ["url"]),
     _tool("set_volume", "Set the system volume, 0 to 100.",
           {"level": {"type": "integer", "minimum": 0, "maximum": 100}}, ["level"]),

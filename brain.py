@@ -74,6 +74,7 @@ def tidy_reply(text: str) -> str:
         good = text.strip()[:broken.start()]
         ends = [m.end() for m in re.finditer(r"[.!?](?=\s|$)", good)]
         text = good[:ends[-1]] if ends else ""
+    text = re.sub(r"(?<=[a-z][.!?])(?=[A-Z][a-z]|I\b)", " ", text)     # "in Edge.Canvas is open"
     text = re.sub(r"\s+", " ", text).strip()
     return text if re.search(r"\w", text) else ""
 
@@ -381,7 +382,12 @@ class GroqBrain:
 
     def _post(self, model):
         body = {"model": model, "messages": [{"role": "system", "content": persona()}] + self.messages,
-                "tools": self.tools, "tool_choice": "auto", "max_completion_tokens": 1024}
+                "tools": self.tools, "tool_choice": "auto", "max_completion_tokens": 900}
+        # Groq's free limits count every word, thinking included, so think briefly.
+        if "gpt-oss" in model:
+            body["reasoning_effort"] = "low"
+        elif "qwen" in model:
+            body["reasoning_effort"] = "none"
         req = urllib.request.Request(self.URL, data=json.dumps(body).encode(), headers={
             "Authorization": f"Bearer {self.key}", "Content-Type": "application/json",
             "User-Agent": "Steward"})
@@ -390,7 +396,7 @@ class GroqBrain:
 
     def _complete(self):
         """Ask Groq, moving to a backup Groq model if one is busy or at its limit."""
-        for model in self.models:
+        for model in list(self.models):
             if safety.PANIC.is_set():
                 raise BrainUnavailable("panic stop")
             try:
@@ -400,6 +406,8 @@ class GroqBrain:
                 print(f"[groq] {model}: error {e.code} {detail}")
                 if e.code in (401, 403):
                     raise BrainUnavailable("the Groq key was refused (check groq_key.txt)")
+                if e.code == 404 and len(self.models) > 1:
+                    self.models.remove(model)  # this key can't use it: don't ask again
                 continue  # 429 limit, 5xx busy, 404 model gone, 400 tool mix-up: try the next model
             except (urllib.error.URLError, TimeoutError, OSError) as e:
                 print(f"[groq] {model}: {type(e).__name__}: {e}")

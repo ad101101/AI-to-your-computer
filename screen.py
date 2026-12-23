@@ -193,7 +193,8 @@ def _ask_gemini(jpeg, prompt):
 
 
 def _ask_groq(jpeg, prompt):
-    body = {"model": config.GROQ_VISION_MODEL, "max_completion_tokens": 1500,
+    body = {"model": config.GROQ_VISION_MODEL, "max_completion_tokens": 500,
+            "reasoning_effort": "none",  # Groq's free limit is about 1000 written tokens a minute
             "response_format": {"type": "json_object"},
             "messages": [{"role": "user", "content": [
                 {"type": "text", "text": prompt},

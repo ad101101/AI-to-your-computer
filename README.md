@@ -42,6 +42,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `screen.py` | Looks at your screen and works the mouse and keyboard, step by step. |
 | `cputemp.py` + `cpu_setup.ps1` | Reads the CPU temperature on Windows. The second file sets that up, once. |
 | `sites.py` | Searches inside Google Maps, YouTube, Amazon and other sites. |
+| `browser_window.py` | Finds the browser window you're using, so pages open there. |
 | `webpages.py` + `chrome-helper/` | Reads and fills in web pages in Chrome. The folder is the small Chrome extension that does it. |
 | `safety.py` | Panic stop and yes/no confirmations. |
 | `config.py` | Settings you can change: model, your title, sensitivity, hotkey. |
@@ -129,7 +130,7 @@ doesn't cover what he has to click, and brings it back afterwards, behind your o
 - **Stop him:** say "stop", press Ctrl+Shift+X, or just grab the mouse.
 - He asks before anything that sends, posts, buys or deletes. He doesn't type passwords, codes or card numbers.
 - **It works best with a free Gemini key** (aistudio.google.com/apikey), because Gemini is good at pointing. With only a
-  Groq key it still works, but Groq's free limit allows only a few looks a minute, so he's slow.
+  Groq key it still works, but Groq's free limit allows only one or two looks a minute, so he's slow.
   To add Gemini next to Groq, save the key in a file called `gemini_key.txt` in the app folder.
 - **Privacy:** while he works, pictures of your main screen go to that AI, and Google may use what's sent on its free tier to
   improve its products. Close anything private first.
