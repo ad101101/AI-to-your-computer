@@ -25,6 +25,7 @@ import my_name
 import safety
 import screen
 import sites
+import suggestions
 import timers
 import webpages
 import window_link
@@ -125,8 +126,8 @@ def sounds_meant_for_me(heard: str) -> bool:
     if is_goodbye(text):
         return False  # a goodbye on the TV mustn't switch Steward off
     text = re.sub(r"^i(?:'d| would)? (?:want|need|like) you to ", "", LEAD_INS.sub("", text))
-    if timers.understand(text):
-        return True  # "cancel the timer", "ten minute timer"
+    if timers.understand(text) or suggestions.understand(text):
+        return True  # "cancel the timer", "ten minute timer", "no more break reminders"
     words = len(text.split())
     if words > 40:
         return False  # that's somebody talking, not a question
@@ -356,6 +357,16 @@ def quick_timer(cmd: str):
     return result.rstrip(".") + ", sir."
 
 
+def quick_suggestions(cmd: str):
+    """Change the break reminders and warnings straight away. Returns the reply, or None if this isn't about those."""
+    wanted = suggestions.understand(cmd)
+    if not wanted:
+        return None
+    import tools
+    result, is_error = tools.run_tool(*wanted)
+    return None if is_error else result.rstrip(".") + ", sir."
+
+
 def quick_open(cmd: str):
     """Open an app or website straight away for simple "open X" commands. Returns the reply, or
     None if this isn't a simple request (or the app wasn't found) so the AI should handle it."""
@@ -468,6 +479,7 @@ def main():
     cputemp.say = mouth.say  # he explains the Windows permission box before it appears
 
     timers.announce = lambda text: mouth.announce(text, ears)
+    suggestions.announce = timers.announce
     timers.on_tick = window_link.show_timers if args.window else countdown.show_title
 
     screen.say = mouth.say
@@ -532,7 +544,7 @@ def main():
             mouth.say("Very good, sir. I'll wait until I hear my name.")
             return True
         cmd = picture_hint(cmd)
-        reply = quick_timer(cmd) or whats_playing(cmd) or quick_open(cmd)
+        reply = quick_timer(cmd) or quick_suggestions(cmd) or whats_playing(cmd) or quick_open(cmd)
         if reply is None:
             print("[brain] Thinking...")
             try:
@@ -574,6 +586,7 @@ def main():
                   f'Say "{his_name.current}, only answer to your name".')
         print(f'[tip] Want to call me something else? Say "{his_name.current}, change your name".')
         print("[tip] Rather type? Just type your question and press Enter. Keys pressed while Steward talks are ignored.")
+    suggestions.start()  # break reminders and heat warnings
 
     try:
         while True:

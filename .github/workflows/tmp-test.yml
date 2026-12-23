@@ -1,0 +1,59 @@
+name: tmp suggestions test
+on: {push: {branches: [claude/project-thread-n2360s]}}
+jobs:
+  t:
+    strategy: {fail-fast: false, matrix: {os: [windows-latest, macos-latest]}}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env: {PYTHONUTF8: "1", PYTHONUNBUFFERED: "1", GROQ_API_KEY: fake}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: python -m pip install -q -r requirements.txt
+      - name: SDK value
+        if: runner.os == 'Windows'
+        shell: bash
+        run: grep -rh "KMTQAITYPE_ADAPTERPERFDATA" "/c/Program Files (x86)/Windows Kits/10/Include/"*/shared/d3dkmthk.h | head -4
+      - name: sensors
+        shell: python
+        run: |
+          import sys, time, ctypes, platform, subprocess, os
+          sys.path.insert(0, os.getcwd())
+          import at_computer as a, gputemp, tools
+          print("idle", a.idle_seconds()); time.sleep(3); print("idle +3s", a.idle_seconds())
+          import pyautogui
+          pyautogui.moveTo(200, 200); pyautogui.moveTo(300, 260); time.sleep(1)
+          print("idle after a mouse move", a.idle_seconds())
+          print("watching before", a.watching())
+          if platform.system() == "Windows":
+              ctypes.windll.kernel32.SetThreadExecutionState(0x80000002); time.sleep(1)
+              print("watching with SetThreadExecutionState", a.watching())
+              ctypes.windll.kernel32.SetThreadExecutionState(0x80000000); time.sleep(1)
+              print("and off again", a.watching())
+              # The newer way, which browsers use
+              class R(ctypes.Structure): _fields_ = [("v", ctypes.c_ulong), ("f", ctypes.c_ulong), ("s", ctypes.c_wchar_p), ("pad", ctypes.c_void_p * 3)]
+              k = ctypes.WinDLL("kernel32"); k.PowerCreateRequest.restype = ctypes.c_void_p
+              h = ctypes.c_void_p(k.PowerCreateRequest(ctypes.byref(R(0, 1, "video"))))
+              print("set", k.PowerSetRequest(h, 0)); time.sleep(1); print("watching with PowerSetRequest", a.watching())
+              print("gpu windows", gputemp._windows())
+          else:
+              p = subprocess.Popen(["caffeinate", "-d"]); time.sleep(1); print("watching with caffeinate", a.watching()); p.kill()
+              time.sleep(1); print("and off again", a.watching())
+          print("gpu", gputemp.read(), tools.gpu_temperature())
+      - name: whole app
+        shell: python
+        run: |
+          import subprocess, sys, time, threading, pathlib, pyautogui
+          c = pathlib.Path("config.py"); c.write_text(c.read_text(encoding="utf-8").replace("BREAK_MINUTES = 60 ", "BREAK_MINUTES = 0.3 "), encoding="utf-8")
+          pathlib.Path("my_name.txt").write_text("Bruce"); pathlib.Path("his_name.txt").write_text("Steward")
+          p = subprocess.Popen([sys.executable, "steward.py", "--window", "--text"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
+          lines = []
+          threading.Thread(target=lambda: [(lines.append(l), print(repr(l))) for l in p.stdout], daemon=True).start()
+          def typed(t): p.stdin.write('{"kind":"typed","text":"%s"}\n' % t); p.stdin.flush()
+          for i in range(45):
+              time.sleep(1); pyautogui.moveTo(200 + i, 200)
+          typed("remind me to take a break every 2 hours"); time.sleep(4); typed("turn off heat warnings"); time.sleep(4); typed("how long have I been on the computer"); time.sleep(4)
+          print(pathlib.Path("suggestions.json").read_text()); p.kill()
+          text = "".join(lines)
+          assert "Might I suggest a short break" in text and "every 2 hours, sir" in text and "Heat warnings are off" in text

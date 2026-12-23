@@ -106,6 +106,15 @@ EDGE_PITCH = "+0Hz"  # pitch: "-4Hz" deeper, "+4Hz" higher
 
 SPEAKING_RATE = 175  # system voice speed, words per minute
 
+# --- Suggestions --------------------------------------------------------------
+# Things Steward tells you without being asked. You can also change these by voice, like "remind me
+# to take a break every 2 hours" or "turn off heat warnings". What you say wins over what's here.
+BREAK_MINUTES = 60      # suggest a break after this many minutes at the computer. 0 = never
+HEAT_WARNINGS = True    # say so when the CPU or GPU gets too hot
+CPU_TOO_HOT = 90        # degrees Celsius
+GPU_TOO_HOT = 85        # degrees Celsius
+OTHER_WARNINGS = True   # laptop battery nearly empty, or disk nearly full
+
 # --- Safety -----------------------------------------------------------------
 # Press this key combo at any time to stop Steward immediately (the panic stop).
 PANIC_HOTKEY = "<ctrl>+<shift>+x"

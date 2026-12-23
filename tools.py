@@ -22,9 +22,11 @@ from pathlib import Path
 import browser_window
 import config
 import cputemp
+import gputemp
 import safety
 import screen
 import sites
+import suggestions
 import timers
 import webpages
 
@@ -506,7 +508,7 @@ def _pick_cpu_temp(temps):
     return max(temps, key=lambda t: t[1])
 
 
-def _describe_temp(name, c, hottest=None):
+def _describe_temp(part, c, hottest=None):
     if c < 60:
         mood = "nice and cool"
     elif c < 80:
@@ -515,7 +517,7 @@ def _describe_temp(name, c, hottest=None):
         mood = "hot. Fine for games or heavy work, but worth keeping an eye on"
     else:
         mood = "very hot. Close heavy programs and check the fans and air vents"
-    text = f"The CPU is at {c:.0f} degrees Celsius ({c * 9 / 5 + 32:.0f} Fahrenheit), {mood}."
+    text = f"The {part} is at {c:.0f} degrees Celsius ({c * 9 / 5 + 32:.0f} Fahrenheit), {mood}."
     if hottest and hottest - c >= 5:
         text += f" The hottest core is at {hottest:.0f} C."
     return text
@@ -528,26 +530,44 @@ def cpu_temperature():
             temps = cputemp.temperatures()
         except cputemp.Problem as e:
             return str(e)
-        name, c = _pick_cpu_temp(temps)
+        _, c = _pick_cpu_temp(temps)
         if c is None:
             return ("The temperature reader ran, but got no temperature from the CPU. If it was only just installed, "
                     "restart the computer and ask once more. If it's still empty, this CPU doesn't share it.")
-        return _describe_temp(name, c, max(v for _, v in _real_temps(temps)))
-    ps = _psutil()
-    if ps is None:
+        return _describe_temp("CPU", c, max(v for _, v in _real_temps(temps)))
+    if _psutil() is None:
         return "I can't check that yet: the 'psutil' part isn't installed. Restart Steward to install it."
-    reader = getattr(ps, "sensors_temperatures", None)
-    if reader is None:  # Macs: Apple keeps this private
+    if SYSTEM == "Mac":  # Apple keeps this private
         return "I can't read the CPU temperature on this computer. On a Mac, a free app like Stats can show it."
-    groups = reader() or {}
-    temps = []
-    for group, entries in groups.items():
-        if any(k in group.lower() for k in ("coretemp", "k10temp", "zenpower", "cpu", "acpitz")):
-            temps += [(f"{group} {e.label or ''}", e.current) for e in entries]
-    name, c = _pick_cpu_temp(temps)
+    temps = _system_cpu_temps()
+    _, c = _pick_cpu_temp(temps)
     if c is None:
         return "This computer doesn't share a CPU temperature (try installing lm-sensors)."
-    return _describe_temp(name, c, max(v for _, v in _real_temps(temps)))
+    return _describe_temp("CPU", c, max(v for _, v in _real_temps(temps)))
+
+
+def _system_cpu_temps():
+    """[(sensor name, celsius)] from the system itself. Only Linux shares these."""
+    reader = getattr(_psutil(), "sensors_temperatures", None)
+    temps = []
+    for group, entries in ((reader() if reader else None) or {}).items():
+        if any(k in group.lower() for k in ("coretemp", "k10temp", "zenpower", "cpu", "acpitz")):
+            temps += [(f"{group} {e.label or ''}", e.current) for e in entries]
+    return temps
+
+
+def cpu_celsius():
+    """The CPU temperature for the heat warnings, or None if this computer doesn't share it. Never sets anything
+    up: on Windows it raises cputemp.NotSetUp until the user has asked for the temperature once."""
+    return _pick_cpu_temp(cputemp.read() if SYSTEM == "Windows" else _system_cpu_temps())[1]
+
+
+def gpu_temperature():
+    """How hot the graphics card is running."""
+    temps = gputemp.read()
+    if not temps:
+        return "This computer doesn't share the temperature of its graphics card."
+    return _describe_temp("GPU", max(temps))
 
 
 # ----------------------------------------------------------- What's playing ---
@@ -752,6 +772,15 @@ TOOLS = [
     _tool("cpu_usage", "Check how busy the computer's CPU (processor) is right now, and which programs use it most."),
     _tool("cpu_temperature", "Check how hot the computer's CPU (processor) is running. The first time on "
           "Windows it sets itself up and tells the user what to click, so just call it."),
+    _tool("gpu_temperature", "Check how hot the computer's GPU (graphics card) is running."),
+    _tool("suggestion_settings", "See or change what Steward says without being asked: break reminders (repeated, after "
+          "time at the computer), warnings when the CPU or GPU is too hot, and battery and disk warnings. Give only what "
+          "the user wants changed, or nothing to see the settings. For a single reminder use set_timer.",
+          {"break_minutes": {"type": "number", "description": "Minutes at the computer before each break reminder."},
+           "break_reminders": {"type": "boolean"}, "heat_warnings": {"type": "boolean"},
+           "cpu_limit": {"type": "number", "description": "Too hot from this many degrees Celsius."},
+           "gpu_limit": {"type": "number", "description": "Too hot from this many degrees Celsius."},
+           "other_warnings": {"type": "boolean", "description": "Battery and disk warnings."}}),
     _tool("now_playing", "Find out which song, music or video is playing on the computer right now (Spotify, YouTube, "
           "any browser or player). Use it whenever the user asks what they're listening to, what song this is, or "
           "who sings it. Never ask them for the title or a screenshot."),
@@ -792,7 +821,8 @@ HANDLERS = {
     "read_web_page": webpages.read_web_page, "fill_web_page": webpages.fill_web_page,
     "press_web_button": webpages.press_web_button,
     "send_twitch_message": webpages.send_twitch_message,
-    "cpu_usage": cpu_usage, "cpu_temperature": cpu_temperature,
+    "cpu_usage": cpu_usage, "cpu_temperature": cpu_temperature, "gpu_temperature": gpu_temperature,
+    "suggestion_settings": suggestions.suggestion_settings, "time_at_computer": suggestions.time_at_computer,
     "now_playing": now_playing,
     "set_timer": timers.set_timer, "check_timers": timers.check_timers, "cancel_timer": timers.cancel_timer,
     "use_screen": screen.use_screen, "look_at_screen": screen.look_at_screen,

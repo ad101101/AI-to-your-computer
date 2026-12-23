@@ -3,12 +3,14 @@ CPU temperature on Windows.
 
 Windows doesn't share the CPU temperature by itself. The first time you ask, Steward sets up a small
 reader (cpu_setup.ps1 does the work). Windows shows its own "allow changes?" box once, and you click Yes.
-After that, each question runs the reader for a second or two and nothing stays open in between.
+After that, each check runs the reader for a second or two and nothing stays open in between. Steward checks when
+you ask, and every two minutes for his heat warnings (see suggestions.py).
 """
 import ctypes
 import hashlib
 import os
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -23,6 +25,9 @@ _SYSTEM32 = Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32"
 
 # steward.py points this at Steward's voice, so he can explain before the Windows box appears.
 say = print
+
+
+_one_at_a_time = threading.Lock()  # you can ask while a heat check is running
 
 
 class NotSetUp(Exception):
@@ -46,6 +51,11 @@ def _last_reading():
 
 def read(seconds=25):
     """Run the reader and return [(sensor name, celsius)]."""
+    with _one_at_a_time:
+        return _read(seconds)
+
+
+def _read(seconds):
     if not (FOLDER / "StewardCpuReader.exe").exists():
         raise NotSetUp
     before, _ = _last_reading()
