@@ -124,11 +124,20 @@ def _scan_with_defender(path: Path):
         raise Problem("Microsoft Defender isn't on this computer." + _other_antivirus())
     # -DisableRemediation: only look and tell. Without it Defender could delete the file by itself.
     code, text = _run([str(program), "-Scan", "-ScanType", "3", "-File", str(path), "-DisableRemediation"])
-    threats = re.findall(r"^\s*Threat\s*:\s*(\S.*?)\s*$", text, re.M)
-    if threats:
-        return list(dict.fromkeys(threats))
-    if code == 0:
+    threats, name = [], ""
+    for line in text.splitlines():
+        m = re.match(r"\s*(Threat|file)\s*:\s*(\S.*?)\s*$", line)
+        if m and m.group(1) == "Threat":
+            name = m.group(2)
+        elif m and name:
+            threats.append((name, m.group(2).split("->")[0]))  # "bad.zip->inner.exe" is inside bad.zip
+    if threats or name:
+        return threats or [(name, str(path))]
+    if code == 0 and "found no threats" in text:
         return []
+    if "was skipped" in text:  # Defender calls this a success too
+        raise Problem("Microsoft Defender skipped it, most likely because another program is using it. "
+                      "Close that program and ask again.")
     # Defender uses the same code for "found something" and "something went wrong".
     print(f"  [virus check] Defender ended with code {code}: {text.strip()[-600:]}")
     raise Problem("Microsoft Defender couldn't finish the check, so it's not known if this is safe." + _other_antivirus())
@@ -161,8 +170,8 @@ def _scan_with_clamav(path: Path):
                       f"in a terminal with '{how}'.")
     # Without --alert-exceeds-max it calls a file that's too big to check "OK".
     code, text = _run([program, "--recursive", "--infected", "--no-summary", "--alert-exceeds-max=yes", str(path)])
-    threats = list(dict.fromkeys(re.findall(r": (\S+) FOUND\s*$", text, re.M)))
-    real = [t for t in threats if not t.startswith("Heuristics.Limits.Exceeded")]
+    threats = [(name, file) for file, name in re.findall(r"^(.+): (\S+) FOUND\s*$", text, re.M)]
+    real = [t for t in threats if not t[0].startswith("Heuristics.Limits.Exceeded")]
     if real:
         return real
     if threats:
@@ -193,8 +202,11 @@ def check(path: Path) -> str:
     except Problem as e:
         return f"NOT CHECKED: {path.name}. {e} Don't tell the user it's safe."
     if threats:
-        return (f"VIRUS WARNING: the antivirus found {', '.join(threats[:5])} in the {what} {path.name} ({path}). Nothing "
-                f"was changed or deleted. Tell the user not to open it, and offer to move it to the recycle bin.")
+        files = list(dict.fromkeys(file for _, file in threats))
+        found = "; ".join(f"{file} has {', '.join(dict.fromkeys(n for n, f in threats if f == file))}" for file in files[:5])
+        more = f"; and {len(files) - 5} more files" if len(files) > 5 else ""
+        return (f"VIRUS WARNING in the {what} {path.name}: {found}{more}. Nothing was changed or deleted. Tell the user not to "
+                "open what was found, and offer to move it to the recycle bin (only those files, never the whole folder).")
     text = f"No known virus found in the {what} {path.name}. "
     if what == "file" and _is_locked_zip(path):
         text += ("But it's a zip with a password, so the antivirus can't see inside: tell the user to check the files again "
