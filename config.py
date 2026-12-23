@@ -115,6 +115,12 @@ CPU_TOO_HOT = 90        # degrees Celsius
 GPU_TOO_HOT = 85        # degrees Celsius
 OTHER_WARNINGS = True   # laptop battery nearly empty, or disk nearly full
 
+# --- Opening his window -------------------------------------------------------
+# Press this key combo anywhere to bring up Steward's window, ready for a question.
+# On Windows it also starts him when he's closed. On a Mac or Linux he has to be running.
+# "" = no key combo. Keep <ctrl> or <alt> in it: with only Shift, typing a capital letter would open him.
+OPEN_HOTKEY = "<ctrl>+<shift>+g"
+
 # --- Safety -----------------------------------------------------------------
 # Press this key combo at any time to stop Steward immediately (the panic stop).
 PANIC_HOTKEY = "<ctrl>+<shift>+x"
