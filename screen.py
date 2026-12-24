@@ -135,7 +135,12 @@ def _make_room(move, scale, screen):
     if not window_link.active or move.get("do") == "wait":
         return None
     spots = [s for s in (_point(move, scale, screen), _point(move, scale, screen, "to_x", "to_y")) if s]
-    reply = window_link.ask_window("make_room", spots=spots)
+    reply = _ask_panel("make_room", spots=spots)
+    while reply and reply.get("typing") and not safety.PANIC.is_set():  # you're typing in it: wait until you're done
+        time.sleep(0.1)
+        reply = _ask_panel("make_room", spots=spots)
+    if safety.PANIC.is_set():
+        return "the user pressed stop"
     if reply and os.name == "nt" and _hand_over_keyboard(reply.get("window")):
         reply["keyboard"] = False
     if not reply or not reply.get("clear") or (os.name == "nt" and not _gone_from(spots, reply.get("window"))):
@@ -143,6 +148,46 @@ def _make_room(move, scale, screen):
     if reply.get("keyboard") and move.get("do") in ("type", "keys"):
         return "Steward's own window had the keyboard, so nothing was typed. Click in the app you need first"
     return None
+
+
+_panel = None  # Windows' number for the app's window
+
+
+def _ask_panel(kind, **data):
+    global _panel
+    reply = window_link.ask_window(kind, **data)
+    if reply:
+        _panel = reply.get("window")
+    return reply
+
+
+def _hold_on(before):
+    """Call this before using the mouse or keyboard. before = where he left the mouse. If you're typing to him in
+    the panel, or on your way there with the mouse, he waits until you're done. Returns "" (go on), "paused" (he had
+    to wait, so look again first) or "taken" (you took the mouse over)."""
+    gui = _gui()
+    last, started = gui.position(), time.time()
+    moved, held = started, False
+    while not safety.PANIC.is_set():
+        here, now = gui.position(), time.time()
+        if here != last:
+            last, moved = here, now
+        far = _far(before, here)
+        panel = _ask_panel("busy")
+        if not panel:  # a terminal, or no answer
+            break
+        if panel.get("typing") or (far and panel.get("over") and now - moved < 3):
+            held = True
+        elif not far or held or now - started > 5 or (now - started > 1.2 and now - moved > 0.5):
+            if not held and panel.get("over"):
+                held = True  # the mouse is just resting on the panel
+            break
+        time.sleep(0.1)
+    if not held:
+        return "taken" if _far(before, gui.position()) else ""
+    if os.name == "nt":
+        _hand_over_keyboard(panel.get("window") if panel else None)
+    return "paused"
 
 
 def _gone_from(spots, window):
@@ -157,6 +202,18 @@ def _gone_from(spots, window):
             return False
         time.sleep(0.02)
     return True
+
+
+def _panel_has_keyboard():
+    """Do key presses go to Steward's own window now, because you just clicked in it?"""
+    if not window_link.active:
+        return False
+    if os.name != "nt":
+        return bool((_ask_panel("busy") or {}).get("typing"))
+    from ctypes import WinDLL, wintypes
+    user32 = WinDLL("user32")
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    return _panel is not None and user32.GetForegroundWindow() == _panel
 
 
 def _hand_over_keyboard(window):
@@ -461,19 +518,26 @@ def _point(move, scale, screen, x="x", y="y"):
 
 
 def _type(gui, text):
-    """Type text. A new line is Shift+Enter, because Enter on its own sends the message in most chats."""
+    """Type text. A new line is Shift+Enter, because Enter on its own sends the message in most chats.
+    Stops, and returns False, when you start typing in Steward's panel: the rest would end up there."""
+    at_once = 1 if os.name == "nt" and window_link.active else 40
     for i, line in enumerate(text.replace("\r\n", "\n").replace("\r", "\n").split("\n")):
         if i:
+            if _panel_has_keyboard():
+                return False
             gui.hotkey("shift", "enter")
-        for start in range(0, len(line), 40):  # in pieces, so a stop works half way
-            if safety.PANIC.is_set():
-                return
-            piece = line[start:start + 40]
+        for start in range(0, len(line), at_once):  # in pieces, so a stop works half way
+            if safety.PANIC.is_set() or _panel_has_keyboard():
+                return False
+            piece = line[start:start + at_once]
             if piece.isascii():
-                gui.write(piece, interval=0.005)
+                gui.write(piece, interval=0.005, _pause=False)
+                if at_once == 1:
+                    time.sleep(0.005)
             else:  # accents and emoji
                 from pynput.keyboard import Controller
                 Controller().type(piece)
+    return True
 
 
 def _describe(move):
@@ -500,7 +564,8 @@ def _do(gui, move, scale):
         text = str(move.get("text") or "")
         if len(text) > 4000:
             return "too much text for one go"
-        _type(gui, text)
+        if not _type(gui, text):
+            return "the owner started typing to you, so only a part of the text went in. Check what's there before going on"
         return "ok"
     if kind == "keys":
         keys = _keys(move)
@@ -718,7 +783,14 @@ def _work(gui, task, helpers, opening):
         for move in plan["moves"]:
             if safety.PANIC.is_set():
                 return "Stopped by the user."
-            if _far(before, gui.position()):
+            waited = time.time()
+            state = _hold_on(before)
+            if state == "paused":  # you typed something to him: look again before doing anything else
+                clock.later(time.time() - waited)
+                started += time.time() - waited
+                history.append("(waited while the owner typed to you)")
+                break
+            if state == "taken":
                 return ("Stopped, because the user moved the mouse and took over. Not finished. So far: "
                         + ("; ".join(history[-5:]) or "nothing"))
             with _told_lock:
