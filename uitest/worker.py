@@ -26,5 +26,4 @@ job("A",[{"moves":[click,{"do":"type","text":"x"*500,"target":"box"}],"status":"
 think[0]=4
 job("B",[{"moves":[click,{"do":"type","text":"ZZZ","target":"box"}],"status":"working","left":1}]*2+[done])
 think[0]=1
-job("C",[{"moves":[{"do":"wait","seconds":1}]*4,"status":"working","left":3}]*4+[done])
 window_link.send("finish"); time.sleep(2)

@@ -223,17 +223,31 @@ def _hand_over_keyboard(window):
     user32.GetForegroundWindow.restype = wintypes.HWND
     if not window or user32.GetForegroundWindow() != window:
         return True
-    for _ in range(2):
-        user32.ShowWindow(wintypes.HWND(window), 6)  # minimizing passes the keyboard on
-        end = time.time() + 0.8
-        time.sleep(0.3)
-        while user32.GetForegroundWindow() in (None, window) and time.time() < end:
-            time.sleep(0.05)  # for a moment nobody has it
-        user32.ShowWindow(wintypes.HWND(window), 4)  # show it again without switching to it
-        time.sleep(0.15)
-        if user32.GetForegroundWindow() != window:
-            return True
+    window_link.ask_window("hand_over", to=_window_behind(window))  # only the window that has it may give it away
+    end = time.time() + 0.6
+    while user32.GetForegroundWindow() in (None, window) and time.time() < end:
+        time.sleep(0.03)  # for a moment nobody has it
+    if user32.GetForegroundWindow() not in (None, window):
+        time.sleep(0.1)  # the app puts the cursor back in its box
+        return True
+    print("  [screen] My own window still has the keyboard.")
     return False
+
+
+def _window_behind(window):
+    """Windows: the app you see behind Steward's window: the one you used last."""
+    from ctypes import WinDLL, byref, create_unicode_buffer, wintypes
+    user32, dwmapi = WinDLL("user32"), WinDLL("dwmapi")
+    user32.GetWindow.restype = wintypes.HWND
+    behind = window
+    while behind := user32.GetWindow(wintypes.HWND(behind), 2):  # the next one down
+        handle, title, cloaked = wintypes.HWND(behind), create_unicode_buffer(8), wintypes.DWORD()
+        user32.GetWindowTextW(handle, title, 8)
+        dwmapi.DwmGetWindowAttribute(handle, 14, byref(cloaked), 4)  # open according to Windows, but not on the screen
+        cannot = user32.GetWindowLongW(handle, -20) & 0x08000088  # always on top, a tool window, or never active
+        if title.value and user32.IsWindowVisible(handle) and not (user32.IsIconic(handle) or cloaked.value or cannot):
+            return behind
+    return None
 
 
 def _own_windows():

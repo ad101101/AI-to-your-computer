@@ -1505,6 +1505,18 @@ def make_window_class():
             self.after(wait, lambda: self.behind.send("reply", number=number, clear=clear, window=self.handle(), typing=typing,
                                                       keyboard=not self.has_keyboard(None)))
 
+        def on_hand_over(self, number, to):
+            """Windows: give the keyboard to this window, so what he types lands there."""
+            def give():  # in a thread, because Windows talks to this window meanwhile
+                if to:
+                    import ctypes
+                    ctypes.windll.user32.SetForegroundWindow(ctypes.c_void_p(to))
+                self.events.put(("handed_over", {"number": number}))
+            threading.Thread(target=give, daemon=True).start()
+
+        def on_handed_over(self, number):
+            self.behind.send("reply", number=number, window=self.handle())
+
         def on_photo(self, on, number=None):
             """He takes a picture of the screen: don't be in it. Newer Windows can leave a window out of
             pictures while you still see it. Elsewhere it's see-through for a moment."""
