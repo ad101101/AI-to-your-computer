@@ -2,10 +2,10 @@
 Steward's memory of past chats.
 
 What you ask him and what he answers is saved in chat_history.jsonl (next to this file, only on your
-computer), one line per message. His window shows the latest ones again when you open it, the History page
-shows all of them, and the AI looks something up here when you ask about an earlier chat (the past_chats tool).
+computer), one line per message. Every time he starts, a new chat begins. The History page in his window
+lists the old ones, and the AI looks something up here when you ask about an earlier chat (the past_chats tool).
 
-Say "show me my chat history" or "delete my chat history". Switch saving off with SAVE_CHATS in config.py.
+Say "show me my chat history", "open my last chat" or "delete my chat history". Switch saving off with SAVE_CHATS in config.py.
 """
 import datetime
 import json
@@ -20,6 +20,8 @@ import config
 FILE = Path(__file__).resolve().parent / "chat_history.jsonl"
 MOST, KEEP = 5000, 4000  # with more messages than MOST, only the newest KEEP stay
 LONGEST = 4000           # letters saved of one message
+# Which chat new messages belong to. The window picks it, so a chat goes on when only Steward restarts (a new brain).
+CHAT = os.environ.get("STEWARD_CHAT") or str(time.time_ns())
 
 _lock = threading.Lock()
 _asked = False  # nothing he says is saved until you've asked something, or every start would add a "Good evening"
@@ -42,7 +44,7 @@ def add(who: str, text: str):
         return
     if len(text) > LONGEST:
         text = text[:LONGEST].rstrip() + "..."
-    line = json.dumps({"t": int(time.time()), "who": who, "text": text}, ensure_ascii=False)
+    line = json.dumps({"t": int(time.time()), "who": who, "text": text, "chat": CHAT}, ensure_ascii=False)
     with _lock:
         try:
             with FILE.open("a", encoding="utf-8") as f:
@@ -51,21 +53,47 @@ def add(who: str, text: str):
             print(f"[history] Couldn't save that ({e}).")
 
 
-def load(last: int = 0) -> list:
-    """The saved messages, oldest first, as {"t", "who", "text"}. last = only this many of the newest."""
+def load() -> list:
+    """The saved messages, oldest first, as {"t", "who", "text", "chat"}."""
     try:
         lines = FILE.read_text(encoding="utf-8", errors="replace").split("\n")
     except OSError:
         return []
     messages = []
-    for line in lines[-last - 1:] if last else lines:  # the file ends with an empty line
+    for line in lines:
         try:
             message = json.loads(line)
             if message["who"] in ("you", "said") and message["text"]:
-                messages.append({"t": float(message["t"]), "who": message["who"], "text": str(message["text"])})
+                messages.append({"t": float(message["t"]), "who": message["who"], "text": str(message["text"]),
+                                 "chat": message.get("chat")})
         except (ValueError, KeyError, TypeError):
             continue  # an empty or damaged line
     return messages
+
+
+def chats() -> list:
+    """The saved messages as separate chats, oldest first. Each is a list of messages."""
+    found = []
+    for message in load():
+        before = found[-1][-1] if found else None
+        # The first version didn't write down which chat it was: there, half an hour of silence starts a new one.
+        if before is None or message["chat"] != before["chat"] or (
+                message["chat"] is None and message["t"] - before["t"] > 1800):
+            found.append([])
+        found[-1].append(message)
+    return found
+
+
+def last_chat() -> list:
+    """The chat before this one. Empty if there is none."""
+    return next((chat for chat in reversed(chats()) if chat[0]["chat"] != CHAT), [])
+
+
+def title(chat: list) -> str:
+    """What to call a chat in the list: the first thing you said in it."""
+    text = next((message["text"] for message in chat if message["who"] == "you"), chat[0]["text"])
+    text = re.sub(r"\s+", " ", text)
+    return text if len(text) <= 60 else text[:57].rstrip() + "..."
 
 
 def tidy():
@@ -177,7 +205,11 @@ _SHOW = re.compile(rf"{_START}(?:show|open|see|view|bring up|pull up)(?: me)?(?:
 _DELETE = re.compile(rf"{_START}(?:delete|clear|erase|wipe|remove|forget) {_IT}{_END}")
 
 
+_LAST = re.compile(rf"{_START}(?:show|open|see|view|bring up|pull up|go back to)(?: me)?(?: up)? (?:my |our |the )?"
+                   rf"(?:last|previous|most recent) (?:chat|conversation){_END}")
+
+
 def understand(cmd: str):
-    """ "show", "delete", or None if this isn't about the saved chats."""
+    """ "show", "last", "delete", or None if this isn't about the saved chats."""
     text = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", cmd.lower())).strip()
-    return "show" if _SHOW.fullmatch(text) else "delete" if _DELETE.fullmatch(text) else None
+    return "last" if _LAST.fullmatch(text) else "show" if _SHOW.fullmatch(text) else "delete" if _DELETE.fullmatch(text) else None

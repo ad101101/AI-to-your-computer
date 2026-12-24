@@ -701,26 +701,27 @@ def main():
             return True
         about_history = chat_history.understand(cmd)
         if about_history:
-            mouth.say(show_history() if about_history == "show" else delete_history())
+            mouth.say(delete_history() if about_history == "delete" else show_history(about_history == "last"))
             return True
         cmd = picture_hint(KRILLION.sub(r"\1Krillion", cmd))
         return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or quick_ding(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_game(cmd) or quick_question(cmd) or quick_button(cmd)
                       or quick_open(cmd))
 
-    def show_history() -> str:
-        messages = chat_history.load()[:-1]  # without this very question
+    def show_history(last=False) -> str:
+        """last: only the chat before this one."""
+        messages = chat_history.last_chat() if last else chat_history.load()[:-1]  # without this very question
         if not messages:
             return "There are no saved chats yet, sir."
         if args.window:
-            window_link.send("history")
-            return "Here are our past chats, sir."
+            window_link.send("history", last=last)
+            return "Here is our last chat, sir." if last else "Here are our past chats, sir."
         day = ""
-        for message in messages[-40:]:
+        for message in messages if last else messages[-40:]:
             if chat_history.day_name(message["t"]) != day:
                 day = chat_history.day_name(message["t"])
                 print(f"\n--- {day} ---")
             print(f"{chat_history.clock(message['t'])}  {'You' if message['who'] == 'you' else his_name.current}: {message['text']}")
-        return "Those are the latest of our past chats, sir."
+        return "That was our last chat, sir." if last else "Those are the latest of our past chats, sir."
 
     def delete_history() -> str:
         if not safety.confirm("Shall I delete all our saved chats? They can't be brought back.", "delete", "saved chats"):

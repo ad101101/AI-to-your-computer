@@ -141,8 +141,9 @@ Enter. What you say right after pressing it is always for him, so it doesn't hav
 
 Steward saves your chats, so they're still there after you close him.
 
-- **Look back:** the end of your last chat is in his window when you open it. Press **History** for all of it, or say
-  "show me my chat history".
+- **A new chat each time:** his window starts empty every time you open it.
+- **Your last chat:** press **Open last chat** at the top of the new one, or say "open my last chat".
+- **All old chats:** press **History**, or say "show me my chat history". Click a chat in the list to read it.
 - **Ask about it:** "what did I ask you yesterday?" or "what was that pizza place you told me about?". He only looks in the
   old chats when you ask, and takes just the few lines that fit, so it uses little of your free limit.
 - **Delete it:** press **History**, then **Delete all**, or say "delete my chat history". He asks first.

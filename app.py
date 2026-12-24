@@ -548,7 +548,7 @@ def make_window_class():
             self.redo = self.after(60, self.draw_all)
 
         def add(self, who, text, copy=None, preview=None):
-            """who: "you", "said" (Steward) or "note". preview is a small picture to show above it."""
+            """who: "you", "said" (Steward) or "note". copy is a button below it: its label, and what to copy or do. preview is a small picture to show above it."""
             message = {"who": who, "text": text, "copy": copy, "faint": False, "preview": preview}
             self.messages.append(message)
             if len(self.messages) > 200:
@@ -558,17 +558,6 @@ def make_window_class():
                 self.draw(message)
                 self.to_end()
             return message
-
-        def restore(self, saved):
-            """Show the end of the last chats again (see chat_history.py), when the window opens."""
-            day = ""
-            for message in saved:
-                if chat_history.day_name(message["t"]) != day:
-                    day = chat_history.day_name(message["t"])
-                    self.add("note", day)
-                self.add(message["who"], shorten(message["text"]))
-            if saved:
-                self.add("note", "New chat. Everything from before is under History.")
 
         def clear(self):
             self.messages.clear()
@@ -623,7 +612,7 @@ def make_window_class():
             self.bottom = y + h + s(10)
             if message["copy"]:
                 label, what = message["copy"]
-                pill = Pill(c, self.app, label, lambda: self.app.copy(what), small=True)
+                pill = Pill(c, self.app, label, what if callable(what) else lambda: self.app.copy(what), small=True)
                 c.create_window(s(16), self.bottom, window=pill, anchor="nw")
                 self.bottom += s(42)
 
@@ -720,7 +709,10 @@ def make_window_class():
             self.dark_title_bar()
             self.deiconify()
             self.field.entry.focus_set()  # you can type while he wakes up
-            self.chat.restore(chat_history.load(last=40))
+            # A new chat every time the window opens. Steward gets its number too (see chat_history.py).
+            chat_history.CHAT = os.environ["STEWARD_CHAT"] = str(time.time_ns())
+            if chat_history.last_chat():
+                self.chat.add("note", "New chat. The old ones are under History.", ("Open last chat", self.open_last_chat))
             self.behind = Behind(self.events)
             self.behind.start()
             self.read_events()
@@ -828,11 +820,12 @@ def make_window_class():
             history = self.pages["history"]
             top = tk.Frame(history, bg=BG)
             top.pack(fill="x", padx=s(14), pady=s(12))
-            self.label(top, "History", 24, weight="bold", kind="title").pack(side="left")
-            Pill(top, self, "Back", lambda: self.page("talk"), fill=CREAM, ink=DEEP, small=True).pack(side="right")
+            self.history_title = self.label(top, "History", 24, weight="bold", kind="title")
+            self.history_title.pack(side="left")
+            Pill(top, self, "Back", self.leave_history, fill=CREAM, ink=DEEP, small=True).pack(side="right")
             self.delete_button = Pill(top, self, "Delete all", self.delete_history, small=True)
             self.delete_button.pack(side="right", padx=s(8))
-            self.label(history, "Your chats, saved only on this computer. You can also ask about them, like "
+            self.label(history, "Click a chat to read it. They're saved only on this computer. You can also ask about them, like "
                                 "\"what did I ask you yesterday?\"",
                        13, SOFT, wraplength=s(360), justify="left").pack(anchor="w", padx=s(16))
             box = tk.Frame(history, bg=DEEP)
@@ -845,6 +838,8 @@ def make_window_class():
             self.history_box.pack(side="left", fill="both", expand=True)
             bar.configure(command=self.history_box.yview)
             self.history_box.tag_configure("day", font=self.font(15, "bold"), foreground=CREAM, spacing1=s(12))
+            self.history_box.tag_configure("title", foreground=INK, spacing1=s(6), spacing3=0)
+            self.history_box.tag_configure("time", font=self.font(12), foreground=SOFT, spacing3=s(6))
             self.history_box.tag_configure("who", font=self.font(12, "bold"), foreground=SILVER, spacing1=s(4), spacing3=0)
 
             work = self.pages["work"]  # the small panel while he uses the mouse and keyboard
@@ -886,21 +881,59 @@ def make_window_class():
                 self.fill_history()
 
         def fill_history(self):
-            box, saved, day = self.history_box, chat_history.load(), ""
-            box.configure(state="normal")
+            """The list of chats, the newest first. Click one to read it."""
+            box, chats, day = self.history_box, chat_history.chats(), ""
+            self.reading = None
+            self.history_title.configure(text="History")
+            for tag in box.tag_names():
+                if tag.startswith("chat"):
+                    box.tag_delete(tag)
+            box.configure(state="normal", cursor="arrow")
             box.delete("1.0", "end")
-            for message in saved:
+            for number, chat in enumerate(reversed(chats)):
+                if chat_history.day_name(chat[0]["t"]) != day:
+                    day = chat_history.day_name(chat[0]["t"])
+                    box.insert("end", day + "\n", "day")
+                tag, now = f"chat{number}", chat[0]["chat"] == chat_history.CHAT
+                box.insert("end", chat_history.title(chat) + "\n", ("title", tag),
+                           f"{chat_history.clock(chat[0]['t'])}{', this chat' if now else ''}\n", ("time", tag))
+                box.tag_bind(tag, "<ButtonRelease-1>", lambda e, c=chat: self.read_chat(c))
+                box.tag_bind(tag, "<Enter>", lambda e, t=tag: (box.tag_configure(t, background=PANEL), box.configure(cursor="hand2")))
+                box.tag_bind(tag, "<Leave>", lambda e, t=tag: (box.tag_configure(t, background=""), box.configure(cursor="arrow")))
+            if not chats:
+                box.insert("end", "Nothing saved yet." if config.SAVE_CHATS else
+                           "Saving chats is switched off: SAVE_CHATS in config.py.")
+            box.configure(state="disabled")
+            box.yview_moveto(0)
+            self.delete_button.set("Delete all", enabled=bool(chats))
+
+        def read_chat(self, chat, back="list"):
+            """Show one old chat. back: where the Back button goes, "list" or "talk"."""
+            box, day = self.history_box, ""
+            self.reading = back
+            self.history_title.configure(text="Old chat" if chat[0]["chat"] != chat_history.CHAT else "This chat")
+            box.configure(state="normal", cursor="arrow")
+            box.delete("1.0", "end")
+            for message in chat:
                 if chat_history.day_name(message["t"]) != day:
                     day = chat_history.day_name(message["t"])
                     box.insert("end", day + "\n", "day")
                 who = "You" if message["who"] == "you" else self.name["text"]
                 box.insert("end", f"{who}, {chat_history.clock(message['t'])}\n", "who", message["text"] + "\n")
-            if not saved:
-                box.insert("end", "Nothing saved yet." if config.SAVE_CHATS else
-                           "Saving chats is switched off: SAVE_CHATS in config.py.")
             box.configure(state="disabled")
-            box.see("end")
-            self.delete_button.set("Delete all", enabled=bool(saved))
+            box.yview_moveto(0)
+
+        def open_last_chat(self):
+            chat = chat_history.last_chat()
+            self.page("history")
+            if chat:
+                self.read_chat(chat, back="talk")
+
+        def leave_history(self):
+            if self.reading == "list":
+                self.fill_history()
+            else:
+                self.page("talk")
 
         def delete_history(self):
             if not messagebox.askyesno("Steward", "Delete all saved chats? They can't be brought back.",
@@ -1312,9 +1345,12 @@ def make_window_class():
         def on_note(self, text, copy=None):
             self.chat.add("note", text, ("Copy the folder's address", copy) if copy else None)
 
-        def on_history(self):
-            """You said "show me my chat history"."""
-            self.page("history")
+        def on_history(self, last=False):
+            """You said "show me my chat history", or "open my last chat"."""
+            if last:
+                self.open_last_chat()
+            else:
+                self.page("history")
             self.show_yourself()
 
         def on_history_deleted(self):
