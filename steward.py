@@ -448,7 +448,7 @@ def quick_reading(cmd: str):
 
 # The game Krillion isn't a word he knows, so it's heard as "Karelian" or "Carillion".
 KRILLION = re.compile(r"\b((?:open|play|playing|launch|start|visit|finish|go to|answer(?: \w+)?) (?:up )?(?:the |this )?)"
-                      r"(?:karelian|korelian|carelian|corellian|krillian|crillion|krilion|carillion|carillon|kerillion|krill ?ion|krill ?lion|corillion)\b", re.I)
+                      r"(?:karelian|korelian|carelian|corellian|krillian|crillion|krilion|carillion|kerillion|krill ?ion|krill ?lion|corillion)\b", re.I)
 
 
 def quick_question(cmd: str):
