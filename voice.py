@@ -21,6 +21,7 @@ import urllib.request
 import uuid
 import wave
 
+import chat_history
 import config
 import countdown
 import his_name
@@ -613,6 +614,7 @@ class Mouth:
         ANNOUNCING.set()
         countdown.hide_line()
         window_link.send("said", text=text, name=his_name.current)
+        chat_history.add("said", text)
         print(f"\n{his_name.current}: {text}" + ("\a" if self.silent else ""))  # \a = the window's own beep
         ears.after_announcement()
         try:
@@ -636,10 +638,13 @@ class Mouth:
         finally:
             ANNOUNCING.clear()
 
-    def say(self, text: str):
+    def say(self, text: str, save=True):
+        """save=False: not worth keeping in the chat history."""
         with self.lock:
             window_link.hush.clear()
             window_link.send("said", text=text, name=his_name.current)
+            if save:
+                chat_history.add("said", text)
             window_link.status("speaking")
             print(f"{his_name.current}: {text}")
             try:

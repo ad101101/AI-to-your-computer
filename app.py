@@ -26,6 +26,7 @@ import webbrowser
 import zlib
 from pathlib import Path
 
+import chat_history
 import config
 
 HERE = Path(__file__).resolve().parent
@@ -333,10 +334,17 @@ def icon_pictures():
 
 # ================================================================ WINDOW ===
 
+def shorten(text: str) -> str:
+    """A long message as it's shown in the chat."""
+    if len(text) <= 700 and text.count("\n") <= 11:
+        return text
+    return "\n".join(text[:700].split("\n")[:12]).rstrip() + f"...\n({len(text):,} letters in all)"
+
+
 def make_window_class():
     """The window needs tkinter, which some Pythons don't have, so it's only loaded here."""
     import tkinter as tk
-    from tkinter import filedialog, font as tkfont
+    from tkinter import filedialog, font as tkfont, messagebox
 
     class Pill(tk.Canvas):
         """A round button. Works with the mouse, and with Tab and Space or Enter."""
@@ -551,6 +559,21 @@ def make_window_class():
                 self.to_end()
             return message
 
+        def restore(self, saved):
+            """Show the end of the last chats again (see chat_history.py), when the window opens."""
+            day = ""
+            for message in saved:
+                if chat_history.day_name(message["t"]) != day:
+                    day = chat_history.day_name(message["t"])
+                    self.add("note", day)
+                self.add(message["who"], shorten(message["text"]))
+            if saved:
+                self.add("note", "New chat. Everything from before is under History.")
+
+        def clear(self):
+            self.messages.clear()
+            self.draw_all()
+
         def draw_all(self):
             self.redo = None
             self.canvas.delete("all")
@@ -697,6 +720,7 @@ def make_window_class():
             self.dark_title_bar()
             self.deiconify()
             self.field.entry.focus_set()  # you can type while he wakes up
+            self.chat.restore(chat_history.load(last=40))
             self.behind = Behind(self.events)
             self.behind.start()
             self.read_events()
@@ -743,16 +767,17 @@ def make_window_class():
         # ---- the pages ----
         def build(self):
             s = self.s
-            self.pages = {name: tk.Frame(self, bg=BG) for name in ("talk", "brain", "details", "work")}
+            self.pages = {name: tk.Frame(self, bg=BG) for name in ("talk", "brain", "details", "history", "work")}
 
             talk = self.pages["talk"]
             top = tk.Frame(talk, bg=BG)
             top.pack(fill="x", padx=s(14), pady=(s(12), 0))
-            self.name = self.label(top, "Steward", 24, weight="bold", kind="title")
-            self.name.pack(side="left")
             Pill(top, self, "Details", lambda: self.page("details"), small=True).pack(side="right")
             self.brain_button = Pill(top, self, "Brain", self.open_brain, small=True)
             self.brain_button.pack(side="right", padx=(0, s(8)))
+            Pill(top, self, "History", lambda: self.page("history"), small=True).pack(side="right", padx=(0, s(8)))
+            self.name = self.label(top, "Steward", 24, weight="bold", kind="title")
+            self.name.pack(side="left")  # after the buttons, so a long name can't push them out
 
             self.crest = Crest(talk, self)
             self.crest.pack()
@@ -800,6 +825,28 @@ def make_window_class():
                                    highlightthickness=0, state="disabled", spacing3=s(3), selectbackground=RED)
             self.log_box.pack(fill="both", expand=True, padx=s(14), pady=s(12))
 
+            history = self.pages["history"]
+            top = tk.Frame(history, bg=BG)
+            top.pack(fill="x", padx=s(14), pady=s(12))
+            self.label(top, "History", 24, weight="bold", kind="title").pack(side="left")
+            Pill(top, self, "Back", lambda: self.page("talk"), fill=CREAM, ink=DEEP, small=True).pack(side="right")
+            self.delete_button = Pill(top, self, "Delete all", self.delete_history, small=True)
+            self.delete_button.pack(side="right", padx=s(8))
+            self.label(history, "Your chats, saved only on this computer. You can also ask about them, like "
+                                "\"what did I ask you yesterday?\"",
+                       13, SOFT, wraplength=s(360), justify="left").pack(anchor="w", padx=s(16))
+            box = tk.Frame(history, bg=DEEP)
+            box.pack(fill="both", expand=True, padx=s(14), pady=s(12))
+            bar = tk.Scrollbar(box, bg=LINE, troughcolor=DEEP, activebackground=SILVER, bd=0, highlightthickness=0)
+            bar.pack(side="right", fill="y")
+            self.history_box = tk.Text(box, bg=DEEP, fg=INK, font=self.font(14), wrap="word", bd=0, padx=s(12), pady=s(10),
+                                       highlightthickness=0, state="disabled", spacing3=s(6), selectbackground=RED,
+                                       yscrollcommand=bar.set)
+            self.history_box.pack(side="left", fill="both", expand=True)
+            bar.configure(command=self.history_box.yview)
+            self.history_box.tag_configure("day", font=self.font(15, "bold"), foreground=CREAM, spacing1=s(12))
+            self.history_box.tag_configure("who", font=self.font(12, "bold"), foreground=SILVER, spacing1=s(4), spacing3=0)
+
             work = self.pages["work"]  # the small panel while he uses the mouse and keyboard
             self.label(work, "Using your mouse and keyboard", 14, SOFT).pack(anchor="w", padx=s(16), pady=(s(12), 0))
             self.time_left = self.label(work, "", 24, CREAM, "bold")
@@ -826,6 +873,36 @@ def make_window_class():
             self.pages[name].pack(fill="both", expand=True)
             if name == "details":
                 self.fill_log()
+            elif name == "history":
+                self.fill_history()
+
+        def fill_history(self):
+            box, saved, day = self.history_box, chat_history.load(), ""
+            box.configure(state="normal")
+            box.delete("1.0", "end")
+            for message in saved:
+                if chat_history.day_name(message["t"]) != day:
+                    day = chat_history.day_name(message["t"])
+                    box.insert("end", day + "\n", "day")
+                who = "You" if message["who"] == "you" else self.name["text"]
+                box.insert("end", f"{who}, {chat_history.clock(message['t'])}\n", "who", message["text"] + "\n")
+            if not saved:
+                box.insert("end", "Nothing saved yet." if config.SAVE_CHATS else
+                           "Saving chats is switched off: SAVE_CHATS in config.py.")
+            box.configure(state="disabled")
+            box.see("end")
+            self.delete_button.set("Delete all", enabled=bool(saved))
+
+        def delete_history(self):
+            if not messagebox.askyesno("Steward", "Delete all saved chats? They can't be brought back.",
+                                       icon="warning", default="no", parent=self):
+                return
+            try:
+                chat_history.delete()
+            except OSError as e:
+                messagebox.showerror("Steward", f"I couldn't delete the saved chats ({e}).", parent=self)
+                return
+            self.on_history_deleted()
 
         def fill_log(self, new=None):
             self.log_box.configure(state="normal")
@@ -941,9 +1018,7 @@ def make_window_class():
             text, picture = self.field.take(), self.attached
             if not (text or picture):
                 return
-            shown, preview = text, None
-            if len(shown) > 700 or shown.count("\n") > 11:
-                shown = "\n".join(shown[:700].split("\n")[:12]).rstrip() + f"...\n({len(text):,} letters in all)"
+            shown, preview = shorten(text), None
             if picture:
                 preview = picture["preview"]
                 if not preview:
@@ -1227,6 +1302,16 @@ def make_window_class():
 
         def on_note(self, text, copy=None):
             self.chat.add("note", text, ("Copy the folder's address", copy) if copy else None)
+
+        def on_history(self):
+            """You said "show me my chat history"."""
+            self.page("history")
+            self.show_yourself()
+
+        def on_history_deleted(self):
+            self.chat.clear()
+            self.last_you = None
+            self.fill_history()
 
         def on_no_microphone(self):
             self.has_mic = False

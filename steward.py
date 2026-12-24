@@ -18,6 +18,7 @@ import threading
 import time
 from pathlib import Path
 
+import chat_history
 import config
 import countdown
 import cputemp
@@ -540,6 +541,7 @@ def main():
     # On Windows the shortcut and the window look after the key that opens him (see app.py).
     safety.start_panic_hotkey(open_window=(lambda: window_link.send("show"))
                               if args.window and sys.platform != "win32" else None)
+    chat_history.tidy()
     webpages.start()  # the line to the Chrome helper
     quick_click.start()  # finds buttons by name
     mouth = Mouth(silent=args.quiet)
@@ -568,6 +570,7 @@ def main():
             answer = ears.listen(timeout=seconds) if args.text else listen_for(ears, seconds)
             ears.short_ok = False
         ok = safety.is_yes(answer) and not is_passage(answer)  # a pasted text with "sure" in it is no yes
+        chat_history.add("you", answer)
         print(f"  [confirm] {'YES' if ok else 'NO'} ({answer!r})")
         return ok
 
@@ -608,7 +611,7 @@ def main():
         print("[ears] Not answered, because it didn't sound like a question or request. "
               f'Start with "{his_name.current}" if it was for me.')
         if config.SAY_WHEN_SKIPPED and time.time() - last_skip_said >= config.SKIPPED_QUIET_SECONDS:
-            mouth.say(f"I wasn't sure that was for me, sir. If it was, start with {his_name.current}.")
+            mouth.say(f"I wasn't sure that was for me, sir. If it was, start with {his_name.current}.", save=False)
             last_skip_said = time.time()
 
     def is_answer(heard: str) -> bool:
@@ -619,6 +622,7 @@ def main():
         passage: it's a long or pasted text (see is_passage), so only the AI looks at it."""
         nonlocal asked_back, last_question, answer_until
         # A yes to what he just asked counts for the safety checks too, so nothing is asked twice.
+        chat_history.add("you", cmd)
         window_link.called_until = 0.0  # this was the question he was called for
         reader.waiting = False
         # Words in a pasted text aren't the user's permission for anything.
@@ -656,9 +660,40 @@ def main():
             NAME_ONLY_FILE.write_text("Steward only answers when he hears his name. Delete this file to undo.\n")
             mouth.say("Very good, sir. I'll wait until I hear my name.")
             return True
+        about_history = chat_history.understand(cmd)
+        if about_history:
+            mouth.say(show_history() if about_history == "show" else delete_history())
+            return True
         cmd = picture_hint(cmd)
         return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or quick_ding(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_question(cmd) or quick_button(cmd)
                       or quick_open(cmd))
+
+    def show_history() -> str:
+        messages = chat_history.load()[:-1]  # without this very question
+        if not messages:
+            return "There are no saved chats yet, sir."
+        if args.window:
+            window_link.send("history")
+            return "Here are our past chats, sir."
+        day = ""
+        for message in messages[-40:]:
+            if chat_history.day_name(message["t"]) != day:
+                day = chat_history.day_name(message["t"])
+                print(f"\n--- {day} ---")
+            print(f"{chat_history.clock(message['t'])}  {'You' if message['who'] == 'you' else his_name.current}: {message['text']}")
+        return "Those are the latest of our past chats, sir."
+
+    def delete_history() -> str:
+        if not safety.confirm("Shall I delete all our saved chats? They can't be brought back.", "delete", "saved chats"):
+            return "Very good, sir. I've kept them."
+        try:
+            chat_history.delete()
+        except OSError as e:
+            print(f"[history] Couldn't delete it: {e}")
+            return "I couldn't delete the saved chats, sir. The reason is in the details."
+        brain.reset()
+        window_link.send("history_deleted")
+        return "Our saved chats are gone, sir."
 
     def answer(cmd: str, reply=None) -> bool:
         """Say the reply. Without one, ask the AI first."""

@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 TOP = ["Start Steward (Windows).bat", "Start Steward (Mac).command", "start-steward.sh"]
-APP = ["app.py", "window_link.py", "steward.py", "brain.py", "config.py", "safety.py", "tools.py", "virus_check.py", "cputemp.py", "cpu_setup.ps1", "screen.py", "word_app.py", "word_edit.ps1", "sites.py", "browser_window.py", "quick_click.py", "quick_answer.py", "screen_reader.ps1", "voice.py", "vision.py", "pasted.py", "reader.py", "timers.py", "suggestions.py", "turn_sound.py", "at_computer.py", "gputemp.py", "countdown.py", "my_name.py", "his_name.py",
+APP = ["app.py", "window_link.py", "steward.py", "brain.py", "config.py", "safety.py", "tools.py", "virus_check.py", "cputemp.py", "cpu_setup.ps1", "screen.py", "word_app.py", "word_edit.ps1", "sites.py", "browser_window.py", "quick_click.py", "quick_answer.py", "screen_reader.ps1", "voice.py", "vision.py", "pasted.py", "reader.py", "timers.py", "suggestions.py", "turn_sound.py", "at_computer.py", "gputemp.py", "countdown.py", "my_name.py", "his_name.py", "chat_history.py",
        "requirements.txt", "install_deps.py", "update.py", "make_shortcut.py", "steward.ico", "README.md", "webpages.py",
        "chrome-helper/manifest.json", "chrome-helper/background.js", "chrome-helper/page.js"]
 EXECUTABLE = {"Start Steward (Mac).command", "start-steward.sh"}

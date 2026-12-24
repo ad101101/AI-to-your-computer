@@ -20,6 +20,7 @@ import webbrowser
 from pathlib import Path
 
 import browser_window
+import chat_history
 import config
 import cputemp
 import gputemp
@@ -922,6 +923,10 @@ TOOLS = [
     _tool("look_at_screen", "See what's on the user's screen right now and answer a question about it, without touching "
           "anything, e.g. 'what does this error mean?' or 'what am I looking at?'.",
           {"question": S}, ["question"]),
+    _tool("past_chats", "Look up what you and the user said in earlier chats, for 'what did I ask you yesterday?' or when they "
+          "mention something from before that you can't see in this conversation.",
+          {"about": {"type": "string", "description": "A few key words. Leave out for the latest chats."},
+           "day": {"type": "string", "description": "today, yesterday, a weekday or YYYY-MM-DD. Only if the user said."}}),
     _tool("ask_user_to_confirm",
           "Ask the user a yes/no question out loud and get their answer. You MUST use this before anything "
           "that sends a message or email, posts, buys or pays for something, or can't be undone. NEVER use it "
@@ -946,6 +951,7 @@ HANDLERS = {
     "work_in_word": word_app.work_in_word,
     "use_screen": screen.use_screen, "look_at_screen": screen.look_at_screen,
     "answer_on_page": quick_answer.answer_on_page,
+    "past_chats": chat_history.past_chats,
     "look_at_picture": look_at_picture, "ask_user_to_confirm": ask_user_to_confirm,
 }
 
