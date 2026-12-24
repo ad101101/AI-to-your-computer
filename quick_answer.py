@@ -67,6 +67,7 @@ _BOXES = ("Edit", "ComboBox")
 _DESCEND = re.compile(r"^\W*(?:begin (?:the )?)?(?:descen[dt]|dive deeper)\W*$", re.I)
 _NEXT = re.compile(r"^\W*(?:next|continue|keep going|go on)(?: (?:question|prompt|round|one))?\W*$", re.I)
 _COUNTDOWN = re.compile(r"\b(?:starts? in|starting in|get ready)\b", re.I)
+_AGAIN = re.compile(r"\b(?:submit|enter|press \w+|send) again\b|\bto confirm\b", re.I)  # "corrects to ...: submit again to confirm"
 _REFUSED = re.compile(r"\b(?:try again|no echo|not (?:on|in|valid|accepted|recogni[sz]ed|quite|a valid|correct|right)|invalid|incorrect|wrong|"
                       r"already (?:used|said|guessed)|doesn't count|too (?:short|long))\b", re.I)
 # Places where Enter sends your words to other people. The brain handles those, and asks first.
@@ -372,7 +373,7 @@ def _work(everything):
     global _last_job
     hands, notes = Hands(), []
     done, tried, question = [], [], ""  # answers handed in, those for this question that weren't taken, the question
-    pressed = waited = 0
+    pressed = waited = stuck = 0
     boxed = False  # the last answer was typed, so a page without a box is on its way to the next question
     for _ in range(MOST_ROUNDS):
         hands.check()
@@ -393,12 +394,12 @@ def _work(everything):
                     pressed, waited, boxed = pressed + 1, 0, True
                     screen._pause(0.7)
                     continue
-            if waited < 14 and (boxed or _COUNTDOWN.search(page.text)):  # a countdown, or the result coming up
+            if waited < 20 and (boxed or _COUNTDOWN.search(page.text)):  # a countdown, or the result coming up
                 waited += 1
                 screen._pause(0.4)
                 continue
-        elif len(tried) >= MOST_TRIES and everything and waited < 80:  # out of ideas: wait for the clock
-            waited += 1
+        elif len(tried) >= MOST_TRIES and everything and stuck < 80:  # out of ideas: wait for the clock
+            stuck += 1
             screen._pause(0.5)
             continue
 
@@ -437,7 +438,7 @@ def _work(everything):
 
         same = question and difflib.SequenceMatcher(None, question.lower(), asked.lower()).ratio() > 0.6
         if not same:
-            question, tried = asked, []
+            question, tried, stuck = asked, [], 0
         elif len(tried) >= MOST_TRIES and (not everything or not page.boxes or len(tried) > MOST_TRIES):
             return "The page wouldn't take my answers, sir."
         pressed = 0
@@ -475,7 +476,8 @@ def _work(everything):
 def _outcome(hands, before):
     """Wait for the page to react to a typed answer. Returns the words that say it was refused, or None."""
     import screen
-    for _ in range(8):
+    confirmed = False
+    for _ in range(10):
         hands.check()
         now = Page()
         if not now.boxes:
@@ -484,7 +486,13 @@ def _outcome(hands, before):
         refused = next((l for l in new if _REFUSED.search(l)), None)
         if refused:
             return refused
-        if len(new) > 1:
+        if any(_AGAIN.search(l) for l in new):
+            box = _focused()
+            if not confirmed and box and box["kind"] in _BOXES:
+                print("  [answer] It wants the answer confirmed.")
+                hands.gui.press("enter")
+                confirmed = True
+        elif len(new) > 1:
             return None  # another question in the same place
         screen._pause(0.25)
     return None

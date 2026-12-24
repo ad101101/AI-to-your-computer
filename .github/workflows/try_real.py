@@ -11,7 +11,7 @@ def fake(body):
     handed = re.findall(r"Already handed in.*?: (.*?)\. If", p); print("AI", body["model"], len(p) // 4, "tokens", handed, "|", text.replace("\n", " / ")[:500])
     boxes = re.findall(r"\[box (\d+)\] (.*)", text)
     if not boxes: return json.dumps({"state": "over" if "PROMPT" not in text else "between", "answer": None})
-    ask = next((l for l in text.split("\n") if len(l) > 14 and not re.search("Krillion|PROMPT|fade|sink|sunlight|echo", l)), "?")
+    ask = next((l for l in text.split("\n") if len(l) > 14 and l[0] != '[' and not re.search("Krillion|PROMPT|fade|sink|sunlight|echo", l)), "?")
     opts = next((v for k, v in KNOW.items() if k in ask.lower()), GUESS)
     left = [x for x in opts if not handed or x not in handed[0]] or opts
     return json.dumps({"state": "question", "question": ask, "answer": left[0], "box": int(boxes[0][0])})
