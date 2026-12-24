@@ -29,6 +29,7 @@ import screen
 import sites
 import suggestions
 import timers
+import turn_sound
 import virus_check
 import webpages
 import window_link
@@ -149,7 +150,7 @@ def sounds_meant_for_me(heard: str) -> bool:
     if is_goodbye(text):
         return False  # a goodbye on the TV mustn't switch Steward off
     text = re.sub(r"^i(?:'d| would)? (?:want|need|like) you to ", "", LEAD_INS.sub("", text))
-    if timers.understand(text) or suggestions.understand(text) or reader.understand(text):
+    if timers.understand(text) or suggestions.understand(text) or reader.understand(text) or turn_sound.understand(text):
         return True  # "cancel the timer", "ten minute timer", "no more break reminders", "carry on reading"
     words = len(text.split())
     if words > 40:
@@ -407,6 +408,16 @@ def quick_suggestions(cmd: str):
     return None if is_error else result.rstrip(".") + ", sir."
 
 
+def quick_ding(cmd: str):
+    """Switch the ding on or off straight away. Returns the reply, or None if this isn't about that."""
+    wanted = turn_sound.understand(cmd)
+    if not wanted:
+        return None
+    import tools
+    result, is_error = tools.run_tool(*wanted)
+    return None if is_error else result + ", sir."
+
+
 def quick_reading(cmd: str):
     """ "Carry on reading": do it straight away. Returns the reply, or None if this isn't that."""
     if not reader.understand(cmd):
@@ -547,6 +558,9 @@ def main():
 
     screen.say = mouth.say
     if not args.text:
+        ears.ding = mouth.ding
+        if not mouth.silent:
+            turn_sound.tell_window()  # shows the button for it
         screen.hide_window = True  # the terminal mustn't cover what he has to click
         overhear = Overhear(ears)
         screen.listen_start, screen.listen_stop = overhear.start, overhear.stop
@@ -613,7 +627,7 @@ def main():
             mouth.say("Very good, sir. I'll wait until I hear my name.")
             return True
         cmd = picture_hint(cmd)
-        return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_button(cmd)
+        return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or quick_ding(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_button(cmd)
                       or quick_open(cmd))
 
     def answer(cmd: str, reply=None) -> bool:
