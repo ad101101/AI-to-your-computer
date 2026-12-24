@@ -48,6 +48,8 @@ _BOXES = ("Edit", "ComboBox")
 _PEOPLE = re.compile(r"\b(?:gmail|outlook|inbox|mail|whatsapp|discord|messenger|messages|telegram|slack|teams|twitch|instagram|facebook|"
                      r"reddit|tiktok|snapchat|signal)\b|/ X\b", re.I)
 
+_BROWSER = re.compile(r"(?:Chrome|Chromium|Edge|Firefox|Brave|Opera|Vivaldi)$")
+
 
 class Page:
     """What's in the window in front: its boxes, the things you can press, and the lines of text."""
@@ -55,14 +57,25 @@ class Page:
     def __init__(self, with_picture=False):
         self.window, own = quick_click._windows()
         self.title = _title(self.window)
-        found = quick_click._names(self.window)
-        pages = [i for i in found if i[2] == "Document"]
+        browser = bool(_BROWSER.search(self.title))
+        for _ in range(8):
+            found = quick_click._names(self.window)
+            pages = [i for i in found if i[2] == "Document"]
+            if pages or not browser or safety.PANIC.is_set():
+                break
+            time.sleep(0.25)  # a browser only starts telling what's on its page once somebody asks
         if pages:  # a browser: leave out its own address bar, tabs and buttons
             page = max(pages, key=lambda i: i[1][2] * i[1][3])[1]
             found = [i for i in found if i[2] != "Document" and quick_click._inside(*quick_click._middle(i[1]), [page])]
+        elif browser:
+            page, found = None, []  # or he'd type in the address bar
+        else:
+            page = None
         if with_picture:
             for line in quick_click._words(own):
-                found.append((" ".join(w for w, _ in line), quick_click._union([p for _, p in line]), "words"))
+                place = quick_click._union([p for _, p in line])
+                if page is None or quick_click._inside(*quick_click._middle(place), [page]):
+                    found.append((" ".join(w for w, _ in line), place, "words"))
         self.password = any(kind == "Password" for _, _, kind in found)
         self.boxes, self.buttons, lines, seen = [], [], [], []
         for text, place, kind in sorted(found, key=lambda i: (i[2] == "words", i[1][1], i[1][0])):

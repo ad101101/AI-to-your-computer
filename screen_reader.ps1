@@ -28,7 +28,7 @@ function Get-Names($window) {
         $kind = $c.ControlType.ProgrammaticName.Replace('ControlType.', '')
         if ($c.IsPassword) { $kind = 'Password' }
         # A box to type in counts without a name too.
-        if (($c.Name -or $kind -eq 'Edit') -and -not $r.IsEmpty -and $r.Width -ge 4 -and $r.Height -ge 4) {
+        if (($c.Name -or $kind -in 'Edit', 'Password') -and -not $r.IsEmpty -and $r.Width -ge 4 -and $r.Height -ge 4) {
             , @("$($c.Name)".Substring(0, [Math]::Min(200, "$($c.Name)".Length)), [int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height, $kind)
         }
     }
