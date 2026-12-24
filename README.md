@@ -264,6 +264,8 @@ can carry on in another window.
 - **See what he did:** say "highlight what you changed", and "remove the highlights" when you've checked. He remembers his
   changes until you close him.
 - **Undo:** one Ctrl+Z in Word takes back his whole job. He doesn't save the document unless you ask.
+- **Pen drawings:** say "erase all my drawings". He asks once, then erases everything drawn with a pen and leaves the text, shapes
+  and pictures. He can't erase only some of them.
 - He asks before taking out a large piece of text.
 - **Privacy:** the document's text goes to the AI that does his thinking (Groq, Gemini or Claude). Highlighting his changes
   sends nothing.

@@ -904,7 +904,7 @@ TOOLS = [
                                    "'latest screenshot', 'latest picture', or a file path."}},
           ["question"]),
     _tool("work_in_word", "Read or edit the Microsoft Word document that's open, in the background: fix, rewrite, translate, add, "
-          "fill in, highlight, bold, or answer a question about it. Always use this for Word, never use_screen, type_text or "
+          "fill in, highlight, bold, erase pen drawings and handwriting, or answer a question about it. Always use this for Word, never use_screen, type_text or "
           "press_keys. Give the whole job in one go, with every detail the user mentioned.",
           {"task": S}, ["task"]),
     _tool("use_screen", "Do a job by looking at the screen and using the mouse and keyboard, step by step, in any app or "
