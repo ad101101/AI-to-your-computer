@@ -75,5 +75,7 @@ go("bare", "click descend and keep going", ["Gaudete", "Wakanda", "Lesotho", "C\
 go("canvas", "answer this", ["Saturn"], "I answered Saturn, sir.")
 go("login", "answer this", [], "NOT_HERE")
 go("chat", "answer this", [], "NOT_HERE")
+safety.start_command("answer this"); print("CHAT", a.just_play(), screen._needs_yes({"do": "keys", "keys": ["enter"], "why": "send"}))
 go("none", "answer this", [], None)
+safety.start_command("open the news"); print("NEWS", screen._needs_yes({"do": "keys", "keys": ["enter"], "why": "send"})); safety.start_command("play this game"); print("GAME", screen._needs_yes({"do": "keys", "keys": ["enter"], "why": "send"}))
 print("asked", asked, "said", said); print(prompts[0].split("Reply with")[0]); raise SystemExit(bad)

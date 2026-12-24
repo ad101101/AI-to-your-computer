@@ -21,7 +21,10 @@ screen._post_groq = fake; os.environ["GROQ_API_KEY"] = "x"
 safety.set_confirm_function(lambda x: (print("ASKED", x), False)[1])
 q.start()
 subprocess.Popen([tools._windows_program_path("chrome.exe"), "--no-first-run", "--no-default-browser-check", "--start-maximized", "https://krillion.io/lexicon"])
-time.sleep(14); shot("open"); dump("open")
-shot("open"); dump("open"); said = []; screen.say = said.append
-t = time.time(); r = a.answer(a.understand("play krillion")); print("ANSWER", "NOT_HERE" if r is a.NOT_HERE else r, f"{time.time()-t:.1f}s", said)
+time.sleep(14); safety.start_command("click reject all"); print("COOKIES", q.click("click", "Reject all")); time.sleep(2)
+said = []; screen.say = said.append
+for c in ("just let it play", "play this word game", "please play the game for me", "answer them", "play some music", "what game is this", "open youtube"): print("WANTS", c, a.understand(c))
+safety.start_command("click write"); print("JUST", a.just_play(), a.just_play("WRITE"), a.just_play("Buy now"), a.just_play("Send"), screen._needs_yes({"do": "keys", "keys": ["enter"], "why": "send", "risky": True}), screen._needs_yes({"do": "click", "target": "WRITE", "risky": True}), "|", screen._needs_yes({"do": "click", "target": "Unlock for $5", "risky": True}), "|", screen._needs_yes({"do": "keys", "keys": ["ctrl", "enter"]}))
+safety.start_command("just let it play")
+t = time.time(); r = screen.use_screen("Play the word game on the page"); print("ANSWER", r, f"{time.time()-t:.1f}s", said)
 shot("end"); dump("end")
