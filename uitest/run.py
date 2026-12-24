@@ -18,7 +18,7 @@ class T(C):
     def on_look(self,n):
         spot=self.spot()
         if self.job=="A" and n==0: bg(lambda: self.by_mouse(spot))
-        if self.job=="B" and n==0: self.after(1500,self.on_show); bg(self.by_key)
+        if self.job=="B" and n==0: bg(self.by_key)
         if self.job=="C" and n==1: bg(self.take_over)
     def by_mouse(self,spot):
         time.sleep(3); pg.moveTo(*spot,duration=.6); pg.click(); time.sleep(.4)
@@ -26,7 +26,7 @@ class T(C):
             pg.press(c); time.sleep(.12)
         self.after(0,lambda:self.shot("typing")); time.sleep(.5); pg.press("enter"); print("USER sent",flush=True)
     def by_key(self):
-        time.sleep(2)
+        time.sleep(1.5); pg.hotkey('ctrl','shift','g'); time.sleep(.5)
         for c in "what is the time": pg.press(c); time.sleep(.2)
         pg.press("enter"); print("USER sent",flush=True)
     def take_over(self): time.sleep(1.5); pg.moveTo(300,300,duration=.5); pg.moveTo(420,250,duration=.4)

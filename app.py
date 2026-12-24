@@ -863,6 +863,7 @@ def make_window_class():
             self.work_field = Field(line, self, "Type to me here", self.send_from_panel)
             self.work_field.pack(side="left", fill="x", expand=True)
             self.used_panel = 0.0  # when you last typed in it, see typing_in_panel()
+            self.panel_since = 0.0  # when the box got the keyboard
             for event in ("<Key>", "<Button-1>", "<FocusIn>", "<<Paste>>"):
                 self.work_field.entry.bind(event, self.panel_used, add="+")
             self.work_asking = tk.Frame(work, bg=BG)  # Yes and No
@@ -1424,6 +1425,10 @@ def make_window_class():
                 return True  # one of the little right-click menus is open
 
         def panel_used(self, event=None):
+            if event and event.type == tk.EventType.FocusIn:
+                self.panel_since = time.time()
+            elif event and event.type == tk.EventType.Key and time.time() - self.panel_since < 0.15:
+                return "break"  # nobody types that soon: it's the last letter he was typing somewhere else
             self.used_panel = time.time()
 
         def typing_in_panel(self):
