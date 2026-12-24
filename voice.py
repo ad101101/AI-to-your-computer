@@ -25,6 +25,7 @@ import config
 import countdown
 import his_name
 import safety
+import turn_sound
 import window_link
 
 SAMPLE_RATE = 16000
@@ -120,6 +121,9 @@ KEYBOARD = Keyboard()
 # Set while Steward announces a timer, so the microphone doesn't take his own voice for yours.
 ANNOUNCING = threading.Event()
 
+# Set when Steward has said something, until the ding has told you that it's your turn.
+YOUR_TURN = threading.Event()
+
 
 def read_typed(prompt="Type: ") -> str:
     try:
@@ -138,6 +142,7 @@ class Ears:
     hearing = False  # True while somebody is in the middle of saying something
     in_background = False  # True while Steward is busy on the screen and only half listening
     short_ok = False  # True while waiting for an answer like "Yes.", which is a very short sound
+    ding = None  # steward.py sets this to Mouth.ding
 
     def __init__(self):
         import numpy as np
@@ -264,11 +269,19 @@ class Ears:
                     loud = level > self.threshold
                     if len(self.levels) < 30:
                         continue  # still learning the room (about a second)
+                    # Only now is he really listening. If you're already talking, you don't need the ding.
+                    if self.ding and YOUR_TURN.is_set() and not self.in_background and not loud and not loud_run:
+                        if self.ding():
+                            while not q.empty():
+                                q.get_nowait()  # the microphone heard the ding too
+                            preroll, start_time = [], time.time()
+                            continue
                 if not started:
                     preroll = (preroll + [block])[-20:]  # keep ~600 ms before speech starts, so the first word isn't cut off
                     loud_run = loud_run + 1 if loud else 0
                     if loud_run >= 3:
                         started, chunks, loud_total = True, list(preroll), loud_run
+                        YOUR_TURN.clear()
                         self.hearing = True
                     elif timeout is not None and time.time() - start_time > timeout:
                         return None
@@ -568,6 +581,29 @@ class Mouth:
         except Exception as e:
             print(f"\a[mouth] Couldn't play the chime ({type(e).__name__}: {e}).")
 
+    def ding(self) -> bool:
+        """One short ding: he's listening, so it's your turn. Returns False if a timer is just about to talk;
+        then it can be tried again afterwards."""
+        if not self.lock.acquire(blocking=False):
+            return False
+        try:
+            YOUR_TURN.clear()
+            if self.silent or not turn_sound.on:
+                return True
+            import numpy as np
+            import sounddevice as sd
+            rate = 24000
+            t = np.arange(int(rate * 0.22)) / rate
+            sound = (np.sin(2 * np.pi * 1175 * t) + 0.3 * np.sin(2 * np.pi * 2350 * t)) * np.exp(-18 * t)
+            sound *= np.minimum(1, t / 0.004)  # a soft start, or it clicks
+            sd.play((sound * 0.22 * 32767).astype(np.int16), rate)
+            sd.wait()
+        except Exception as e:
+            print(f"[mouth] Couldn't play the ding ({type(e).__name__}: {e}).")
+        finally:
+            self.lock.release()
+        return True
+
     def announce(self, text: str, ears):
         """Say something nobody asked for just now: a timer that's done. Runs in the background."""
         panics = safety.panic_count
@@ -608,6 +644,7 @@ class Mouth:
             print(f"{his_name.current}: {text}")
             try:
                 if not (self.silent or not text or safety.PANIC.is_set()):
+                    YOUR_TURN.set()
                     self._speak(text)
             finally:
                 window_link.status("thinking")
@@ -615,6 +652,7 @@ class Mouth:
     def read_out(self, texts: list, go_on):
         """Read a long text out loud, piece by piece. go_on(i) is called after piece i, and says whether to carry on.
         A panic stop or something typed ends it at once, in the middle of a piece; go_on isn't called for that one."""
+        YOUR_TURN.clear()  # no ding in the short pauses: he carries on reading by himself
         maker = concurrent.futures.ThreadPoolExecutor(1)  # makes the next piece while this one plays, so there are no gaps
         try:
             ahead = None

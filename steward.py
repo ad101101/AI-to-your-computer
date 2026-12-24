@@ -31,6 +31,7 @@ import screen
 import sites
 import suggestions
 import timers
+import turn_sound
 import virus_check
 import webpages
 import window_link
@@ -118,7 +119,7 @@ def listen_for(ears, seconds: float) -> str:
 # Steward can answer without hearing his name, but then the TV and other people reach him
 # too. So without the name he only reacts to things that sound like a question or a request.
 NAME_ONLY_FILE = Path(__file__).resolve().parent / "name_only.txt"  # there = the name is needed
-LEAD_INS = re.compile(r"^(?:(?:and|so|ok|okay|hey|hi|hello|now|well|um|uh|please|also|then|but)\b\s*)+")
+LEAD_INS = re.compile(r"^(?:(?:and|so|ok|okay|hey|hi|hello|now|well|um|uh|please|also|then|but|alright|all right|just|quickly|go ahead and)\b\s*)+")
 ASKING = re.compile(
     r"^(?:what|when|where|which|who|whose|why|how|is|are|am|was|were|do|does|did|can|could|"
     r"will|would|should|has|have)(?:'s|s|'re|'d|'ll|n't)?\b"
@@ -126,6 +127,23 @@ ASKING = re.compile(
     r"list|type|press|click|take|set|turn|mute|unmute|increase|decrease|delete|remove|move|copy|rename|"
     r"go (?:to|in|into|on|onto)|name (?:this|that)|google|visit|start|check|scan|calculate|translate|describe|define|summarize|remind|help|call me|"
     r"fill|compose|draft|reply|send|email|put|enter|highlight|underline|edit|fix|correct|rewrite)\b")
+# More ways a request can start: "answer all of these problems". Many of these words can also
+# start ordinary talk ("answer is no", "work was hard"), so what follows is checked too.
+# Words from adverts ("buy", "order", "call now", "subscribe") are left out on purpose: say his name for those.
+DO_THIS = re.compile(
+    r"^(?:answer|solve|complete|finish|do|work (?:out|on|through)|figure out|guess|choose|pick|select|submit|respond|reply|"
+    r"add|subtract|multiply|divide|count|compare|convert|measure|sort|organi[sz]e|arrange|"
+    r"scroll|swipe|zoom|refresh|reload|switch|swap|minimi[sz]e|maximi[sz]e|resize|drag|drop|tap|hit|hold|"
+    r"download|upload|install|uninstall|update|save|print|paste|cut|undo|redo|replace|insert|clear|empty|erase|wipe|"
+    r"run|restart|reboot|shut|lock|unlock|log|sign|connect|disconnect|enable|disable|activate|"
+    r"skip|resume|continue|carry on|keep|repeat|rewind|fast forward|record|watch|listen to|raise|lower|"
+    r"say|spell|pronounce|teach|quiz|test|recommend|suggest|advise|brainstorm|plan|design|draw|generate|build|code|"
+    r"get|grab|fetch|bring|pull|use|try|change|adjust|format|shorten|expand|simplify|paraphrase|proofread|"
+    r"schedule|cancel|note|"
+    r"identify|analy[sz]e|review|research|browse|see (?:if|what|whether)|watch out for|"
+    r"go (?:back|forward|up|down|through|ahead|over)|leave|exit|quit|name|"
+    r"match|label|circle|mark|tick|untick|check off)\b"
+    r"(?! (?:is|was|are|were|isn't|wasn't|aren't|has|had|of the day|i|he|she|they|we|you)\b)")
 # "say hello in xqc's chat", "message the Twitch chat that I'm late".
 IN_CHAT = re.compile(r"^(?:say|tell|message|write|chat)\b.*\b(?:twitch|chat)\b")
 ON_A_SITE = re.compile(r"^(?:in|on|inside) (?:the |this |that |my )?(?:google|chrome|youtube|maps|amazon|spotify|reddit|netflix|twitch|"
@@ -151,7 +169,7 @@ def sounds_meant_for_me(heard: str) -> bool:
     if is_goodbye(text):
         return False  # a goodbye on the TV mustn't switch Steward off
     text = re.sub(r"^i(?:'d| would)? (?:want|need|like) you to ", "", LEAD_INS.sub("", text))
-    if timers.understand(text) or suggestions.understand(text) or reader.understand(text):
+    if timers.understand(text) or suggestions.understand(text) or reader.understand(text) or turn_sound.understand(text):
         return True  # "cancel the timer", "ten minute timer", "no more break reminders", "carry on reading"
     words = len(text.split())
     if words > 40:
@@ -160,7 +178,7 @@ def sounds_meant_for_me(heard: str) -> bool:
         return True  # "on this browser behind you"
     if words >= 4 and (ON_A_SITE.match(text) or IN_CHAT.match(text)):
         return True  # "on this Google Maps, go to the search box"
-    return (words >= 2 and bool(ASKING.match(text))) or (words >= 3 and heard.rstrip().endswith("?"))
+    return (words >= 2 and bool(ASKING.match(text) or DO_THIS.match(text))) or (words >= 3 and heard.rstrip().endswith("?"))
 
 
 # After Steward asks you something, how long a short answer ("Yes.") still counts as the reply.
@@ -409,6 +427,16 @@ def quick_suggestions(cmd: str):
     return None if is_error else result.rstrip(".") + ", sir."
 
 
+def quick_ding(cmd: str):
+    """Switch the ding on or off straight away. Returns the reply, or None if this isn't about that."""
+    wanted = turn_sound.understand(cmd)
+    if not wanted:
+        return None
+    import tools
+    result, is_error = tools.run_tool(*wanted)
+    return None if is_error else result + ", sir."
+
+
 def quick_reading(cmd: str):
     """ "Carry on reading": do it straight away. Returns the reply, or None if this isn't that."""
     if not reader.understand(cmd):
@@ -560,6 +588,9 @@ def main():
 
     screen.say = mouth.say
     if not args.text:
+        ears.ding = mouth.ding
+        if not mouth.silent:
+            turn_sound.tell_window()  # shows the button for it
         screen.hide_window = True  # the terminal mustn't cover what he has to click
         overhear = Overhear(ears)
         screen.listen_start, screen.listen_stop = overhear.start, overhear.stop
@@ -626,7 +657,11 @@ def main():
             mouth.say("Very good, sir. I'll wait until I hear my name.")
             return True
         cmd = picture_hint(cmd)
+<<<<<<< HEAD
         return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_question(cmd) or quick_button(cmd)
+=======
+        return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or quick_ding(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_button(cmd)
+>>>>>>> origin/main
                       or quick_open(cmd))
 
     def answer(cmd: str, reply=None) -> bool:

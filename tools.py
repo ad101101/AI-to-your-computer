@@ -30,6 +30,7 @@ import screen
 import sites
 import suggestions
 import timers
+import turn_sound
 import virus_check
 import webpages
 import word_app
@@ -888,6 +889,8 @@ TOOLS = [
            "cpu_limit": {"type": "number", "description": "Too hot from this many degrees Celsius."},
            "gpu_limit": {"type": "number", "description": "Too hot from this many degrees Celsius."},
            "other_warnings": {"type": "boolean", "description": "Battery and disk warnings."}}),
+    _tool("turn_sound", "Switch the short ding on or off that Steward plays when it's the user's turn to talk.",
+          {"on": {"type": "boolean"}}, ["on"]),
     _tool("now_playing", "Find out which song, music or video is playing on the computer right now (Spotify, YouTube, "
           "any browser or player). Use it whenever the user asks what they're listening to, what song this is, or "
           "who sings it. Never ask them for the title or a screenshot."),
@@ -905,7 +908,7 @@ TOOLS = [
                                    "'latest screenshot', 'latest picture', or a file path."}},
           ["question"]),
     _tool("work_in_word", "Read or edit the Microsoft Word document that's open, in the background: fix, rewrite, translate, add, "
-          "fill in, highlight, bold, or answer a question about it. Always use this for Word, never use_screen, type_text or "
+          "fill in, highlight, bold, erase pen drawings and handwriting, or answer a question about it. Always use this for Word, never use_screen, type_text or "
           "press_keys. Give the whole job in one go, with every detail the user mentioned.",
           {"task": S}, ["task"]),
     _tool("use_screen", "Do a job by looking at the screen and using the mouse and keyboard, step by step, in any app or "
@@ -938,7 +941,7 @@ HANDLERS = {
     "send_twitch_message": webpages.send_twitch_message,
     "cpu_usage": cpu_usage, "cpu_temperature": cpu_temperature, "gpu_temperature": gpu_temperature,
     "suggestion_settings": suggestions.suggestion_settings, "time_at_computer": suggestions.time_at_computer,
-    "now_playing": now_playing,
+    "now_playing": now_playing, "turn_sound": turn_sound.turn_sound,
     "set_timer": timers.set_timer, "check_timers": timers.check_timers, "cancel_timer": timers.cancel_timer,
     "work_in_word": word_app.work_in_word,
     "use_screen": screen.use_screen, "look_at_screen": screen.look_at_screen,

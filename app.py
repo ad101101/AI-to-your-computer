@@ -690,7 +690,7 @@ def make_window_class():
             width, height = self.s(460), min(self.s(740), self.winfo_screenheight() - self.s(120))
             self.geometry(f"{width}x{height}+{self.winfo_screenwidth() - width - self.s(40)}"
                           f"+{max(0, (self.winfo_screenheight() - height) // 2 - self.s(40))}")
-            self.minsize(self.s(380), self.s(520))
+            self.minsize(self.s(400), self.s(520))
             self.protocol("WM_DELETE_WINDOW", self.close)
             self.bind("<Escape>", lambda e: self.stop())
             self.bind("<<Paste>>", self.paste_anywhere)
@@ -772,6 +772,7 @@ def make_window_class():
             self.mic_button.pack(side="left")
             self.picture_button = Pill(buttons, self, "Add picture", self.add_picture, small=True)
             self.picture_button.pack(side="left", padx=s(8))
+            self.ding_button = Pill(buttons, self, "Ding on", self.switch_ding, small=True)  # see on_turn_sound
             self.stop_button = Pill(buttons, self, "Stop", self.stop, fill=RED, small=True)
             self.stop_button.pack(side="right")
             line = tk.Frame(under, bg=BG)
@@ -1049,6 +1050,9 @@ def make_window_class():
             self.behind.send("mic", on=self.mic)
             self.show_status()
 
+        def switch_ding(self):
+            self.behind.send("turn_sound", on=not self.ding)  # he answers with on_turn_sound
+
         def stop(self):
             if self.ready:
                 self.behind.send("stop")
@@ -1074,6 +1078,7 @@ def make_window_class():
             self.behind.stop()
             self.ready, self.question, self.has_mic, self.mic = False, 0, True, True
             self.ask_with()
+            self.ding_button.pack_forget()
             self.on_timers([])
             self.events = queue.Queue()  # whatever the old one still says doesn't matter
             self.behind = Behind(self.events)
@@ -1175,6 +1180,14 @@ def make_window_class():
             if self.ready and now != self.now:
                 self.now = now
                 self.show_status()
+
+        ding = True
+
+        def on_turn_sound(self, on):
+            """The ding for "your turn" is on or off. He only says so when he has a microphone and speakers."""
+            self.ding = on
+            self.ding_button.set("Ding on" if on else "Ding off")
+            self.ding_button.pack(side="left")
 
         def on_timers(self, running):
             """Steward's timers changed. Each has a label and "ends", a time.time()."""
@@ -1292,7 +1305,7 @@ def make_window_class():
             self.hidden = False
             self.attributes("-topmost", False)
             self.page(before["page"])
-            self.minsize(self.s(380), self.s(520))
+            self.minsize(self.s(400), self.s(520))
             self.geometry(before["place"])
             if before["was"] == "iconic":
                 self.update_idletasks()  # get its size back first

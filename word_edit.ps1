@@ -51,6 +51,37 @@ function Get-Paragraphs($doc) {
     , $texts
 }
 
+# What was drawn with a pen (ink), also inside groups and drawing canvases. Shapes and pictures are only counted.
+function Get-Drawings($doc) {
+    $found = @{ ink = (New-Object Collections.ArrayList); shapes = 0; pictures = 0 }
+    $layers = @($doc.Shapes)
+    try { $layers += $doc.Sections.Item(1).Headers.Item(1).Shapes } catch { }  # every header and footer is in here
+    foreach ($layer in $layers) {
+        foreach ($shape in $layer) {
+            $type = [int]$shape.Type
+            $inside = $null
+            if ($type -eq 6) { $inside = $shape.GroupItems } elseif ($type -eq 20) { $inside = $shape.CanvasItems }
+            if ($type -in 22, 23) { [void]$found.ink.Add($shape); continue }
+            if ($null -ne $inside) {
+                $pens = @($inside | Where-Object { [int]$_.Type -in 22, 23 })
+                if ($pens.Count -gt 0 -and $pens.Count -eq $inside.Count) { [void]$found.ink.Add($shape); continue }
+                foreach ($pen in $pens) { [void]$found.ink.Add($pen) }
+            }
+            if ($type -in 11, 13) { $found.pictures++ } else { $found.shapes++ }
+        }
+    }
+    foreach ($picture in $doc.InlineShapes) {
+        if (Test-InlineInk $picture) { [void]$found.ink.Add($picture) } else { $found.pictures++ }
+    }
+    $found
+}
+
+# Ink that sits in a line of text. Word has no type for that, so look at how it's stored.
+function Test-InlineInk($picture) {
+    if ([int]$picture.Type -in 3, 4) { return $false }  # an ordinary picture
+    try { $picture.Range.WordOpenXML -match '<w14:contentPart|/ink/ink\d' } catch { $false }
+}
+
 # The place of some words in a paragraph. Links and other fields hide extra characters, which shifts
 # the positions, so check the words there and otherwise let Word search for them.
 function Find-Place($doc, $change) {
@@ -103,7 +134,8 @@ try {
         $doc = $word.ActiveDocument
         $selected = ''
         if ($word.Selection.Start -ne $word.Selection.End) { $selected = [string]$word.Selection.Text }
-        Answer @{ doc = $doc.FullName; name = $doc.Name; paragraphs = (Get-Paragraphs $doc); selected = $selected
+        $drawn = Get-Drawings $doc
+        Answer @{ ink = $drawn.ink.Count; shapes = $drawn.shapes; pictures = $drawn.pictures; doc = $doc.FullName; name = $doc.Name; paragraphs = (Get-Paragraphs $doc); selected = $selected
                   more = ($doc.Paragraphs.Count -gt $job.most) }
     }
 
@@ -135,8 +167,22 @@ try {
     } finally {
         $word.UndoRecord.EndCustomRecord()
     }
+    $erased = 0
+    $left = 0
+    if ($job.erase) {
+        $word.UndoRecord.StartCustomRecord('Steward: erase drawings')
+        try {
+            foreach ($ink in (Get-Drawings $doc).ink) {
+                if (Test-Path -LiteralPath $job.stop) { break }
+                try { $ink.Delete(); $erased++ } catch { }
+            }
+        } finally {
+            $word.UndoRecord.EndCustomRecord()
+        }
+        $left = (Get-Drawings $doc).ink.Count  # look again, so he never says it's gone when it isn't
+    }
     if ($job.save -and $doc.Path -and -not (Test-Path -LiteralPath $job.stop)) { $doc.Save(); $saved = $true }
-    Answer @{ done = $done; saved = $saved }
+    Answer @{ done = $done; saved = $saved; erased = $erased; left = $left }
 } catch {
     $e = $_.Exception
     while ($null -ne $e.InnerException) { $e = $e.InnerException }

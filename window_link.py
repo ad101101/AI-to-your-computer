@@ -3,7 +3,7 @@ The line between Steward and his window.
 
 app.py (the window) starts steward.py in the background and talks to it through this file:
 - Steward -> window: what he says, what he heard, what he's doing (as small JSON messages).
-- window -> Steward: what you typed, the Yes and No buttons, Stop, and the microphone switch.
+- window -> Steward: what you typed, the Yes and No buttons, Stop, and the microphone and ding switches.
 
 When Steward runs in a terminal instead, `active` stays False and everything here does nothing.
 """
@@ -131,6 +131,9 @@ def _read(lines, on_stop):
             called_until = time.time() + 20
         elif kind == "mic":
             muted.clear() if message.get("on") else muted.set()
+        elif kind == "turn_sound":
+            import turn_sound
+            turn_sound.use(message.get("on") is True)
         elif kind == "quit":
             break
     os._exit(0)  # the window is gone, so there's nobody to talk to
