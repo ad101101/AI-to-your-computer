@@ -217,7 +217,10 @@ def _score(wanted, text):
         # "Puffer Party 10,652 playing" is Puffer Party, but "Playlists" isn't Play.
         return 0.85 if len(b) < 60 and words.startswith(" ".join(re.findall(r"[^\W_]+", wanted.lower())) + " ") else 0
     likeness = difflib.SequenceMatcher(None, a, b).ratio()
-    return 0.9 * likeness if likeness >= 0.86 else 0
+    if likeness >= 0.86:
+        return 0.9 * likeness
+    # Misheard: "Descent" for DESCEND.
+    return 0.77 if likeness >= 0.8 and len(a) >= 6 and a[:3] == b[:3] else 0
 
 
 def _union(places):

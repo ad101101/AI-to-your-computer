@@ -641,6 +641,23 @@ def _far(a, b):
     return max(abs(a[0] - b[0]), abs(a[1] - b[1])) > MOUSE_TAKEN
 
 
+def _answer_instead(notes, opening):
+    """You said "answer the question" during the job: quick_answer.py is much faster at that."""
+    import quick_answer
+    how = next((h for h in map(quick_answer.understand, notes) if h), None)
+    if not how or os.name != "nt":
+        return None
+    opening.join()
+    listen_stop()
+    reply = quick_answer.answer(how)
+    if isinstance(reply, str):
+        return f"Done. {reply}"
+    notes[:] = [n for n in notes if not quick_answer.understand(n)] + ["Answer the question on the page: type the answer in its box and submit it."]
+    window_link.send("working", step="Looking at the screen")
+    listen_start()
+    return None
+
+
 def _work(gui, task, helpers, opening):
     import platform
     system = {"Darwin": "Mac"}.get(platform.system(), platform.system())
@@ -658,6 +675,9 @@ def _work(gui, task, helpers, opening):
         if safety.PANIC.is_set():
             return "Stopped by the user."
         notes += _take_told()
+        answered = _answer_instead(notes, opening)
+        if answered:
+            return answered
         with _out_of_the_picture():
             picture = grab()
         jpeg, size = _shrink(picture)
