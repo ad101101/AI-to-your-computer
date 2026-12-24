@@ -223,11 +223,17 @@ def _hand_over_keyboard(window):
     user32.GetForegroundWindow.restype = wintypes.HWND
     if not window or user32.GetForegroundWindow() != window:
         return True
-    user32.ShowWindow(wintypes.HWND(window), 6)  # minimizing passes the keyboard on
-    time.sleep(0.3)
-    user32.ShowWindow(wintypes.HWND(window), 4)  # show it again without switching to it
-    time.sleep(0.1)
-    return user32.GetForegroundWindow() != window
+    for _ in range(2):
+        user32.ShowWindow(wintypes.HWND(window), 6)  # minimizing passes the keyboard on
+        end = time.time() + 0.8
+        time.sleep(0.3)
+        while user32.GetForegroundWindow() in (None, window) and time.time() < end:
+            time.sleep(0.05)  # for a moment nobody has it
+        user32.ShowWindow(wintypes.HWND(window), 4)  # show it again without switching to it
+        time.sleep(0.15)
+        if user32.GetForegroundWindow() != window:
+            return True
+    return False
 
 
 def _own_windows():
@@ -813,7 +819,8 @@ def _work(gui, task, helpers, opening):
             print(f"  [screen {look}] {did}")
             show(did[:1].upper() + did[1:])
             result = _make_room(move, scale, gui.size()) or _do(gui, move, scale)
-            before = gui.position()
+            if move.get("do") not in ("wait", "type", "keys"):  # if the mouse moved during those, it was you
+                before = gui.position()
             history.append(did if result == "ok" else f"{did}: FAILED, {result}")
             if result != "ok":
                 break
