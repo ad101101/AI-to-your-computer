@@ -54,6 +54,14 @@ def go(page, cmd, expect, says):
     subprocess.Popen([chrome, "--no-first-run", "--no-default-browser-check", "--start-maximized", f"http://127.0.0.1:8123/{page}"])
     time.sleep(12 if first else 3); first = False
     hits.clear(); safety.start_command(cmd); t = time.time()
+    if os.environ.pop("DEBUG", None):
+        w, own = q._windows()
+        for k in range(8):
+            n = q._names(w); print(f"{time.time()-t:.1f}", len(n), [i for i in n if i[2] in ("Document", "Edit")]); time.sleep(.2)
+        print("words", [" ".join(a for a, _ in l) for l in q._words(own)])
+        t = time.time()
+        from PIL import Image; import base64, io
+        g = screen.grab(); g.thumbnail((640, 480)); b = io.BytesIO(); g.save(b, "JPEG", quality=40); print("IMG" + base64.b64encode(b.getvalue()).decode())
     r = a.answer(a.understand(cmd)); took = time.time() - t; time.sleep(.5)
     shown = "NOT_HERE" if r is a.NOT_HERE else r
     ok = hits == expect and shown == says; bad += not ok

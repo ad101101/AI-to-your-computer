@@ -11,4 +11,4 @@ jobs:
         with: {python-version: "3.13"}
       - run: pip install pyautogui pynput pillow psutil anthropic numpy
       - run: python .github/workflows/try_answer.py
-        env: {PYTHONPATH: ., PYTHONUTF8: "1"}
+        env: {PYTHONPATH: ., PYTHONUTF8: "1", DEBUG: "1"}
