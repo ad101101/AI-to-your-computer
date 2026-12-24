@@ -1,0 +1,43 @@
+name: Temporary Word test
+on:
+  push:
+    branches: [claude/project-thread-p3t25c]
+permissions:
+  contents: read
+jobs:
+  word:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Word (Microsoft's evaluation period, no key)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://officecdn.microsoft.com/pr/wsus/setup.exe -OutFile setup.exe
+          @'
+          <Configuration>
+            <Add OfficeClientEdition="64" Channel="PerpetualVL2024">
+              <Product ID="ProPlus2024Volume"><Language ID="en-us" />
+                <ExcludeApp ID="Access" /><ExcludeApp ID="Excel" /><ExcludeApp ID="Lync" /><ExcludeApp ID="OneDrive" />
+                <ExcludeApp ID="OneNote" /><ExcludeApp ID="Outlook" /><ExcludeApp ID="PowerPoint" /><ExcludeApp ID="Publisher" />
+              </Product>
+            </Add>
+            <Display Level="None" AcceptEULA="TRUE" />
+          </Configuration>
+          '@ | Set-Content c.xml
+          foreach ($k in 'Common\General','FirstRun','Registration','Common\Licensing') { New-Item "HKCU:\Software\Microsoft\Office\16.0\$k" -Force | Out-Null }
+          Set-ItemProperty HKCU:\Software\Microsoft\Office\16.0\Common\General ShownFirstRunOptin 1 -Type DWord
+          Set-ItemProperty HKCU:\Software\Microsoft\Office\16.0\FirstRun BootedRTM 1 -Type DWord
+          Set-ItemProperty HKCU:\Software\Microsoft\Office\16.0\FirstRun disablemovie 1 -Type DWord
+          Set-ItemProperty HKCU:\Software\Microsoft\Office\16.0\Registration AcceptAllEulas 1 -Type DWord
+          Start-Process .\setup.exe -ArgumentList '/configure','c.xml' -Wait
+          Test-Path "C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE"
+      - shell: pwsh
+        timeout-minutes: 8
+        env: {PYTHONIOENCODING: utf-8}
+        run: |
+          pip install -q pywin32 pillow
+          python word_test_temp.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: shots, path: "[fso]*.png", if-no-files-found: ignore}

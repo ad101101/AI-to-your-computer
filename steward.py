@@ -123,7 +123,7 @@ ASKING = re.compile(
     r"|^(?:open|launch|close|play|pause|search|find|look|show|tell|explain|give|make|create|write|read|"
     r"list|type|press|click|take|set|turn|mute|unmute|increase|decrease|delete|remove|move|copy|rename|"
     r"go (?:to|in|into|on|onto)|name (?:this|that)|google|visit|start|check|scan|calculate|translate|describe|define|summarize|remind|help|call me|"
-    r"fill|compose|draft|reply|send|email|put|enter|highlight|underline|edit|fix|correct|rewrite)\b")
+    r"fill|compose|draft|reply|send|email|put|enter|highlight|underline|edit|fix|correct|rewrite|erase|clear|wipe)\b")
 # "say hello in xqc's chat", "message the Twitch chat that I'm late".
 IN_CHAT = re.compile(r"^(?:say|tell|message|write|chat)\b.*\b(?:twitch|chat)\b")
 ON_A_SITE = re.compile(r"^(?:in|on|inside) (?:the |this |that |my )?(?:google|chrome|youtube|maps|amazon|spotify|reddit|netflix|twitch|"
