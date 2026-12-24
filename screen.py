@@ -179,7 +179,7 @@ def _hold_on(before):
         if panel.get("typing") or (far and panel.get("over") and now - moved < 3):
             held = True
         elif not far or held or now - started > 5 or (now - started > 1.2 and now - moved > 0.5):
-            if not held and panel.get("over"):
+            if far and panel.get("over"):
                 held = True  # the mouse is just resting on the panel
             break
         time.sleep(0.1)
@@ -520,7 +520,7 @@ def _point(move, scale, screen, x="x", y="y"):
 def _type(gui, text):
     """Type text. A new line is Shift+Enter, because Enter on its own sends the message in most chats.
     Stops, and returns False, when you start typing in Steward's panel: the rest would end up there."""
-    at_once = 1 if os.name == "nt" and window_link.active else 40
+    at_once = 40 if not window_link.active else 1 if os.name == "nt" else 8
     for i, line in enumerate(text.replace("\r\n", "\n").replace("\r", "\n").split("\n")):
         if i:
             if _panel_has_keyboard():

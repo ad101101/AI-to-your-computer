@@ -21,7 +21,7 @@ class T(C):
         if self.job=="B" and n==0: self.after(1500,self.on_show); bg(self.by_key)
         if self.job=="C" and n==1: bg(self.take_over)
     def by_mouse(self,spot):
-        time.sleep(4); pg.moveTo(*spot,duration=.6); pg.click(); time.sleep(.4)
+        time.sleep(3); pg.moveTo(*spot,duration=.6); pg.click(); time.sleep(.4)
         for c in "use the blue one":
             pg.press(c); time.sleep(.12)
         self.after(0,lambda:self.shot("typing")); time.sleep(.5); pg.press("enter"); print("USER sent",flush=True)
