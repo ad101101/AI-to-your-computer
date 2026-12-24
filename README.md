@@ -51,6 +51,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `sites.py` | Searches inside Google Maps, YouTube, Amazon and other sites. |
 | `quick_click.py` + `screen_reader.ps1` | Clicks a button by its name in about a second, without the AI (Windows). |
 | `quick_answer.py` | Answers the question on a page: types the answer in the box and submits it (Windows). |
+| `roblox.py` | Plays the Roblox game that's open: looks, presses keys, clicks, and stays away from Robux (Windows). |
 | `browser_window.py` | Finds the browser window you're using, so pages open there. |
 | `webpages.py` + `chrome-helper/` | Reads and fills in web pages in Chrome. The folder is the small Chrome extension that does it. |
 | `safety.py` | Panic stop and yes/no confirmations. |
@@ -277,6 +278,21 @@ him in a terminal, he puts the terminal away instead.)
   improve its products. Close anything private first.
 - He sees the main screen only, and he's too slow for fast games. On a Mac, allow Steward (or the Terminal) under Privacy & Security >
   Screen Recording and Accessibility.
+
+## Playing Roblox (Windows)
+
+1. Open the game you want in the Roblox app, on your main screen, and wait until you're in it.
+2. Say or type "play this Roblox game". Add what you want done or how long if you like: "play this and serve the customers
+   for 5 minutes". Without a time he plays for 10 minutes (`ROBLOX_MINUTES` in `config.py`).
+3. To stop him, say "stop", press Ctrl+Shift+X or move the mouse. "Keep playing" makes him go on.
+
+- **Slow games only.** He looks at a picture, thinks, then does a few moves. With only a free Groq key that's two or three looks a
+  minute. Tycoons, restaurants and simulators suit him. Fighting, racing and obstacle courses don't.
+- **He never buys anything with Robux**, watches adverts, trades, or chats, even if you ask. Before each click, Windows reads the
+  words around that spot. Game lettering can be hard to read, so if Roblox's own "buy" window opens he only presses its X or Cancel.
+- **Your account:** Roblox bans exploits and disruptive bots. He uses neither, only normal key presses and clicks, but each game's
+  makers can set their own rules, and some ban automatic play. Check the game's page first, and stay nearby.
+- **Privacy:** pictures of the Roblox window, with other players' names and chat, go to the AI that looks at the screen.
 
 ## Working in Word (Windows)
 
