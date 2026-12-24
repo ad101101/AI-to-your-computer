@@ -290,7 +290,7 @@ SITES = {"youtube": "https://www.youtube.com", "google": "https://www.google.com
          "twitch": "https://www.twitch.tv", "google maps": "https://maps.google.com",
          "maps": "https://maps.google.com", "chatgpt": "https://chatgpt.com", "canvas": "https://canvas.instructure.com",
          "claude": "https://claude.ai", "outlook": "https://outlook.live.com",
-         "tiktok": "https://www.tiktok.com", "discord": "https://discord.com/app"}
+         "tiktok": "https://www.tiktok.com", "krillion": "https://krillion.io", "discord": "https://discord.com/app"}
 
 
 # These names mean the website, even if an app's name looks similar ("Google" vs "Google Chrome").
@@ -446,6 +446,11 @@ def quick_reading(cmd: str):
     return None if is_error or not reader.waiting else result
 
 
+# The game Krillion isn't a word he knows, so it's heard as "Karelian" or "Carillion".
+KRILLION = re.compile(r"\b((?:open|play|playing|launch|start|visit|finish|go to|answer(?: \w+)?) (?:up )?(?:the |this )?)"
+                      r"(?:karelian|korelian|carelian|corellian|krillian|crillion|krilion|carillion|carillon|kerillion|krill ?ion|krill ?lion|corillion)\b", re.I)
+
+
 def quick_question(cmd: str):
     """ "Answer this": type the answer in the page. Returns the reply, or None if the brain should deal with it."""
     how = quick_answer.understand(cmd)
@@ -454,6 +459,8 @@ def quick_question(cmd: str):
     reply = quick_answer.answer(how)
     if reply is quick_answer.NOT_HERE or (reply is None and safety.PANIC.is_set()):
         return None
+    if reply is None and re.search(r"\b(?:play|playing|game|going)\b", cmd, re.I):
+        return None  # another kind of game
     return reply or quick_answer.slowly(how)
 
 
@@ -656,7 +663,7 @@ def main():
             NAME_ONLY_FILE.write_text("Steward only answers when he hears his name. Delete this file to undo.\n")
             mouth.say("Very good, sir. I'll wait until I hear my name.")
             return True
-        cmd = picture_hint(cmd)
+        cmd = picture_hint(KRILLION.sub(r"\1Krillion", cmd))
         return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or quick_ding(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_question(cmd) or quick_button(cmd)
                       or quick_open(cmd))
 

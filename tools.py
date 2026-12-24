@@ -917,8 +917,9 @@ TOOLS = [
           "result should look. It asks the user by itself before sending, buying or deleting.",
           {"task": S}, ["task"]),
     _tool("answer_on_page", "Work out the answer to the question, prompt or quiz on the page in front, type it in the page's box "
-          "and submit it. Always use this when they want something on the screen answered or solved, never look_at_screen.",
-          {"how": {"type": "string", "enum": ["one", "all"], "description": "all = keep going with every question"}}, ["how"]),
+          "and submit it. It also presses the button to the next question, such as DESCEND. Always use this, never look_at_screen "
+          "or use_screen, when they want something on the screen answered or solved, or a question game such as Krillion played.",
+          {"how": {"type": "string", "enum": ["one", "all"], "description": "all = every question, to the end of the game or quiz"}}, ["how"]),
     _tool("look_at_screen", "See what's on the user's screen right now and answer a question about it, without touching "
           "anything, e.g. 'what does this error mean?' or 'what am I looking at?'.",
           {"question": S}, ["question"]),
