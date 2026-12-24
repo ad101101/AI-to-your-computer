@@ -763,6 +763,9 @@ def make_window_class():
 
             under = tk.Frame(talk, bg=BG)
             under.pack(side="bottom", fill="x", padx=s(14), pady=(s(6), s(14)))
+            if config.OPEN_HOTKEY:
+                keys = config.OPEN_HOTKEY.replace("<", "").replace(">", "").title()  # "Ctrl+Shift+G"
+                self.label(under, f"Press {keys} in any program to open me", 13, SOFT).pack(side="bottom", pady=(s(10), 0))
             buttons = tk.Frame(under, bg=BG)
             buttons.pack(side="bottom", fill="x", pady=(s(10), 0))
             self.mic_button = Pill(buttons, self, "Mic on", self.switch_mic, small=True)
