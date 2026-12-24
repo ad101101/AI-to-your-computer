@@ -132,7 +132,7 @@ DO_THIS = re.compile(
     r"^(?:answer|solve|complete|finish|do|work (?:out|on|through)|figure out|guess|choose|pick|select|submit|respond|reply|"
     r"add|subtract|multiply|divide|count|compare|convert|measure|sort|organi[sz]e|arrange|"
     r"scroll|swipe|zoom|refresh|reload|switch|swap|minimi[sz]e|maximi[sz]e|resize|drag|drop|tap|hit|hold|"
-    r"download|upload|install|uninstall|update|save|print|paste|cut|undo|redo|replace|insert|clear|empty|erase|"
+    r"download|upload|install|uninstall|update|save|print|paste|cut|undo|redo|replace|insert|clear|empty|erase|wipe|"
     r"run|restart|reboot|shut|lock|unlock|log|sign|connect|disconnect|enable|disable|activate|"
     r"skip|resume|continue|carry on|keep|repeat|rewind|fast forward|record|watch|listen to|raise|lower|"
     r"say|spell|pronounce|teach|quiz|test|recommend|suggest|advise|brainstorm|plan|design|draw|generate|build|code|"
