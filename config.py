@@ -39,6 +39,10 @@ EFFORT = "low"
 # so each request stays small and cheap.
 MAX_HISTORY_MESSAGES = 40
 
+# Save what you and Steward say to each other (in chat_history.jsonl, only on your computer), so you can
+# look back at it and ask him about it later. False = save nothing new.
+SAVE_CHATS = True
+
 # What Steward calls you until you tell him. On the first start he asks your name and saves it
 # in my_name.txt; say "Steward, call me ..." to change it (or delete my_name.txt to be asked again).
 YOUR_TITLE = "Master Wayne"

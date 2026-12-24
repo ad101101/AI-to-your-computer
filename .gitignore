@@ -12,4 +12,6 @@ shortcut_made.txt
 name_only.txt
 suggestions.json
 turn_sound.txt
+chat_history.jsonl
+chat_history.new
 chrome_helper_ok.txt
