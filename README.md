@@ -50,6 +50,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `suggestions.py` + `at_computer.py` | Break reminders, and warnings when the CPU or GPU is too hot. The second file checks if you're at the computer. |
 | `sites.py` | Searches inside Google Maps, YouTube, Amazon and other sites. |
 | `quick_click.py` + `screen_reader.ps1` | Clicks a button by its name in about a second, without the AI (Windows). |
+| `quick_answer.py` | Answers the question on a page: types the answer in the box and submits it (Windows). |
 | `browser_window.py` | Finds the browser window you're using, so pages open there. |
 | `webpages.py` + `chrome-helper/` | Reads and fills in web pages in Chrome. The folder is the small Chrome extension that does it. |
 | `safety.py` | Panic stop and yes/no confirmations. |
@@ -244,6 +245,9 @@ him in a terminal, he puts the terminal away instead.)
 
 - **Quickest on Windows:** name the button, like "click Begin Descent". Windows finds it by its name, so no AI is needed and
   nothing is sent anywhere.
+- **Answer a question on a page:** say "answer this", or "answer all of these" to keep going. He reads the page, types an answer in
+  its box and submits it. The page's words go to the AI as text, which is quicker than a picture. He doesn't do this in chats, emails
+  or sign-in pages, and AI answers can be wrong.
 - **Change his mind:** say "no, the other one" or "Steward, use the blue one".
 - **Stop him:** say "stop", press Ctrl+Shift+X, or just grab the mouse.
 - He asks before anything that sends, posts, buys or deletes. He doesn't type passwords, codes or card numbers.

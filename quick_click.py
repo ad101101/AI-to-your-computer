@@ -386,11 +386,16 @@ def _click(kind, name, started):
 def slowly(kind, name):
     """The AI looks at the screen and clicks. Straight away, without first asking another AI what to do.
     Returns what to say, or None if no AI can see the screen."""
+    return by_looking(f'{kind.replace("_", " ").capitalize()} "{name}". Only that.')
+
+
+def by_looking(task):
+    """Do this with use_screen. Returns what to say, or None if no AI can see the screen."""
     import screen
     import tools
     if not screen._helpers():
         return None
-    result, is_error = tools.run_tool("use_screen", {"task": f'{kind.replace("_", " ").capitalize()} "{name}". Only that.'})
+    result, is_error = tools.run_tool("use_screen", {"task": task})
     if is_error:
         return ("I couldn't get a look at the screen just now, sir. The free AI limit is probably used up, "
                 "so please try again in a minute.")
@@ -421,6 +426,8 @@ def as_text(most=90):
     for text, place, kind in found:
         x, y = _middle(place)
         text = re.sub(r"\s+", " ", text).strip()[:70]
+        if kind == "Edit" and not text:
+            text = "(box without a name)"
         if not _letters(text) or not (0 <= x < width and 0 <= y < height) or _inside(x, y, own):
             continue
         if any(_letters(text) == t and _inside(x, y, [p]) for t, p in seen):
