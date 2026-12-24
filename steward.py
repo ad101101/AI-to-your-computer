@@ -116,7 +116,7 @@ def listen_for(ears, seconds: float) -> str:
 # Steward can answer without hearing his name, but then the TV and other people reach him
 # too. So without the name he only reacts to things that sound like a question or a request.
 NAME_ONLY_FILE = Path(__file__).resolve().parent / "name_only.txt"  # there = the name is needed
-LEAD_INS = re.compile(r"^(?:(?:and|so|ok|okay|hey|hi|hello|now|well|um|uh|please|also|then|but)\b\s*)+")
+LEAD_INS = re.compile(r"^(?:(?:and|so|ok|okay|hey|hi|hello|now|well|um|uh|please|also|then|but|alright|all right|just|quickly|go ahead and)\b\s*)+")
 ASKING = re.compile(
     r"^(?:what|when|where|which|who|whose|why|how|is|are|am|was|were|do|does|did|can|could|"
     r"will|would|should|has|have)(?:'s|s|'re|'d|'ll|n't)?\b"
@@ -124,6 +124,23 @@ ASKING = re.compile(
     r"list|type|press|click|take|set|turn|mute|unmute|increase|decrease|delete|remove|move|copy|rename|"
     r"go (?:to|in|into|on|onto)|name (?:this|that)|google|visit|start|check|scan|calculate|translate|describe|define|summarize|remind|help|call me|"
     r"fill|compose|draft|reply|send|email|put|enter|highlight|underline|edit|fix|correct|rewrite)\b")
+# More ways a request can start: "answer all of these problems". Many of these words can also
+# start ordinary talk ("answer is no", "work was hard"), so what follows is checked too.
+# Words from adverts ("buy", "order", "call now", "subscribe") are left out on purpose: say his name for those.
+DO_THIS = re.compile(
+    r"^(?:answer|solve|complete|finish|do|work (?:out|on|through)|figure out|guess|choose|pick|select|submit|respond|reply|"
+    r"add|subtract|multiply|divide|count|compare|convert|measure|sort|organi[sz]e|arrange|"
+    r"scroll|swipe|zoom|refresh|reload|switch|swap|minimi[sz]e|maximi[sz]e|resize|drag|drop|tap|hit|hold|"
+    r"download|upload|install|uninstall|update|save|print|paste|cut|undo|redo|replace|insert|clear|empty|erase|"
+    r"run|restart|reboot|shut|lock|unlock|log|sign|connect|disconnect|enable|disable|activate|"
+    r"skip|resume|continue|carry on|keep|repeat|rewind|fast forward|record|watch|listen to|raise|lower|"
+    r"say|spell|pronounce|teach|quiz|test|recommend|suggest|advise|brainstorm|plan|design|draw|generate|build|code|"
+    r"get|grab|fetch|bring|pull|use|try|change|adjust|format|shorten|expand|simplify|paraphrase|proofread|"
+    r"schedule|cancel|note|"
+    r"identify|analy[sz]e|review|research|browse|see (?:if|what|whether)|watch out for|"
+    r"go (?:back|forward|up|down|through|ahead|over)|leave|exit|quit|name|"
+    r"match|label|circle|mark|tick|untick|check off)\b"
+    r"(?! (?:is|was|are|were|isn't|wasn't|aren't|has|had|of the day|i|he|she|they|we|you)\b)")
 # "say hello in xqc's chat", "message the Twitch chat that I'm late".
 IN_CHAT = re.compile(r"^(?:say|tell|message|write|chat)\b.*\b(?:twitch|chat)\b")
 ON_A_SITE = re.compile(r"^(?:in|on|inside) (?:the |this |that |my )?(?:google|chrome|youtube|maps|amazon|spotify|reddit|netflix|twitch|"
@@ -158,7 +175,7 @@ def sounds_meant_for_me(heard: str) -> bool:
         return True  # "on this browser behind you"
     if words >= 4 and (ON_A_SITE.match(text) or IN_CHAT.match(text)):
         return True  # "on this Google Maps, go to the search box"
-    return (words >= 2 and bool(ASKING.match(text))) or (words >= 3 and heard.rstrip().endswith("?"))
+    return (words >= 2 and bool(ASKING.match(text) or DO_THIS.match(text))) or (words >= 3 and heard.rstrip().endswith("?"))
 
 
 # After Steward asks you something, how long a short answer ("Yes.") still counts as the reply.
