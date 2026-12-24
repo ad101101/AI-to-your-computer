@@ -53,6 +53,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `browser_window.py` | Finds the browser window you're using, so pages open there. |
 | `webpages.py` + `chrome-helper/` | Reads and fills in web pages in Chrome. The folder is the small Chrome extension that does it. |
 | `safety.py` | Panic stop and yes/no confirmations. |
+| `turn_sound.py` | Switches the ding for "your turn" on and off. |
 | `config.py` | Settings you can change: model, your title, sensitivity, hotkeys. |
 | `his_name.py` + `my_name.py` | What you call Steward, and what he calls you. Asked once, on the first start. |
 | `make_shortcut.py` | Puts a Steward shortcut (with `steward.ico`) on your Desktop. Runs once on the first start. |
@@ -109,13 +110,15 @@ Just ask: "What's 3 plus 3?" or "Open Spotify". You don't have to say "Steward" 
 
 If he hears something but isn't sure it was for him, he tells you out loud, at most once every 30 seconds. To have him only write it in the window, set `SAY_WHEN_SKIPPED = False` in `config.py`.
 
+**The ding:** when Steward has finished talking and is listening again, he plays a short ding, so you know it's your turn. Don't want it? Press **Ding on** in his window so it says **Ding off**, or say "turn off the ding". "Turn on the ding" brings it back. He remembers your choice.
+
 **TV or other people setting him off?** Say "Steward, only answer to your name". To go back, say "Steward, answer without your name". He remembers your choice.
 
 Say "goodbye Steward" to quit.
 
 **Rather type?** Type in the box at the bottom of the window and press Enter (no need to say "Steward"). Typing while he talks makes him stop talking and answer that next.
 
-**The buttons:** **Mic on / Mic off** switches the microphone. **Stop** (or Esc) stops whatever he's doing. **Yes** and **No** appear when he asks before something risky; you can also just say it. **Brain** changes the AI or its key. **Details** shows everything he does behind the scenes, for when something goes wrong. Closing the window switches Steward off.
+**The buttons:** **Mic on / Mic off** switches the microphone. **Ding on / Ding off** switches the sound that tells you it's your turn. **Stop** (or Esc) stops whatever he's doing. **Yes** and **No** appear when he asks before something risky; you can also just say it. **Brain** changes the AI or its key. **Details** shows everything he does behind the scenes, for when something goes wrong. Closing the window switches Steward off.
 
 **Prefer the terminal?** Start him with `python steward.py`, or put `--text` after the name of the start file to type without a window.
 

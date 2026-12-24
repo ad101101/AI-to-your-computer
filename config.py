@@ -106,6 +106,10 @@ EDGE_PITCH = "+0Hz"  # pitch: "-4Hz" deeper, "+4Hz" higher
 
 SPEAKING_RATE = 175  # system voice speed, words per minute
 
+# A short ding when Steward has finished talking and it's your turn. You can also switch it with the
+# "Ding on" button in his window or by saying "turn off the ding". That choice wins over what's here.
+TURN_SOUND = True
+
 # --- Suggestions --------------------------------------------------------------
 # Things Steward tells you without being asked. You can also change these by voice, like "remind me
 # to take a break every 2 hours" or "turn off heat warnings". What you say wins over what's here.
