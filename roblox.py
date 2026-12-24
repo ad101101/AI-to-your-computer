@@ -26,7 +26,7 @@ import window_link
 
 LONGEST_HOLD = 6       # seconds a key is held in one move
 LONGEST_GAME = 30      # minutes, whatever is asked for
-MOST_BLOCKED = 3       # clicks in a row that weren't allowed, before he gives up
+MOST_BLOCKED = 6       # clicks in a row that weren't allowed, before he gives up. Those in Roblox's own shop window count double
 MOST_PROBLEMS = 3      # looks in a row that no AI could answer
 
 # Keys he may use. Not Enter or / (they send chat messages), and not Escape (its menu can leave the game).
@@ -535,7 +535,7 @@ def _play(window, goal, helpers, ends, opening):
                 did, result = _do(player, move, scale, ends)
                 print(f"  [roblox {look}] {did}" + ("" if result == "ok" else f": {result}"))
                 if result in ("selling", "money"):
-                    blocked += 1
+                    blocked += 2 if result == "selling" else 1
                     if blocked >= MOST_BLOCKED:
                         raise _Over("The game keeps offering things for Robux or adverts, sir, and I won't press those. "
                                     "Please close that, then say keep playing.")
