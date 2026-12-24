@@ -58,11 +58,16 @@ class Page:
         self.window, own = quick_click._windows()
         self.title = _title(self.window)
         browser = bool(_BROWSER.search(self.title))
-        for _ in range(8):
+        for attempt in range(10):
             found = quick_click._names(self.window)
-            pages = [i for i in found if i[2] == "Document"]
-            if pages or not browser or safety.PANIC.is_set():
+            whole = max((i[1][2] * i[1][3] for i in found), default=0)
+            # Adverts are little pages of their own, and can be there before the real one.
+            pages = [i for i in found if i[2] == "Document" and i[1][2] * i[1][3] > whole / 4]
+            if not browser or safety.PANIC.is_set():
                 break
+            if pages and (attempt == 0 or settled):
+                break
+            settled = bool(pages)  # it has only just come up: read it once more, in case it wasn't complete
             time.sleep(0.25)  # a browser only starts telling what's on its page once somebody asks
         if pages:  # a browser: leave out its own address bar, tabs and buttons
             page = max(pages, key=lambda i: i[1][2] * i[1][3])[1]
