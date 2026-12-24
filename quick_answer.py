@@ -460,12 +460,13 @@ def _work(everything):
         print(f"  [answer] Answered {text[:60]!r} in {time.time() - started:.1f}s.")
         tried.append(text)
         if same and done:
-            done[-1] = text
+            done[-1] = (text, True)
         else:
-            done.append(text)
+            done.append((text, True))
         refused = _outcome(hands, page) if box else None
         if refused:
             print(f"  [answer] Not taken: {refused[:80]!r}")
+            done[-1] = (text, False)
         elif not everything:
             return _report(done)
         if not box:
@@ -510,8 +511,11 @@ def _report(done, otherwise="I couldn't find a question to answer, sir.", over=F
     if not done:
         return otherwise
     if len(done) == 1:
-        return f"I answered {done[0]}, sir."
-    return f"I answered {len(done)} questions, sir." + (" That was the last one." if over else "")
+        text, taken = done[0]
+        return f"I answered {text}, sir." if taken else f"I tried {text}, sir, but the page didn't accept it."
+    good = sum(taken for _, taken in done)
+    return ((f"I answered {len(done)} questions, sir." if good == len(done) else f"I got {good} of {len(done)} answers accepted, sir.")
+            + (" That was the last one." if over else ""))
 
 
 def slowly(how="one"):
