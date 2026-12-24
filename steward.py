@@ -27,6 +27,7 @@ import my_name
 import quick_answer
 import quick_click
 import reader
+import roblox
 import safety
 import screen
 import sites
@@ -487,6 +488,14 @@ def quick_question(cmd: str):
     return reply or quick_answer.slowly(how)
 
 
+def quick_game(cmd: str):
+    """ "Play this Roblox game": play the one that's open. Returns the reply, or None if this isn't about that."""
+    goal = roblox.understand(cmd)
+    if goal is None:
+        return None
+    return roblox.play(goal)
+
+
 def quick_button(cmd: str):
     """ "Click Begin Descent": click it straight away. Returns the reply, or None if this isn't that simple."""
     wanted = quick_click.understand(cmd)
@@ -695,7 +704,7 @@ def main():
             mouth.say(show_history() if about_history == "show" else delete_history())
             return True
         cmd = picture_hint(KRILLION.sub(r"\1Krillion", cmd))
-        return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or quick_ding(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_question(cmd) or quick_button(cmd)
+        return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or quick_ding(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_game(cmd) or quick_question(cmd) or quick_button(cmd)
                       or quick_open(cmd))
 
     def show_history() -> str:

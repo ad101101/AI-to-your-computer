@@ -346,9 +346,9 @@ def _post_groq(body):
         raise RuntimeError(f"Groq error {e.code} {e.read().decode(errors='replace')[:200]}")
 
 
-def _ask_groq(jpeg, prompt):
+def _ask_groq(jpeg, prompt, most=500):
     return _post_groq({
-        "model": config.GROQ_VISION_MODEL, "max_completion_tokens": 500,
+        "model": config.GROQ_VISION_MODEL, "max_completion_tokens": most,
         "reasoning_effort": "none",  # Groq's free limit is about 1000 written tokens a minute
         "response_format": {"type": "json_object"},
         "messages": [{"role": "user", "content": [

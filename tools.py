@@ -26,6 +26,7 @@ import cputemp
 import gputemp
 import quick_answer
 import reader
+import roblox
 import safety
 import screen
 import sites
@@ -921,6 +922,9 @@ TOOLS = [
           "and submit it. It also presses the button to the next question, such as DESCEND. Always use this, never look_at_screen "
           "or use_screen, when they want something on the screen answered or solved, or a question game such as Krillion played.",
           {"how": {"type": "string", "enum": ["one", "all"], "description": "all = every question, to the end of the game or quiz"}}, ["how"]),
+    _tool("play_roblox", "Play the Roblox game that's already open on the user's screen, with the mouse and keyboard. 'This', 'it' and "
+          "'behind you' mean that game: never ask for its name, and don't use open_app or use_screen for playing.",
+          {"goal": {"type": "string", "description": "What they want done in the game and for how long, in their words"}}),
     _tool("look_at_screen", "See what's on the user's screen right now and answer a question about it, without touching "
           "anything, e.g. 'what does this error mean?' or 'what am I looking at?'.",
           {"question": S}, ["question"]),
@@ -952,6 +956,7 @@ HANDLERS = {
     "work_in_word": word_app.work_in_word,
     "use_screen": screen.use_screen, "look_at_screen": screen.look_at_screen,
     "answer_on_page": quick_answer.answer_on_page,
+    "play_roblox": roblox.play_roblox,
     "past_chats": chat_history.past_chats,
     "look_at_picture": look_at_picture, "ask_user_to_confirm": ask_user_to_confirm,
 }

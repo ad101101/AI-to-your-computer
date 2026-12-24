@@ -65,6 +65,7 @@ class _Reader:
         self.process, self.answers = None, None
         self.lock = threading.Lock()
         self.failures = 0
+        self.trouble = False  # the last question got no proper answer
 
     def _open(self):
         shell = Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32/WindowsPowerShell/v1.0/powershell.exe"
@@ -90,6 +91,7 @@ class _Reader:
 
     def ask(self, seconds=6, **question):
         """The items found, or [] if that didn't work."""
+        self.trouble = True
         if os.name != "nt" or self.failures >= 3:
             return []
         with self.lock:
@@ -102,7 +104,7 @@ class _Reader:
                     answer = self._next(seconds)
                     if answer.get("error"):
                         print(f"  [click] {question['op']}: {str(answer['error'])[:150]}")
-                    self.failures = 0
+                    self.failures, self.trouble = 0, bool(answer.get("error"))
                     return answer.get("items") or []
             except Exception as e:
                 self.failures += 1

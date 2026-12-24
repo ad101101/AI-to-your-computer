@@ -95,6 +95,8 @@ CLAUDE_SCREEN_MODEL = "claude-haiku-5-5"  # only used if Claude is the one looki
 SCREEN_MAX_LOOKS = 25
 # How long he waits after acting before looking again. Raise it on a slow computer.
 SCREEN_SETTLE_SECONDS = 0.7
+# How many minutes he plays a Roblox game when you don't say how long. Every look uses one free request.
+ROBLOX_MINUTES = 10
 
 # --- Voice (text-to-speech) --------------------------------------------------
 # "edge"   = Microsoft's natural online voices via edge-tts (free, no key, needs internet)
