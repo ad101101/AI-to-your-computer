@@ -494,6 +494,10 @@ def _needs_yes(move):
     """The question to ask before this move, or None if it's harmless."""
     kind = move.get("do")
     target = re.sub(r"\s+", " ", str(move.get("target") or "")).strip()[:80]
+    import quick_answer
+    if (kind == "click" and target or kind == "keys" and _keys(move) == ["enter"]) \
+            and quick_answer.just_play(target if kind == "click" else None):
+        return None  # handing in an answer in a game you asked him to play
     risky = move.get("risky") is True or str(move.get("risky")).lower() == "true"
     if kind in ("click", "double_click", "right_click", "drag"):
         if risky or (kind != "right_click" and _RISKY_BUTTON.search(target)):
@@ -695,6 +699,10 @@ def _spoken(seconds):
 
 def use_screen(task: str):
     """Do a job on the screen, looking and acting until it's done."""
+    import quick_answer
+    played = quick_answer.take_over(task)
+    if played:
+        return f"Done. {played}"
     helpers = _helpers()
     if not helpers:
         return ("No AI key that can see the screen is set up. A free Gemini key works best: "

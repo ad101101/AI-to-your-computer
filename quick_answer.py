@@ -36,19 +36,20 @@ _ALL = re.compile(rf"{_LEAD}(?:answer|solve) (?:(?:all|every one|each one)(?: of
 
 # "Click descend and answer the questions": pressing the button on the way to the next question is part of the job.
 _PRESS_FIRST = re.compile(rf"{_LEAD}(?:click|press|hit|tap|push|select|start|begin)(?: on)? (?P<name>[\w' ]{{1,30}}?) and (?:then )?(?P<rest>.+)$", re.I)
-_GAME = r"(?:this |the |my |that )?(?:krillion|game|quiz|trivia|dive|daily dive)"
+_GAME = r"(?:this |the |my |that )?(?:krillion|(?:word |trivia |question |quiz )?game|quiz|trivia|dive|daily dive|lexicon|notebook)"
 _PLAY = re.compile(rf"{_LEAD}(?:play|keep playing|keep on playing|continue playing|carry on playing|finish|continue|complete|beat) {_GAME}(?: game)?"
                    rf"(?: (?:until|till) .+| to the end)?{_TAIL}", re.I)
 _GO_ON = re.compile(rf"{_LEAD}(?:keep (?:on )?(?:going|playing|answering)|continue|carry on|go on|don't stop|do the rest|(?:do )?the next (?:one|question|prompt)|"
                     rf"next (?:one|question|prompt)|finish(?: it)?)(?: (?:it|this|that|them|playing|answering|the rest|the questions))?"
                     rf"(?: (?:until|till) .+| to the end)?{_TAIL}", re.I)
+_gave_up = 0.0   # when he last had to leave it to the slow way
 _last_job = 0.0  # when he last answered something: "keep going" means that
 
 
 def understand(cmd: str):
     """ "one" for "answer this", "all" for "answer all of these questions" or "keep playing", else None."""
     text = re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", cmd.replace("\u2019", "'"))).strip()
-    if re.search(r"\b(?:e ?mails?|messages?|texts?|calls?|phone|word|document|my questions?)\b", text, re.I):
+    if re.search(r"\b(?:e ?mails?|messages?|texts?|calls?|phone|(?:in|microsoft|ms) word|word (?:file|doc)|document|my questions?)\b", text, re.I):
         return None
     lately = time.time() - _last_job < 900
     first = _PRESS_FIRST.match(text)
@@ -57,7 +58,52 @@ def understand(cmd: str):
         lately = lately or bool(_DESCEND.match(first["name"]))
     if _ALL.match(text) or _PLAY.match(text) or (lately and _GO_ON.match(text)):
         return "all"
-    return "one" if _ONE.match(text) else None
+    return "one" if _ONE.match(text) else "all" if _LOOSE.match(text) and on_krillion() else None
+
+
+# With Krillion in front, anything about playing or answering means that game: "just let it play", "do the word game".
+_LOOSE = re.compile(r"^(?!(?:what|when|where|which|who|why|how|is|are|do you|does|did|has|have)\b)(?!.*\b(?:open|search|music|song|video|youtube|"
+                    r"spotify|roblox|timer|alarm|volume|send|don't|not|stop|only|one)\b)(?=.*\b(?:play\w*|answer\w*|game|solve|guess)\b)(?:[\w']+ ?){1,12}$", re.I)
+
+
+def _front_title():
+    try:
+        return _title(quick_click._windows()[0]) if os.name == "nt" else ""
+    except Exception as e:
+        print(f"  [answer] Couldn't see which window is in front: {e}")
+        return ""
+
+
+def on_krillion():
+    """Is the game Krillion in the window in front?"""
+    return "krillion" in _front_title().lower()
+
+
+_HAND_IN = re.compile(r"^\W*(?:(?:submit|enter|check|guess|go|write|dive|answer|next|continue|start|begin|play|descend)"
+                      r"(?: (?:my |your |the )?(?:answer|guess|word|button|game|question|prompt|entry))?"
+                      r"|(?:send|confirm) (?:my |your |the )?(?:answer|guess|word))\W*$", re.I)
+
+
+def just_play(target=None):
+    """You asked him to play or answer, and that's what is in front: typing and handing in answers needs no yes then.
+    target: the button he wants to press, or None for Enter. Buying, sending, deleting and signing up always ask."""
+    title = _front_title()
+    if not title or (target is not None and not _HAND_IN.match(target)):
+        return False
+    if "krillion" in title.lower():
+        return True
+    if _PEOPLE.search(title) or re.search(r" - Word\b", title):
+        return False
+    return understand(safety.current_command) is not None
+
+
+def take_over(task):
+    """The slow way of working the screen was chosen, but this is a question game: play it the fast way.
+    Returns what happened, or None if that isn't possible."""
+    if time.time() - _gave_up < 60 or not re.search(r"\b(?:play\w*|answer\w*|game|prompt|question)\b", task, re.I) or not on_krillion():
+        return None
+    reply = answer("all")
+    return reply if isinstance(reply, str) else None
 
 
 # ---------------------------------------------------------------- reading the page ---
@@ -65,7 +111,7 @@ def understand(cmd: str):
 _BOXES = ("Edit", "ComboBox")
 # Buttons that go on to the next question. The first kind is only ever that; "Next" can also skip a question you haven't answered.
 _DESCEND = re.compile(r"^\W*(?:begin (?:the )?)?(?:descen[dt]|dive deeper)\W*$", re.I)
-_NEXT = re.compile(r"^\W*(?:next|continue|keep going|go on)(?: (?:question|prompt|round|one))?\W*$", re.I)
+_NEXT = re.compile(r"^\W*(?:next|continue|keep going|go on)(?: (?:question|prompt|round|one|entry|page))?\W*$|^\W*turn (?:the )?page\W*$", re.I)
 _COUNTDOWN = re.compile(r"\b(?:starts? in|starting in|get ready)\b", re.I)
 _AGAIN = re.compile(r"\b(?:submit|enter|press \w+|send) again\b|\bto confirm\b", re.I)  # "corrects to ...: submit again to confirm"
 _REFUSED = re.compile(r"\b(?:try again|no echo|not (?:on|in|valid|accepted|recogni[sz]ed|quite|a valid|correct|right)|invalid|incorrect|wrong|"
@@ -83,6 +129,7 @@ class Page:
     def __init__(self, with_picture=False):
         self.window, own = quick_click._windows()
         self.title = _title(self.window)
+        self.game = "krillion" in self.title.lower()
         browser = bool(_BROWSER.search(self.title))
         for attempt in range(10):
             found = quick_click._names(self.window)
@@ -137,6 +184,11 @@ class Page:
             for button in self.buttons:
                 if pattern.match(button[0]):
                     return button
+        if self.game:  # each of Krillion's packs has its own words, but always an arrow: "► OPEN THE NOTEBOOK ►", "WRITE ON →"
+            arrows = [b for b in self.buttons if re.search(r"[\u25ba\u25b6\u25bc\u2192]", b[0])
+                      and not re.search(r"how to|unlock|unlimited|buy|share|again|\$", b[0], re.I)]
+            if len(arrows) == 1:
+                return arrows[0]
         return None
 
     def pick(self, things, number):
@@ -188,6 +240,8 @@ def _think(page, tried, patient):
     """Ask an AI what to do on this page. The quickest one goes first."""
     import screen
     import word_app
+    if page.game:
+        tried = "This is a game, so the state is never \"message\".\n" + tried
     prompt = RULES.format(title=page.title[:120], text=page.text, tried=tried)
 
     def groq(model):
@@ -312,7 +366,7 @@ class Hands:
 
     def allowed(self, name, submit=False):
         """Ask before pressing a button that buys, sends or signs up. Handing in the answer is what you asked for."""
-        if submit and re.match(r"^\W*(?:submit|send|confirm|enter|check|guess|ok|go)(?: (?:my |your |the )?(?:answer|guess))?\W*$", name, re.I):
+        if submit and re.match(r"^\W*(?:submit|send|confirm|ok)\W*$", name, re.I) or _HAND_IN.match(name):
             return True
         question = self.screen._needs_yes({"do": "click", "target": name})
         if not question:
@@ -419,6 +473,8 @@ def _work(everything):
         asked = str(plan.get("question") or "").strip()[:200]
         print(f"  [answer] {plan['state']}: {asked[:80]!r} -> {text[:80]!r} ({time.time() - started:.1f}s)")
         waited = 0
+        if plan["state"] == "message" and page.game and text and page.boxes:
+            plan["state"] = "question"  # a notebook to write in looks like a diary, but it's the game
         if plan["state"] == "message":
             return _report(done) if done else NOT_HERE
         if plan["state"] == "over":
@@ -523,6 +579,8 @@ def _report(done, otherwise="I couldn't find a question to answer, sir.", over=F
 
 def slowly(how="one"):
     """The AI looks at a picture of the screen and does it step by step."""
+    global _gave_up
+    _gave_up = time.time()
     return quick_click.by_looking(
         "Answer the question on the page: work out a correct answer, click the answer box, type it and submit it with Enter or the "
         "page's own submit button. Don't just read the question out."

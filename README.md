@@ -269,7 +269,7 @@ him in a terminal, he puts the terminal away instead.)
   nothing is sent anywhere.
 - **Answer a question on a page:** say "answer this", or "answer all of these" or "keep playing" to go on
   to the end of the game. He reads the page, types an answer in
-  its box and submits it. The page's words go to the AI as text, which is quicker than a picture. He doesn't do this in chats, emails
+  its box and submits it, without asking first. The page's words go to the AI as text, which is quicker than a picture. He doesn't do this in chats, emails
   or sign-in pages, and AI answers can be wrong.
 - **Change his mind:** say "no, the other one" or "Steward, use the blue one".
 - **Stop him:** say "stop", press Ctrl+Shift+X, or just grab the mouse.

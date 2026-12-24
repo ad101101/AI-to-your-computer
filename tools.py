@@ -515,7 +515,7 @@ def press_keys(keys: list):
     if not keys:
         return "No keys were given."
     if any(k in ("enter", "return", "\n", "\r", "\r\n") for k in keys):
-        if not safety.user_said_enter() and not safety.confirm("Pressing Enter might send or submit something. Shall I go ahead?", "enter"):
+        if not safety.user_said_enter() and not (keys == ["enter"] and quick_answer.just_play()) and not safety.confirm("Pressing Enter might send or submit something. Shall I go ahead?", "enter"):
             return "User declined. Did not press the keys."
     gui = _pyautogui()
     if len(keys) == 1:
@@ -791,6 +791,9 @@ def check_for_viruses(path: str = ""):
 
 def ask_user_to_confirm(question: str):
     """Claude calls this before anything that sends, posts, buys, or can't be undone."""
+    if safety.risks(question) <= {"send"} and re.search(r"\b(?:submit|enter|answer|play|game|guess)\b", question, re.I) \
+            and not re.search(r"\b(?:e-?mail|messag\w*|post\w*|account|sign|send)\b", question, re.I) and quick_answer.just_play():
+        return "Yes: the user asked you to play, so don't ask again about answers. Use answer_on_page."
     ok = safety.confirm(question)
     return "User said YES." if ok else "User said NO. Do not do it."
 
