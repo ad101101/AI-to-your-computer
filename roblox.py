@@ -230,7 +230,7 @@ def _key(name, down):
 # --------------------------------------------------------------- what he mustn't press ---
 
 # Words on or next to a button that costs Robux, shows an advert, gives things away or leaves the game.
-_MONEY = re.compile(r"robux|\br\$|\b(?:usd|eur|gbp)\b|[$\u20ac\u00a3] ?\d+[.,]\d\d\b|(?:/|\bper) ?(?:month|mo|week)\b|\bmonthly\b|\bmembership\b|\bsubscri|\bvip\b|"
+_MONEY = re.compile(r"robux|\br\$|\b(?:usd|eur|gbp)\b|[$\u20ac\u00a3] ?\d+[.,]\d\d\b|\bmonth(?:ly)?\b|(?:/|\bper) ?(?:mo|week)\b|\bmembership\b|\bsubscri|\bvip\b|"
                     r"\bpremium\b|\bgame ?pass|\bpurchase|\bwatch (?:an? )?(?:ad|video)|\badverts?\b|\bads?\b|\bgift|\bdonat|\btrad(?:e|ing)\b|"
                     r"\bleave\b|\breport\b|\breset character\b", re.I)
 # Roblox's own window that asks for Robux. Only its X or Cancel may be pressed.
