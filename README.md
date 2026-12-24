@@ -55,6 +55,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `webpages.py` + `chrome-helper/` | Reads and fills in web pages in Chrome. The folder is the small Chrome extension that does it. |
 | `safety.py` | Panic stop and yes/no confirmations. |
 | `turn_sound.py` | Switches the ding for "your turn" on and off. |
+| `chat_history.py` | Saves your chats, and looks things up in them. |
 | `config.py` | Settings you can change: model, your title, sensitivity, hotkeys. |
 | `his_name.py` + `my_name.py` | What you call Steward, and what he calls you. Asked once, on the first start. |
 | `make_shortcut.py` | Puts a Steward shortcut (with `steward.ico`) on your Desktop. Runs once on the first start. |
@@ -119,7 +120,7 @@ Say "goodbye Steward" to quit.
 
 **Rather type?** Type in the box at the bottom of the window and press Enter (no need to say "Steward"). Typing while he talks makes him stop talking and answer that next.
 
-**The buttons:** **Mic on / Mic off** switches the microphone. **Ding on / Ding off** switches the sound that tells you it's your turn. **Stop** (or Esc) stops whatever he's doing. **Yes** and **No** appear when he asks before something risky; you can also just say it. **Brain** changes the AI or its key. **Details** shows everything he does behind the scenes, for when something goes wrong. Closing the window switches Steward off.
+**The buttons:** **Mic on / Mic off** switches the microphone. **Ding on / Ding off** switches the sound that tells you it's your turn. **Stop** (or Esc) stops whatever he's doing. **Yes** and **No** appear when he asks before something risky; you can also just say it. **History** shows your past chats. **Brain** changes the AI or its key. **Details** shows everything he does behind the scenes, for when something goes wrong. Closing the window switches Steward off.
 
 **Prefer the terminal?** Start him with `python steward.py`, or put `--text` after the name of the start file to type without a window.
 
@@ -134,6 +135,20 @@ Enter. What you say right after pressing it is always for him, so it doesn't hav
 - **Why not Shift+G?** Then he'd pop up every time you type a capital G.
 - **Another key combo:** change `OPEN_HOTKEY` in `config.py`, then start Steward again. While he has a key combo, other
   programs can't use the same one.
+
+## Past chats
+
+Steward saves your chats, so they're still there after you close him.
+
+- **Look back:** the end of your last chat is in his window when you open it. Press **History** for all of it, or say
+  "show me my chat history".
+- **Ask about it:** "what did I ask you yesterday?" or "what was that pizza place you told me about?". He only looks in the
+  old chats when you ask, and takes just the few lines that fit, so it uses little of your free limit.
+- **Delete it:** press **History**, then **Delete all**, or say "delete my chat history". He asks first.
+- **Privacy:** the chats are in `chat_history.jsonl` in Steward's app folder, on your computer only. It's an ordinary text file, so
+  anyone who uses your computer account can read it. When you ask about an old chat, the lines he finds go to the AI that does his
+  thinking. API keys you paste by accident are left out. He keeps about the last 4,000 messages.
+- **Don't want it?** Set `SAVE_CHATS = False` in `config.py`.
 
 ## Timers
 
