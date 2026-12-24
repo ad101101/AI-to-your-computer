@@ -212,6 +212,26 @@ def heard_while_working(heard: str):
     return None
 
 
+# "What's the time?" typed during a job can wait. "Can you click the blue one?" can't.
+CAN_WAIT = re.compile(r"(?:what|when|where|which|who|whose|why|how|is|are|am|was|were|do|does|did|has|have)(?:'s|'re)?\b")
+ABOUT_THE_JOB = re.compile(r"(?:can|could|will|would|please|do it|do that|do the)\b")
+
+
+def typed_while_working(text: str):
+    """Like heard_while_working, for something typed in the panel. That's always meant for him, so anything that
+    isn't a question of its own is about the job. None = keep it until the job is done."""
+    if is_passage(text):
+        return None
+    what = heard_while_working(text)
+    if what:
+        return what
+    plain = LEAD_INS.sub("", text.lower().replace("\u2019", "'").strip())
+    if not ABOUT_THE_JOB.match(plain) and (CAN_WAIT.match(plain) or plain.endswith("?")
+                                           or timers.understand(plain) or suggestions.understand(plain)):
+        return None
+    return "tell", text
+
+
 STOP_READING = re.compile(r"(?:(?:okay|ok|please|now|you can|thank you|thanks|that's|thats) )*"
                           r"(?:stop reading|pause|enough|hold on|wait)(?: (?:it|that|there|now|for now|please|reading|thanks|thank you|a (?:second|minute|moment)))*")
 
@@ -262,7 +282,9 @@ class Overhear:
                 return
             if off.is_set() or not heard:
                 continue
-            what = None if self.ears.last_typed and is_passage(heard) else heard_while_working(heard)
+            what = typed_while_working(heard) if self.ears.last_typed else heard_while_working(heard)
+            if self.ears.last_typed:
+                window_link.send("told", later=what is None)
             if what is None:
                 if self.ears.last_typed:
                     window_link.keep_for_later(heard)
@@ -611,6 +633,7 @@ def main():
         if not mouth.silent:
             turn_sound.tell_window()  # shows the button for it
         screen.hide_window = True  # the terminal mustn't cover what he has to click
+    if not args.text or window_link.active:  # in the window you can always type during a job
         overhear = Overhear(ears)
         screen.listen_start, screen.listen_stop = overhear.start, overhear.stop
 

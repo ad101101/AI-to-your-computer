@@ -404,12 +404,15 @@ class TypedEars:
     last_typed = True
     hearing = False
     waiting = False  # True while the "You: " prompt is on the screen
+    interrupt = threading.Event()  # set to make a listen() in the background give up at once
+    in_background = False  # True while he works on the screen
 
     def listen(self, timeout=None) -> str:
         if window_link.active:
-            window_link.status("listening")
-            text = window_link.wait_typed(timeout, safety.PANIC.is_set) or ""
-            if text:
+            if not self.in_background:
+                window_link.status("listening")
+            text = window_link.wait_typed(timeout, lambda: safety.PANIC.is_set() or self.interrupt.is_set()) or ""
+            if text and not self.in_background:
                 window_link.status("thinking")
             return text
         self.waiting = True

@@ -259,7 +259,9 @@ Settings". Steward looks at your screen, moves the mouse, clicks and types, then
 Before he takes the mouse he says how long he needs it, like "I'll need your mouse and keyboard for about 40 seconds".
 It's a guess: he says so if it takes much longer. His window stays open as a small panel in a corner, with a countdown,
 what he's doing and a Stop button. It jumps to another corner when he has to click where it is, and goes back to its
-normal size when he's done. (On Windows the panel doesn't show in screenshots or recordings while he works. When you run
+normal size when he's done. You can type to him in the panel, like "use the blue one": click its box or press Ctrl+Shift+G.
+He waits while you type, so your letters and his can't get mixed up, and goes on when you press Enter. Another question,
+like "what's the time?", he answers after the job. (On Windows the panel doesn't show in screenshots or recordings while he works. When you run
 him in a terminal, he puts the terminal away instead.)
 
 - **Quickest on Windows:** name the button, like "click Begin Descent". Windows finds it by its name, so no AI is needed and

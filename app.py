@@ -856,7 +856,16 @@ def make_window_class():
             row = tk.Frame(work, bg=BG)
             row.pack(side="bottom", fill="x", padx=s(16), pady=(0, s(12)))
             Pill(row, self, "Stop", self.stop, fill=RED, small=True).pack(side="right")
-            self.label(row, "Move the mouse to take over.", 12, SOFT).pack(side="left")
+            self.label(row, "Move the mouse away to take over.", 12, SOFT).pack(side="left")
+            line = tk.Frame(work, bg=BG)
+            line.pack(side="bottom", fill="x", padx=s(16), pady=(0, s(10)))
+            Pill(line, self, "Send", self.send_from_panel, fill=CREAM, ink=DEEP).pack(side="right", padx=(s(8), 0))
+            self.work_field = Field(line, self, "Type to me here", self.send_from_panel)
+            self.work_field.pack(side="left", fill="x", expand=True)
+            self.used_panel = 0.0  # when you last typed in it, see typing_in_panel()
+            self.panel_since = 0.0  # when the box got the keyboard
+            for event in ("<Key>", "<Button-1>", "<FocusIn>", "<<Paste>>"):
+                self.work_field.entry.bind(event, self.panel_used, add="+")
             self.work_asking = tk.Frame(work, bg=BG)  # Yes and No
             self.work_asking.pack(side="bottom", fill="x", padx=s(16))
 
@@ -1372,8 +1381,15 @@ def make_window_class():
                 self.working = {"was": was, "place": self.geometry(), "page": self.current_page, "corner": 0, "tall": 0}
                 self.minsize(1, 1)
                 self.attributes("-topmost", True)
+                was_typing = self.has_keyboard(self.field.entry) and not self.field.showing_hint
                 self.page("work")
                 self.ask_with()
+                unsent = self.field.take()  # you were halfway through a message: go on with it here
+                if unsent:
+                    self.work_field.fill(unsent)
+                    if was_typing:
+                        self.work_field.entry.focus_set()
+                        self.panel_used()
                 self.count_down()
             self.working["step"], self.working["ends"] = step, ends
             if not self.question:
@@ -1383,6 +1399,7 @@ def make_window_class():
             self.on_photo(False)
             if not self.working:
                 return
+            typing, unsent = self.typing_in_panel(), self.work_field.take()
             before, self.working = self.working, None
             for child in self.work_asking.winfo_children():
                 child.destroy()
@@ -1392,9 +1409,55 @@ def make_window_class():
             self.page(before["page"])
             self.minsize(self.s(400), self.s(520))
             self.geometry(before["place"])
-            if before["was"] == "iconic":
+            if unsent:
+                self.field.fill(unsent)
+                self.field.redraw()
+            if typing:
+                self.field.entry.focus_set()  # you can just go on typing
+            elif before["was"] == "iconic":
                 self.update_idletasks()  # get its size back first
                 self.iconify()
+
+        def has_keyboard(self, widget):
+            try:
+                return self.focus_displayof() is widget
+            except KeyError:
+                return True  # one of the little right-click menus is open
+
+        def panel_used(self, event=None):
+            if event and event.type == tk.EventType.FocusIn:
+                self.panel_since = time.time()
+            elif event and event.type == tk.EventType.Key and time.time() - self.panel_since < 0.15:
+                return "break"  # nobody types that soon: it's the last letter he was typing somewhere else
+            self.used_panel = time.time()
+
+        def typing_in_panel(self):
+            """Are you typing in the panel? He waits while you are, so his keys can't land in your message.
+            If you walk away from it, he goes on after a while. What you typed stays there."""
+            if not self.working or not self.has_keyboard(self.work_field.entry):
+                return False
+            return time.time() - self.used_panel < (20 if self.work_field.content() else 6)
+
+        def send_from_panel(self):
+            text = self.work_field.take()
+            if not text:
+                return
+            self.used_panel = 0.0  # he can go on
+            self.last_you = None
+            self.chat.add("you", shorten(text))
+            self.behind.send("typed", text=text)
+
+        def on_told(self, later):
+            """He got what you typed during the job."""
+            if self.working and not self.question:
+                self.show_work("I'll get to that when I'm done." if later else "Understood.")
+
+        def on_busy(self, number):
+            """He asks if you're using the panel: typing in it, or with the mouse on it."""
+            x, y = self.winfo_pointerxy()
+            left, top, wide, tall = self.winfo_x(), self.winfo_y(), *self.corners()[0][2:]
+            self.behind.send("reply", number=number, window=self.handle(), typing=self.typing_in_panel(),
+                             over=bool(self.working) and left <= x <= left + wide and top <= y <= top + tall)
 
         def show_work(self, text):
             """Put this line on the panel, and make the panel fit it."""
@@ -1423,6 +1486,7 @@ def make_window_class():
                 return
             left = None if self.working.get("ends") is None else math.ceil(self.working["ends"] - time.time())
             self.time_left.configure(text="Waiting for your answer" if self.question else
+                                     "Waiting while you type" if self.typing_in_panel() else
                                      "Working out how long" if left is None else
                                      f"About {left // 60}:{left % 60:02} left" if left > 0 else "Nearly finished")
             self.after(250, self.count_down)
@@ -1433,8 +1497,8 @@ def make_window_class():
                 x, y, wide, tall = place
                 near = self.s(10)
                 return not any(x - near <= sx <= x + wide + near and y - near <= sy <= y + tall + near for sx, sy in spots)
-            clear, wait = True, 1
-            if self.working:
+            clear, wait, typing = True, 1, self.typing_in_panel()
+            if self.working and not typing:  # it mustn't jump away while you type in it
                 places = self.corners()
                 here = (self.winfo_x(), self.winfo_y(), *places[0][2:])
                 if not clear_of(here):
@@ -1443,8 +1507,20 @@ def make_window_class():
                     if free:
                         self.working["corner"] = free[0]
                         self.to_corner()
-            self.after(wait, lambda: self.behind.send("reply", number=number, clear=clear, window=self.handle(),
-                                                      keyboard=self.focus_displayof() is not None))
+            self.after(wait, lambda: self.behind.send("reply", number=number, clear=clear, window=self.handle(), typing=typing,
+                                                      keyboard=not self.has_keyboard(None)))
+
+        def on_hand_over(self, number, to):
+            """Windows: give the keyboard to this window, so what he types lands there."""
+            def give():  # in a thread, because Windows talks to this window meanwhile
+                if to:
+                    import ctypes
+                    ctypes.windll.user32.SetForegroundWindow(ctypes.c_void_p(to))
+                self.events.put(("handed_over", {"number": number}))
+            threading.Thread(target=give, daemon=True).start()
+
+        def on_handed_over(self, number):
+            self.behind.send("reply", number=number, window=self.handle())
 
         def on_photo(self, on, number=None):
             """He takes a picture of the screen: don't be in it. Newer Windows can leave a window out of
@@ -1500,7 +1576,9 @@ def make_window_class():
         def on_show(self):
             """You pressed Ctrl+Shift+G, or opened him again: get ready for a question."""
             if self.working:
-                self.lift()  # it's open already, and what he types must not end up here
+                self.show_yourself()  # he waits while you type in the panel
+                self.work_field.entry.focus_force()
+                self.panel_used()
                 return
             self.show_yourself()
             if self.ready:
