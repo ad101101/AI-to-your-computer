@@ -256,7 +256,10 @@ class Hands:
     def check(self):
         if safety.PANIC.is_set():
             raise Stopped("Stopped, sir.")
-        if self.screen._far(self.before, self.gui.position()):
+        state = self.screen._hold_on(self.before)
+        if state == "paused":  # you typed something to him in the panel
+            self.before = self.gui.position()
+        elif state == "taken":
             raise Stopped("You took the mouse, sir, so I stopped.")
 
     def click(self, page, place):
