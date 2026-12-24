@@ -11,6 +11,7 @@ Panic stop: Ctrl+Shift+X (or say "stop", or Ctrl+C in this window).
 import argparse
 import contextlib
 import difflib
+import os
 import re
 import sys
 import threading
@@ -22,6 +23,7 @@ import countdown
 import cputemp
 import his_name
 import my_name
+import quick_answer
 import quick_click
 import reader
 import safety
@@ -444,6 +446,17 @@ def quick_reading(cmd: str):
     return None if is_error or not reader.waiting else result
 
 
+def quick_question(cmd: str):
+    """ "Answer this": type the answer in the page. Returns the reply, or None if the brain should deal with it."""
+    how = quick_answer.understand(cmd)
+    if not how or os.name != "nt":
+        return None
+    reply = quick_answer.answer(how)
+    if reply is quick_answer.NOT_HERE or (reply is None and safety.PANIC.is_set()):
+        return None
+    return reply or quick_answer.slowly(how)
+
+
 def quick_button(cmd: str):
     """ "Click Begin Descent": click it straight away. Returns the reply, or None if this isn't that simple."""
     wanted = quick_click.understand(cmd)
@@ -644,7 +657,7 @@ def main():
             mouth.say("Very good, sir. I'll wait until I hear my name.")
             return True
         cmd = picture_hint(cmd)
-        return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or quick_ding(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_button(cmd)
+        return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or quick_ding(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_question(cmd) or quick_button(cmd)
                       or quick_open(cmd))
 
     def answer(cmd: str, reply=None) -> bool:
