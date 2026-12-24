@@ -10,7 +10,7 @@ function land(){d.innerHTML='<h1>LANDED</h1><p>+90 PTS</p><button style="font-si
 function over(){d.innerHTML='<h1>GAME OVER</h1><p>Final depth 900m. Thanks for playing.</p>'}
 ask()</script>"""
 PAGES = {
- "game": GAME.replace("PLACE", "placeholder='type an answer'"),
+ "game": GAME.replace("PLACE", 'placeholder="type an answer"'),
  "bare": GAME.replace("PLACE", ""),
  "button": TOP % "Quiz" + "<h1>What is the capital of France?</h1><input id=b value='old words' style='width:400px;height:40px'> <button onclick='hit(b.value)'>Submit answer</button>",
  "choice": TOP % "Quiz" + "<h1>Which one is a fruit?</h1>" + "".join(f"<button onclick=\"hit('{x}')\" style='width:300px;height:60px'>{x}</button><br>" for x in ("Hammer", "Mango", "Bicycle")),
