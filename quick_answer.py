@@ -184,6 +184,11 @@ class Page:
             for button in self.buttons:
                 if pattern.match(button[0]):
                     return button
+        if self.game:  # each of Krillion's packs has its own words, but always an arrow: "► OPEN THE NOTEBOOK ►"
+            arrows = [b for b in self.buttons if re.search(r"[\u25ba\u25b6\u25bc]", b[0])
+                      and not re.search(r"how to|unlock|unlimited|buy|share|again|\$", b[0], re.I)]
+            if len(arrows) == 1:
+                return arrows[0]
         return None
 
     def pick(self, things, number):
