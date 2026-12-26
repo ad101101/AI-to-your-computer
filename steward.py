@@ -31,6 +31,7 @@ import reader
 import roblox
 import safety
 import screen
+import places
 import sites
 import suggestions
 import timers
@@ -173,7 +174,7 @@ def sounds_meant_for_me(heard: str) -> bool:
         return False  # a goodbye on the TV mustn't switch Steward off
     text = re.sub(r"^i(?:'d| would)? (?:want|need|like) you to ", "", LEAD_INS.sub("", text))
     if timers.understand(text) or suggestions.understand(text) or reader.understand(text) or turn_sound.understand(text) \
-            or my_calendar.understand(text):
+            or my_calendar.understand(text) or places.understand(text):
         return True  # "cancel the timer", "ten minute timer", "no more break reminders", "carry on reading", "and tomorrow?"
     words = len(text.split())
     if words > 40:
@@ -467,6 +468,49 @@ def quick_schedule(cmd: str):
     return my_calendar.answer(wanted)
 
 
+def quick_places(cmd: str):
+    """Answer "what pizza restaurants are near me?" out loud, without opening a browser. Google Maps opens only when asked:
+    "open it in Google Maps". Returns the reply, or None if this isn't about that."""
+    def is_request(text):
+        text = LEAD_INS.sub("", re.sub(r"[^\w\s']", " ", text.lower()).strip())
+        return bool(len(text.split()) >= 2 and (ASKING.match(text) or DO_THIS.match(text)))
+
+    reply = places.answer_to_where(cmd, is_request)
+    if reply:
+        return reply
+    wanted = places.understand(cmd)
+    if not wanted:
+        return None
+    if wanted[0] == "find":
+        if sites.open_now()[0] == "Google Maps" and sites.understand(cmd):
+            return None  # "search for pizza near me" with Google Maps open: search there
+        return places.tell(*wanted[1:])
+    if wanted[0] == "maps":
+        query = places.maps_search(wanted[1])
+        if not query:
+            return "I didn't mention that many, sir."
+        import tools
+        result, is_error = tools.run_tool("search_site", {"query": query, "site": "Google Maps"})
+        return None if is_error or not result.startswith("Opened") else "Here it is in Google Maps, sir."
+    if wanted[0] == "set":
+        try:
+            return f"Very good, sir. I'll look for places near {places.set_location(wanted[1])}."
+        except places.Problem as e:
+            return str(e)
+    saved = places.location()
+    if wanted[0] == "where":
+        return (f"You told me {saved['name']}, sir. I don't track where you are." if saved else
+                "I don't know, sir. I don't track you. Say: my location is, and then your town or postcode.")
+    if not saved:
+        return "I have no location to forget, sir."
+    try:
+        places.FILE.unlink(missing_ok=True)
+    except OSError as e:
+        print(f"[places] Couldn't delete the location: {type(e).__name__}")
+        return "I couldn't delete your location, sir. The reason is in the details."
+    return "I've forgotten where you are, sir."
+
+
 def quick_suggestions(cmd: str):
     """Change the break reminders and warnings straight away. Returns the reply, or None if this isn't about those."""
     wanted = suggestions.understand(cmd)
@@ -648,6 +692,7 @@ def main():
     safety.set_confirm_function(ask_yes_no)
     cputemp.say = mouth.say  # he explains the Windows permission box before it appears
     virus_check.say = mouth.say
+    places.say = mouth.say
 
     timers.announce = lambda text: mouth.announce(text, ears)
     suggestions.announce = timers.announce
@@ -733,7 +778,7 @@ def main():
             mouth.say(delete_history() if about_history == "delete" else show_history(about_history == "last"))
             return True
         cmd = picture_hint(KRILLION.sub(r"\1Krillion", cmd))
-        return answer(cmd, quick_timer(cmd) or quick_schedule(cmd) or quick_suggestions(cmd) or quick_ding(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_game(cmd) or quick_question(cmd) or quick_button(cmd)
+        return answer(cmd, quick_places(cmd) or quick_timer(cmd) or quick_schedule(cmd) or quick_suggestions(cmd) or quick_ding(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_game(cmd) or quick_question(cmd) or quick_button(cmd)
                       or quick_open(cmd))
 
     def show_history(last=False) -> str:

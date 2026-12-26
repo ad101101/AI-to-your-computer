@@ -297,6 +297,7 @@ const privacy=[
 ['Your microphone','He listens while he’s open, until you press Stop. With a Groq key, the sounds he picks up go to Groq to become text. Without one, that happens on your computer.'],
 ['Your questions','They go to the AIs you gave him a key for: Groq, Gemini or Claude. If a job needs your screen or a file, that goes too. Each company has its own privacy rules, and Google may use what’s sent on Gemini’s free tier to improve its products.'],
 ['His voice','The words he says go to Microsoft, which turns them into speech.'],
+['Places near you','He doesn’t know where you are until you tell him a town or postcode. He saves it on your computer, and sends it to OpenStreetMap to find it. When you ask for places nearby, that spot and what you’re looking for go to a free map server.'],
 ['Updates','When he starts, he asks this website if there’s a newer version. He sends nothing about you.'],
 ['This website','It counts visits with Cloudflare, without cookies. It can’t see anything you do with Steward.']];
 document.getElementById('private').innerHTML=privacy.map(a=>`<li><b>${a[0]}</b><span>${a[1]}</span></li>`).join('');

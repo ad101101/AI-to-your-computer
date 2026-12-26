@@ -74,7 +74,7 @@ _IN_SITE = [re.compile(p, re.I) for p in (
     rf"{_START}(?:in|on|inside) {_THE_SITE},? {_SEARCH} (?P<q>.+?){_END}",           # on youtube, search for cats
 )]
 _PLAIN = re.compile(rf"{_START}(?:search(?: up)?(?: for)?|look up) (?P<q>.+?){_END}", re.I)
-_NEARBY = re.compile(rf"{_START}(?:{_SEARCH}|where is|where's|where are) "
+_NEARBY = re.compile(rf"{_START}{_SEARCH} "
                      r"(?P<q>.*\b(?:near ?by|nearest|closest|near me|close to me|around me)\b.*?)" + _END, re.I)
 # Not a site's job: your own files, the normal web, a choice of browser, or a second step for the AI.
 _NOT_HERE = re.compile(r"\b(?:files?|search (?:bar|box|section|field)|folders?|desktop|documents|downloads|my (?:computer|pc|laptop)|the web|the internet|online|"
@@ -103,7 +103,7 @@ def understand(cmd):
             break
     else:
         m = _NEARBY.match(text)
-        if m and (now in (None, "Google Maps")):
+        if m and now == "Google Maps":  # otherwise he says the answer himself (places.py)
             site, query = "Google Maps", m.group("q")
         else:
             m = _PLAIN.match(text)
