@@ -364,7 +364,8 @@ def _ask_groq_reading(jpeg, prompt):
     """Give Groq the words and buttons on the screen instead of a picture. That's much quicker, and
     Groq's free limit allows several times as many. If it needs to see colours or drawings, it says so."""
     import quick_click
-    text = quick_click.as_text()
+    import my_calendar
+    text = my_calendar.hide_links(quick_click.as_text())  # a private calendar link stays here
     if text.count("\n") < 3:
         raise Busy("There's too little to read on the screen, so I'm sending a picture", SKIP)
     prompt += ("\nYou get no picture this time. Instead, here is everything that could be read on the screen, from top to bottom, "

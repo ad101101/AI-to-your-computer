@@ -3,7 +3,7 @@ Steward's look at your calendar: "what's on my schedule today?", "am I free tomo
 
 Google Calendar, Outlook, iCloud and most school sites can give you a private link to your calendar (an "iCal" or "ICS"
 link). Paste it into Steward's window once. He saves it in calendar_link.txt (next to this file, only on your computer)
-and reads the calendar through it. It's free, and the link only lets him look: he can't add, change or delete anything.
+and reads the calendar through it. For Google Calendar he can fetch the link himself (calendar_setup.py). It's free, and the link only lets him look: he can't add, change or delete anything.
 
 Anyone who has the link can read your calendar, so he never sends it to the AI or saves it in the chat history.
 Say "forget my calendar" to throw it away. Paste a second link to add another calendar.
@@ -40,6 +40,13 @@ SETUP = ("To let me see your calendar, give me its private link. You only do thi
 _lock = threading.Lock()
 _cache = {}          # link -> (when it was fetched, the calendar)
 _last_asked = 0.0    # when he last answered about the calendar, for "and tomorrow?"
+
+
+def show_setup():
+    """Put the steps to connect a calendar in the window."""
+    import window_link
+    print(SETUP)
+    window_link.send("note", text=SETUP)
 
 
 class Problem(Exception):
@@ -320,8 +327,9 @@ def my_schedule(day: str = "", days: int = 1, about: str = "") -> str:
     """What's in the calendar on some days, or when something is."""
     global _last_asked
     if not connected():
-        return ("No calendar is connected yet. Tell the user to say 'show me my schedule': then the steps to connect Google or "
-                "Outlook appear in your window.")
+        show_setup()
+        return ("No calendar is connected yet. The steps to connect Google or Outlook are now in your window. Tell the user to "
+                "say 'connect my Google Calendar' and you'll do it for them, or to follow those steps. Don't read the steps out.")
     now = datetime.datetime.now()
     words = [w for w in re.findall(r"\w+", about.lower()) if w not in ("my", "the", "a", "an", "next", "appointment", "event", "with")]
     if words and not day.strip():
@@ -383,9 +391,35 @@ _CONNECT = re.compile(rf"{_START}(?:(?:how do i |how can i |i want to |let's |he
                       rf"(?:(?:google|outlook|school|work|icloud|apple) )?{_CAL}(?: to you)?){_END}")
 
 
+# "Do you have access to my calendar?", "how do you connect to my calendar?", "how do I let you see my schedule?"
+_ACCESS = re.compile(rf"{_START}(?:"
+                     rf"(?:do you have|have you got|how do i give you|how can i give you|give you|get) access to my {_CAL}"
+                     rf"|(?:are you|is steward) (?:connected|linked) to my {_CAL}|is my {_CAL} (?:connected|linked)(?: to you)?"
+                     rf"|(?:do you|does steward) work with my {_CAL}"
+                     rf"|(?:(?:how )?(?:do|can|could|would|does|will) (?:you|i|steward) )?(?:connect|link|sync)(?: you)? (?:to|with) my {_CAL}"
+                     rf"|how (?:do|can|could|would|will) (?:you|steward) (?:see|read|check|access|view|look at) my {_CAL}"
+                     rf"|how (?:do|can|could) i (?:let|make|get|have|allow) (?:you|steward) (?:to )?(?:see|read|check|access|view|look at) my {_CAL}"
+                     rf"|how (?:do|can) i (?:give|show|send) you my {_CAL}(?: link)?"
+                     rf"){_END}")
+# "my Google calendar" and "my schedule on Google Calendar" mean "my calendar" and "my schedule".
+_WHOSE = r"(?:google|gmail|outlook|apple|icloud|school|work|canvas)(?:'s)?"
+_NAMED = re.compile(rf"\b(?:(?:my|the) )?{_WHOSE} (?={_CAL}\b)")
+_ON_IT = re.compile(rf"(?<=\w) (?:on|in|from|using|with|through) my {_CAL}(?=(?: (?:for )?{_DAY})?{_END}$)")
+OTHER_KIND = re.compile(r"\b(?:outlook|hotmail|apple|icloud|canvas|another|(?:school|work)(?= (?:schedule|calendar|agenda|diary|timetable)))\b", re.I)  # not Google, or not the first one
+_ABOUT_THE_APP = re.compile(rf"(?:what's|whats|what is) (?:the )?{_WHOSE} {_CAL}")
+
+
 def understand(cmd: str):
-    """What a simple request about the calendar asks: a day such as "today", "next", "forget" or "connect". Else None."""
+    """What a simple request about the calendar asks: a day such as "today", "next", "forget", "connect" or "access"
+    (can you see it, and how?). Else None."""
     text = re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", cmd.lower().replace("\u2019", "'"))).strip()
+    if _ABOUT_THE_APP.fullmatch(text):
+        return None  # "what is Google Calendar?"
+    text = _NAMED.sub("my ", text)
+    if re.search(rf"\b{_CAL}\b.* (?:on|in|from|using|with|through) my {_CAL}\b", text):
+        text = _ON_IT.sub("", text)  # "my schedule on my calendar"
+    if _ACCESS.fullmatch(text):
+        return "access"
     if _FORGET.fullmatch(text):
         return "forget"
     if _CONNECT.fullmatch(text):
