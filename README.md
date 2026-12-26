@@ -121,7 +121,7 @@ Say "goodbye Steward" to quit.
 
 **Rather type?** Type in the box at the bottom of the window and press Enter (no need to say "Steward"). Typing while he talks makes him stop talking and answer that next.
 
-**The buttons:** **Mic on / Mic off** switches the microphone. **Ding on / Ding off** switches the sound that tells you it's your turn. **Stop** (or Esc) stops whatever he's doing. **Yes** and **No** appear when he asks before something risky; you can also just say it. **History** shows your past chats. **Brain** changes the AI or its key. **Details** shows everything he does behind the scenes, for when something goes wrong. Closing the window switches Steward off.
+**The buttons:** **Mic on / Mic off** switches the microphone. **Ding on / Ding off** switches the sound that tells you it's your turn. **Stop** stops whatever he's doing and switches the microphone off. It then becomes **Start**, which switches the microphone on again. Esc stops him too, but leaves the microphone on. **Yes** and **No** appear when he asks before something risky; you can also just say it. **History** shows your past chats. **Brain** changes the AI or its key. **Details** shows everything he does behind the scenes, for when something goes wrong. Closing the window switches Steward off.
 
 **Prefer the terminal?** Start him with `python steward.py`, or put `--text` after the name of the start file to type without a window.
 
@@ -377,7 +377,7 @@ Linux works without any setup. Macs don't share the temperature; a free app like
 
 ## Safety
 
-- **Panic stop:** press **Ctrl+Shift+X** at any time. Steward stops talking, stops acting, and forgets the current task. The **Stop** button in his window does the same.
+- **Panic stop:** press **Ctrl+Shift+X** at any time. Steward stops talking, stops acting, and forgets the current task. The **Stop** button in his window does the same, and also switches the microphone off until you press **Start**.
 - While he is moving the mouse or typing, slamming the mouse into a screen corner aborts too.
 - He **just does** harmless things: opening apps, links, files and the top search result, searching, changing the volume.
 - He **asks first** before deleting (files go to the Recycle Bin, not gone forever), overwriting a file, pressing Enter (unless you told him to press it), pressing a website button that might send something, or sending, posting, or buying anything. Only a clear "yes" counts; anything else is a no.
