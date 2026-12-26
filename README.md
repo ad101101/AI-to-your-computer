@@ -155,6 +155,23 @@ Steward saves your chats, so they're still there after you close him.
   thinking. API keys you paste by accident are left out. He keeps about the last 4,000 messages.
 - **Don't want it?** Set `SAVE_CHATS = False` in `config.py`.
 
+## What he knows about you
+
+Steward gets to know you, so he can use it later ("what should I have for dinner?", "open my favourite app").
+
+- **Tell him:** "remember I like pepperoni" or "my favourite colour is blue". If you mention something like "I'm vegetarian" while
+  talking to him, he may save that by himself.
+- **Your habits:** he notices the apps and well-known websites he opens for you, the food you look for nearby, and who you're
+  listening to when you ask him what's playing. After three different days it counts as a habit. He doesn't see what you open yourself.
+- **See it:** "what do you know about me?" He says a few things and shows the whole list in his window.
+- **Changed your mind?** Just tell him the new thing. Or say "forget that I like pepperoni", or "forget that" right after he saved something.
+- **Start over:** "forget my habits", or "forget everything about me". He asks first. What you said is also in your past chats,
+  which you delete separately.
+- **Don't want it?** Say "stop learning my habits", or set `LEARN_HABITS = False` in `config.py`. He still remembers what you ask him to.
+- **Privacy:** it's in `about_you.json` in his app folder, on your computer only. It's an ordinary text file, so anyone who uses your
+  computer account can read it. What he knows about you goes to the AI along with your questions. If you've told him a
+  lot, only the part that fits best goes along, so it uses little of your free limit. He refuses to save passwords and card numbers.
+
 ## Timers
 
 - **Set one:** "set a timer for 10 minutes", "set a 5 minute pasta timer", or "remind me in 20 minutes to call Mum". You can have several at once.

@@ -281,7 +281,7 @@ const groups=[
 ['Apps and the web',['open Notepad','open Spotify','search the web for weather in London','open YouTube']],
 ['Files',['what’s on my Desktop?','make a file on my Desktop called shopping.txt with eggs and milk','find my budget spreadsheet','read me my history essay','read me the latest PDF']],
 ['On your screen',['play the second video','scroll down','what does this error mean?','turn on dark mode in Settings']],
-['Sound, time and you',['set the volume to 30','set a timer for 10 minutes','what’s on my schedule today?','remind me to take a break every hour','how hot is my GPU?']]];
+['Sound, time and you',['set the volume to 30','set a timer for 10 minutes','what’s on my schedule today?','remind me to take a break every hour','how hot is my GPU?','remember I like pepperoni']]];
 document.getElementById('groups').innerHTML=groups.map(g=>`<div><h3>${g[0]}</h3><ul class="say">${g[1].map(s=>`<li>${s}</li>`).join('')}</ul></div>`).join('');
 
 const asks=[
@@ -294,6 +294,7 @@ document.getElementById('asks').innerHTML=asks.map(a=>`<li><b>${a[0]}</b><span>$
 
 const privacy=[
 ['On your computer','Your chat history, your name and your keys are saved in his folder. You can delete your chats whenever you like.'],
+['Your favourites and habits','He saves what you ask him to remember, and notices the apps and well-known sites he opens for you, the food you look for nearby and who you’re listening to when you ask. The list stays on your computer, but what he knows goes to his AI along with your questions, so he can use it. Say “what do you know about me?” to see it, “stop learning my habits” or “forget everything about me”.'],
 ['Your microphone','He listens while he’s open, until you press Stop. With a Groq key, the sounds he picks up go to Groq to become text. Without one, that happens on your computer.'],
 ['Your questions','They go to the AIs you gave him a key for: Groq, Gemini or Claude. If a job needs your screen or a file, that goes too. Each company has its own privacy rules, and Google may use what’s sent on Gemini’s free tier to improve its products.'],
 ['His voice','The words he says go to Microsoft, which turns them into speech.'],

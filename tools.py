@@ -19,6 +19,7 @@ import urllib.parse
 import webbrowser
 from pathlib import Path
 
+import about_you
 import browser_window
 import chat_history
 import config
@@ -946,6 +947,10 @@ TOOLS = [
           "mention something from before that you can't see in this conversation.",
           {"about": {"type": "string", "description": "A few key words. Leave out for the latest chats."},
            "day": {"type": "string", "description": "today, yesterday, a weekday or YYYY-MM-DD. Only if the user said."}}),
+    _tool("about_user", "Save or forget something lasting about the user: a favourite, a like or dislike, a habit. Use it by yourself when they "
+          "tell you one, such as 'I'm vegetarian' or 'I don't like rap'. Not for tasks, reminders, passwords or what a page or file says.",
+          {"remember": {"type": "string", "description": "In the user's own words, starting with I or my: 'I like pepperoni'"},
+           "forget": {"type": "string", "description": "A key word or two of what to forget"}}),
     _tool("ask_user_to_confirm",
           "Ask the user a yes/no question out loud and get their answer. You MUST use this before anything "
           "that sends a message or email, posts, buys or pays for something, or can't be undone. NEVER use it "
@@ -972,7 +977,7 @@ HANDLERS = {
     "use_screen": screen.use_screen, "look_at_screen": screen.look_at_screen,
     "answer_on_page": quick_answer.answer_on_page,
     "play_roblox": roblox.play_roblox,
-    "past_chats": chat_history.past_chats,
+    "past_chats": chat_history.past_chats, "about_user": about_you.about_user,
     "look_at_picture": look_at_picture, "ask_user_to_confirm": ask_user_to_confirm,
 }
 
@@ -988,6 +993,8 @@ def run_tool(name: str, args: dict):
     args = {k: v for k, v in (args or {}).items() if v is not None}
     print(f"  [tool] {name}({args})")
     try:
-        return str(fn(**args)), False
+        result = str(fn(**args))
+        about_you.notice_tool(name, result)
+        return result, False
     except Exception as e:  # report the problem back to Claude instead of crashing
         return f"{type(e).__name__}: {e}", True

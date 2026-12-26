@@ -43,6 +43,10 @@ MAX_HISTORY_MESSAGES = 40
 # look back at it and ask him about it later. False = save nothing new.
 SAVE_CHATS = True
 
+# Notice your habits, such as the apps you often open (in about_you.json, only on your computer), so he can use them later.
+# You can also say "stop learning my habits", which wins over what's here. What you ask him to remember is always saved.
+LEARN_HABITS = True
+
 # What Steward calls you until you tell him. On the first start he asks your name and saves it
 # in my_name.txt; say "Steward, call me ..." to change it (or delete my_name.txt to be asked again).
 YOUR_TITLE = "Master Wayne"

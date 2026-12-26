@@ -23,6 +23,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import about_you
 import safety
 
 FILE = Path(__file__).resolve().parent / "my_location.txt"
@@ -308,6 +309,8 @@ def _find(what: str, near: str = ""):
     global _last
     spot = _look_up(near) if near else location()
     found = search(what, spot)
+    if found and re.search("restaurant|cafe", " ".join(_kind(what) or [])):  # only food: a clinic is nobody's business
+        about_you.notice("food", _SHOP_WORDS.sub("", re.sub(r"s$", "", what.lower().strip())))
     with _lock:
         _last = {"what": what, "near": near, "found": found[:SHOWN], "miles": spot["country"] in MILES, "time": time.time()}
     return found, spot
