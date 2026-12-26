@@ -54,6 +54,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `roblox.py` | Plays the Roblox game that's open: looks, presses keys, clicks, and stays away from Robux (Windows). |
 | `browser_window.py` | Finds the browser window you're using, so pages open there. |
 | `webpages.py` + `chrome-helper/` | Reads and fills in web pages in Chrome. The folder is the small Chrome extension that does it. |
+| `calendar_setup.py` | Connects your Google Calendar for you. |
 | `places.py` | Tells you which places are near you, from the free OpenStreetMap. |
 | `my_calendar.py` | Reads your calendar through its private link, to tell you what's on your schedule. |
 | `safety.py` | Panic stop and yes/no confirmations. |
@@ -167,7 +168,15 @@ and the longest is 24 hours. The panic stop silences a timer that's going off, b
 ## Your schedule
 
 Ask "what's on my schedule today?", "am I free on Friday?", "what do I have next week?" or "what's my next meeting?".
-Steward reads your calendar through its private link, which is free. You set it up once:
+Steward reads your calendar through its private link, which is free. It's set up once.
+
+**Google Calendar: let him do it.** Say "connect my Google Calendar", or say yes when he offers. Be signed in to Google in your
+browser first. He opens Google Calendar's settings, clicks to the private link, copies it and connects it. That takes a minute or two, and
+it needs a key for an AI that can see the screen (Groq, Gemini or Claude). If he gets stuck, press the copy button next to
+**Secret address in iCal format** yourself, and he does the rest. He watches the clipboard for that link for ten minutes at most, and empties
+it once he has the link.
+
+**Or do it yourself:**
 
 - **Google Calendar** (on a computer): open [calendar.google.com](https://calendar.google.com), click the gear, then **Settings**.
   On the left, click your calendar's name, then **Integrate calendar**. Copy the link under **Secret address in iCal format**.
@@ -180,7 +189,8 @@ Paste the link into Steward's window and press Enter. Paste another one to add a
 - **He can only look.** He can't add, change or delete anything in your calendar.
 - **Keep the link to yourself:** anyone who has it can read your calendar. Steward saves it in `calendar_link.txt` in his app
   folder, and leaves it out of the chat history and what goes to the AI. If it ever leaks, press **Reset** next to it in Google Calendar.
-- **Privacy:** he answers simple questions himself. For trickier ones ("when is my dentist appointment?"), the events he finds go
+- **Privacy:** while he sets it up, pictures of the settings page go to the AI that sees the screen. Google shows the link there as dots,
+  and he's told never to uncover it. Once it's connected, he answers simple questions himself. For trickier ones ("when is my dentist appointment?"), the events he finds go
   to the AI that does his thinking. His answers are saved in the chat history on your computer.
 - **Can't find the secret address?** With a school or work account, the people who run it may have switched it off.
 - Say "forget my calendar" to disconnect it.

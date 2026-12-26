@@ -18,6 +18,7 @@ import threading
 import time
 from pathlib import Path
 
+import calendar_setup
 import chat_history
 import config
 import countdown
@@ -454,6 +455,7 @@ def quick_schedule(cmd: str):
             return "I have no calendar to forget, sir."
         if not safety.confirm("Shall I forget your calendar? To let me see it again, you'd paste its link again.", "delete", "calendar"):
             return "Very good, sir. I've kept it."
+        calendar_setup.stop()
         try:
             my_calendar.forget()
         except OSError as e:
@@ -461,10 +463,18 @@ def quick_schedule(cmd: str):
             return "I couldn't delete the calendar link, sir. The reason is in the details."
         return "I've forgotten your calendar, sir."
     if wanted == "connect" or not my_calendar.connected():
-        print(my_calendar.SETUP)
-        window_link.send("note", text=my_calendar.SETUP)
+        if not my_calendar.connected() and not my_calendar.OTHER_KIND.search(cmd):
+            # Asked to connect it: do it. Asked for something in it: offer to connect it first.
+            if wanted == "connect" or safety.confirm("I can, sir, once your Google Calendar is connected. Shall I do that for you? "
+                                                     "I'd need the mouse for a minute or two."):
+                return calendar_setup.set_up()
+            if safety.PANIC.is_set():
+                return "Stopped, sir."
+        my_calendar.show_setup()
         return ("Certainly, sir. I just need your calendar's private link. The steps are in my window." if wanted == "connect" else
                 "I can, sir, once you give me your calendar's private link. It takes a minute, and the steps are in my window.")
+    if wanted == "access":
+        return "Yes, sir, I can see your calendar. " + my_calendar.answer("today")
     return my_calendar.answer(wanted)
 
 
@@ -695,7 +705,7 @@ def main():
     places.say = mouth.say
 
     timers.announce = lambda text: mouth.announce(text, ears)
-    suggestions.announce = timers.announce
+    suggestions.announce = calendar_setup.announce = timers.announce
     timers.on_tick = window_link.show_timers if args.window else countdown.show_title
 
     screen.say = mouth.say
