@@ -18,6 +18,7 @@ import threading
 import time
 from pathlib import Path
 
+import about_you
 import calendar_setup
 import chat_history
 import config
@@ -175,7 +176,7 @@ def sounds_meant_for_me(heard: str) -> bool:
         return False  # a goodbye on the TV mustn't switch Steward off
     text = re.sub(r"^i(?:'d| would)? (?:want|need|like) you to ", "", LEAD_INS.sub("", text))
     if timers.understand(text) or suggestions.understand(text) or reader.understand(text) or turn_sound.understand(text) \
-            or my_calendar.understand(text) or places.understand(text):
+            or my_calendar.understand(text) or places.understand(text) or about_you.meant_for_him(heard):
         return True  # "cancel the timer", "ten minute timer", "no more break reminders", "carry on reading", "and tomorrow?"
     words = len(text.split())
     if words > 40:
@@ -742,7 +743,9 @@ def main():
         passage: it's a long or pasted text (see is_passage), so only the AI looks at it."""
         nonlocal asked_back, last_question, answer_until
         # A yes to what he just asked counts for the safety checks too, so nothing is asked twice.
-        chat_history.add("you", cmd)
+        chat_history.add("you", cmd if passage else about_you.for_history(cmd))
+        if not passage:
+            about_you.heard(cmd)
         window_link.called_until = 0.0  # this was the question he was called for
         reader.waiting = False
         # Words in a pasted text aren't the user's permission for anything.
@@ -786,6 +789,15 @@ def main():
         about_history = chat_history.understand(cmd)
         if about_history:
             mouth.say(delete_history() if about_history == "delete" else show_history(about_history == "last"))
+            return True
+        about_them = about_you.reply_to(cmd) if not (places.understand(cmd) or my_calendar.understand(cmd)) else None
+        if about_them:
+            reply, forgotten = about_them
+            if safety.PANIC.is_set():
+                return answer(cmd, reply)  # he says that he stopped
+            if forgotten:
+                brain.reset()  # or he'd still know it from this conversation
+            mouth.say(reply)
             return True
         cmd = picture_hint(KRILLION.sub(r"\1Krillion", cmd))
         return answer(cmd, quick_places(cmd) or quick_timer(cmd) or quick_schedule(cmd) or quick_suggestions(cmd) or quick_ding(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_game(cmd) or quick_question(cmd) or quick_button(cmd)

@@ -15,6 +15,7 @@ import urllib.request
 
 import anthropic
 
+import about_you
 import config
 import his_name
 import places
@@ -29,7 +30,7 @@ def persona() -> str:
     address = f'"{you}"' if you.lower() == "sir" else f'"{you}" or "sir"'
     site = sites.open_now()[0]
     site = f"\n- Right now the user has {site} open, so a search most likely means there: use search_site." if site else ""
-    site += places.for_persona()
+    site += places.for_persona() + about_you.for_persona()
     return f"""You are {his_name.current}, a loyal, unflappable British butler, now running the user's computer as a voice assistant.
 
 Personality:
