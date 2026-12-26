@@ -130,6 +130,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
     <a href="#how">How it works</a>
     <a href="#commands" class="opt">What he does</a>
     <a href="#safety" class="opt">Safety</a>
+    <a href="#privacy" class="opt">Privacy</a>
     <a href="#setup">Set up</a>
   </nav>
 </div></header>
@@ -209,7 +210,19 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
   </div>
 </div></section>
 
-<section class="band" id="setup"><div class="in">
+<section class="band" id="privacy"><div class="in safe">
+  <div>
+    <h2>He doesn’t track you</h2>
+    <p class="lede">A good butler is discreet. Steward has no account with us, no ads and no tracking, and he never reports back what you say or do.</p>
+    <p class="small">Want your voice turned into text only on your own computer? Set LISTEN_WITH to "local" in config.py, in his app folder.</p>
+  </div>
+  <div>
+    <h3>What stays, and what he has to send</h3>
+    <ul class="asks" id="private"></ul>
+  </div>
+</div></section>
+
+<section class="band deep" id="setup"><div class="in">
   <h2>Download, unzip, double-click</h2>
   <p class="lede">The first start takes a minute or two while Steward gets himself ready. After that he starts in seconds.</p>
   <div class="dlbox">
@@ -223,14 +236,14 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;al
   <details class="manual"><summary>Prefer the terminal? Manual setup</summary><div class="setup" id="msteps"></div></details>
 </div></section>
 
-<section class="band deep" id="costs"><div class="in">
+<section class="band" id="costs"><div class="in">
   <h2>Free to run, with Groq or Gemini</h2>
   <p class="lede">Listening and the Aria voice cost nothing, and a free Groq or Google Gemini key does the thinking, within daily limits. If one is busy, the other takes over. On Gemini’s free tier Google may use your requests to improve its products. Want the smartest brain? Pick Claude instead, paid per request.</p>
   <div class="costs" id="bars"></div>
   <p class="small" style="margin-top:18px">Rough figures from the project’s own notes. Steward clears his memory after 40 messages so each request stays small.</p>
 </div></section>
 
-<section class="band" id="next"><div class="in">
+<section class="band deep" id="next"><div class="in">
   <h2>Coming to the manor</h2>
   <div class="next" id="roadmap"></div>
 </div></section>
@@ -278,6 +291,15 @@ const asks=[
 ['Sending or buying','Messages, posts and purchases always need your yes.'],
 ['Your folders only','File tools stay inside your home folder unless you widen it.']];
 document.getElementById('asks').innerHTML=asks.map(a=>`<li><b>${a[0]}</b><span>${a[1]}</span></li>`).join('')+'<li><b>Only a clear yes</b><span>Anything other than a plain “yes” counts as no.</span></li>';
+
+const privacy=[
+['On your computer','Your chat history, your name and your keys are saved in his folder. You can delete your chats whenever you like.'],
+['Your microphone','He listens while he’s open, until you press Stop. With a Groq key, the sounds he picks up go to Groq to become text. Without one, that happens on your computer.'],
+['Your questions','They go to the AIs you gave him a key for: Groq, Gemini or Claude. If a job needs your screen or a file, that goes too. Each company has its own privacy rules, and Google may use what’s sent on Gemini’s free tier to improve its products.'],
+['His voice','The words he says go to Microsoft, which turns them into speech.'],
+['Updates','When he starts, he asks this website if there’s a newer version. He sends nothing about you.'],
+['This website','It counts visits with Cloudflare, without cookies. It can’t see anything you do with Steward.']];
+document.getElementById('private').innerHTML=privacy.map(a=>`<li><b>${a[0]}</b><span>${a[1]}</span></li>`).join('');
 
 const easy=[
 ['Install Python 3.10 or newer from <a href="https://www.python.org/downloads/">python.org</a>. On Windows, tick “Add Python to PATH” on the first screen of the installer.'],
