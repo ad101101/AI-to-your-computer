@@ -54,6 +54,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `roblox.py` | Plays the Roblox game that's open: looks, presses keys, clicks, and stays away from Robux (Windows). |
 | `browser_window.py` | Finds the browser window you're using, so pages open there. |
 | `webpages.py` + `chrome-helper/` | Reads and fills in web pages in Chrome. The folder is the small Chrome extension that does it. |
+| `places.py` | Tells you which places are near you, from the free OpenStreetMap. |
 | `my_calendar.py` | Reads your calendar through its private link, to tell you what's on your schedule. |
 | `safety.py` | Panic stop and yes/no confirmations. |
 | `turn_sound.py` | Switches the ding for "your turn" on and off. |
@@ -108,7 +109,7 @@ python steward.py --text     # try this first: you type, he talks back and acts
 python steward.py            # full voice mode: just ask "What time is it?"
 ```
 
-Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "what song am I listening to?", "how busy is my CPU?", "how hot is my CPU?", "how hot is my GPU?", "what's in my latest screenshot?", "search for pizza near me in Google Maps", "open YouTube and play the second video", "what does this error on my screen mean?", "set a timer for 10 minutes", "what's on my schedule today?", "is my latest download safe?".
+Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "what song am I listening to?", "how busy is my CPU?", "how hot is my CPU?", "how hot is my GPU?", "what's in my latest screenshot?", "search for pizza near me in Google Maps", "open YouTube and play the second video", "what does this error on my screen mean?", "set a timer for 10 minutes", "what's on my schedule today?", "what pizza restaurants are near me?", "is my latest download safe?".
 
 Just ask: "What's 3 plus 3?" or "Open Spotify". You don't have to say "Steward" first. Without his name he only reacts to things that sound like a question or a request.
 
@@ -183,6 +184,24 @@ Paste the link into Steward's window and press Enter. Paste another one to add a
   to the AI that does his thinking. His answers are saved in the chat history on your computer.
 - **Can't find the secret address?** With a school or work account, the people who run it may have switched it off.
 - Say "forget my calendar" to disconnect it.
+
+## Places near you
+
+Ask "what pizza restaurants are near me?", "where's the nearest pharmacy?" or "are there any good cafés nearby?". Steward says the
+nearest three himself, with how far they are, and shows up to eight in his window. No browser opens. It's free and needs no key.
+
+- **The first time**, he asks which town or postcode you're in. A postcode gives better distances than a town, because for a
+  town he measures from its middle. Distances are in a straight line, so the road is a bit longer.
+- **Google Maps:** afterwards, say "open it in Google Maps" or "open the second one in Google Maps". "Search for pizza near me in
+  Google Maps" still goes straight there.
+- **Moved, or away?** Say "change my location to Leeds". "What's my location?" tells you what he has, and "forget my location"
+  deletes it.
+- **What he can't see:** reviews, prices and how busy it is. The map ([OpenStreetMap](https://www.openstreetmap.org/copyright)) is made
+  by volunteers, so a new place can be missing and a closed one can still be on it.
+- **Privacy:** he doesn't track you. He only knows the town or postcode you give him, saved in `my_location.txt` in his app folder.
+  To find it on the map he sends it once to OpenStreetMap. For each question he sends that spot and the kind of place to
+  overpass.private.coffee, a free server that searches the map. If you say your postcode out loud, it goes through the same
+  speech-to-text as everything else you say. After an answer, the places he found go to the AI if you ask it something in the next ten minutes.
 
 ## Break reminders and warnings
 

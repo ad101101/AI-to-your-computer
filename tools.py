@@ -26,6 +26,7 @@ import cputemp
 import gputemp
 import my_calendar
 import quick_answer
+import places
 import reader
 import roblox
 import safety
@@ -823,8 +824,8 @@ TOOLS = [
           {"query": S, "browser": {"type": "string", "description": "chrome, edge, firefox, brave or opera. Only if the user named one. Leave out for the browser they have open."}},
           ["query"]),
     _tool("search_site", "Search inside a website and show its results: " + ", ".join(sites.SEARCHES) + ". Use this, not "
-          "search_web, when the user names one of these or has just opened it. For places nearby use Google Maps with "
-          "'near me', e.g. 'pizza restaurant near me'.",
+          "search_web, when the user names one of these or has just opened it. For places nearby use places_nearby, "
+          "unless they ask for Google Maps: then search it for e.g. 'pizza restaurant near me'.",
           {"query": S, "site": {"type": "string", "description": "e.g. 'Google Maps'. Leave out for the site just opened."},
            "browser": {"type": "string", "description": "Leave out to keep the same browser."}}, ["query"]),
     _tool("open_top_result", "Open the first search result directly, e.g. for 'open the top link' or 'open the "
@@ -907,6 +908,10 @@ TOOLS = [
     _tool("check_timers", "See which timers are running and how much time is left."),
     _tool("cancel_timer", "Cancel a running timer.",
           {"which": {"type": "string", "description": "Its label or length, or 'all'. Leave out if only one is running."}}),
+    _tool("places_nearby", "Find the nearest places of a kind or name (restaurants, shops, pharmacies, 'McDonald's') to tell the user, "
+          "without opening a browser. It knows where they are, or tells you to ask.",
+          {"what": {"type": "string", "description": "A short kind or name in English, e.g. 'pizza restaurants'"},
+           "near": {"type": "string", "description": "A town or address, only if they named one. Leave out for near the user."}}, ["what"]),
     _tool("my_schedule", "Look in the user's own calendar: what they have on some day, when they're free, or when something is. "
           "You can only look: you can't add, change or delete events. For a reminder use set_timer.",
           {"day": {"type": "string", "description": "today, tomorrow, a weekday, 'this week', 'next week' or YYYY-MM-DD. Default today."},
@@ -962,7 +967,7 @@ HANDLERS = {
     "suggestion_settings": suggestions.suggestion_settings, "time_at_computer": suggestions.time_at_computer,
     "now_playing": now_playing, "turn_sound": turn_sound.turn_sound,
     "set_timer": timers.set_timer, "check_timers": timers.check_timers, "cancel_timer": timers.cancel_timer,
-    "my_schedule": my_calendar.my_schedule,
+    "my_schedule": my_calendar.my_schedule, "places_nearby": places.places_nearby,
     "work_in_word": word_app.work_in_word,
     "use_screen": screen.use_screen, "look_at_screen": screen.look_at_screen,
     "answer_on_page": quick_answer.answer_on_page,

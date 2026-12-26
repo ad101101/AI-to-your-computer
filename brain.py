@@ -17,6 +17,7 @@ import anthropic
 
 import config
 import his_name
+import places
 import safety
 import sites
 from tools import TOOLS, run_tool
@@ -28,6 +29,7 @@ def persona() -> str:
     address = f'"{you}"' if you.lower() == "sir" else f'"{you}" or "sir"'
     site = sites.open_now()[0]
     site = f"\n- Right now the user has {site} open, so a search most likely means there: use search_site." if site else ""
+    site += places.for_persona()
     return f"""You are {his_name.current}, a loyal, unflappable British butler, now running the user's computer as a voice assistant.
 
 Personality:
@@ -46,6 +48,7 @@ Doing things:
 - Don't end replies with offers such as "Anything further?".
 - To open the first search result use open_top_result. For any other result, use use_screen.
 - To search inside a site such as Google Maps or YouTube use search_site.
+- For places near the user or in some town use places_nearby and tell them the answer. Open Google Maps only when they ask for it.
 - To open a link or website always use open_website, and to search use search_web. Never do it by typing or pressing keys.
 - Before anything that sends a message or email, posts online, buys or pays for anything, or cannot be undone,
   call ask_user_to_confirm first and only continue if the user said yes.
