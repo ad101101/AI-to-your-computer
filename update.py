@@ -24,7 +24,7 @@ SYSTEM = {"Windows": "Windows", "Darwin": "Mac"}.get(platform.system(), "Linux")
 MY_START_FILE = {"Windows": "Start Steward (Windows).bat", "Mac": "Start Steward (Mac).command",
                  "Linux": "start-steward.sh"}[SYSTEM]
 NEVER_TOUCH = {"gemini_key.txt", "api_key.txt", "groq_key.txt", "groq_skip.txt", "my_name.txt", "his_name.txt",
-               "suggestions.json", "turn_sound.txt", "chat_history.jsonl"}
+               "suggestions.json", "turn_sound.txt", "chat_history.jsonl", "calendar_link.txt"}
 
 
 def fetch(url, timeout, progress=False):

@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 import config
+import my_calendar
 
 FILE = Path(__file__).resolve().parent / "chat_history.jsonl"
 MOST, KEEP = 5000, 4000  # with more messages than MOST, only the newest KEEP stay
@@ -39,7 +40,7 @@ def add(who: str, text: str):
         _asked = True
     if not (config.SAVE_CHATS and _asked):
         return
-    text = _SECRET.sub("(key hidden)", _PICTURE.sub(r"\n[\1]", text or "")).strip()
+    text = my_calendar.hide_links(_SECRET.sub("(key hidden)", _PICTURE.sub(r"\n[\1]", text or ""))).strip()
     if not text:
         return
     if len(text) > LONGEST:

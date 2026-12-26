@@ -23,6 +23,7 @@ import config
 import countdown
 import cputemp
 import his_name
+import my_calendar
 import my_name
 import quick_answer
 import quick_click
@@ -171,8 +172,9 @@ def sounds_meant_for_me(heard: str) -> bool:
     if is_goodbye(text):
         return False  # a goodbye on the TV mustn't switch Steward off
     text = re.sub(r"^i(?:'d| would)? (?:want|need|like) you to ", "", LEAD_INS.sub("", text))
-    if timers.understand(text) or suggestions.understand(text) or reader.understand(text) or turn_sound.understand(text):
-        return True  # "cancel the timer", "ten minute timer", "no more break reminders", "carry on reading"
+    if timers.understand(text) or suggestions.understand(text) or reader.understand(text) or turn_sound.understand(text) \
+            or my_calendar.understand(text):
+        return True  # "cancel the timer", "ten minute timer", "no more break reminders", "carry on reading", "and tomorrow?"
     words = len(text.split())
     if words > 40:
         return False  # that's somebody talking, not a question
@@ -220,7 +222,7 @@ ABOUT_THE_JOB = re.compile(r"(?:can|could|will|would|please|do it|do that|do the
 def typed_while_working(text: str):
     """Like heard_while_working, for something typed in the panel. That's always meant for him, so anything that
     isn't a question of its own is about the job. None = keep it until the job is done."""
-    if is_passage(text):
+    if is_passage(text) or my_calendar.links_in(text):
         return None
     what = heard_while_working(text)
     if what:
@@ -439,6 +441,30 @@ def quick_timer(cmd: str):
     if is_error or result.startswith(("Nothing was cancelled", "No time")):
         return None  # e.g. two timers are running: the AI asks which one
     return result.rstrip(".") + ", sir."
+
+
+def quick_schedule(cmd: str):
+    """Answer "what's on my schedule?" straight away. Returns the reply, or None if this isn't about that."""
+    wanted = my_calendar.understand(cmd)
+    if not wanted:
+        return None
+    if wanted == "forget":
+        if not my_calendar.connected():
+            return "I have no calendar to forget, sir."
+        if not safety.confirm("Shall I forget your calendar? To let me see it again, you'd paste its link again.", "delete", "calendar"):
+            return "Very good, sir. I've kept it."
+        try:
+            my_calendar.forget()
+        except OSError as e:
+            print(f"[calendar] Couldn't delete the link: {type(e).__name__}")
+            return "I couldn't delete the calendar link, sir. The reason is in the details."
+        return "I've forgotten your calendar, sir."
+    if wanted == "connect" or not my_calendar.connected():
+        print(my_calendar.SETUP)
+        window_link.send("note", text=my_calendar.SETUP)
+        return ("Certainly, sir. I just need your calendar's private link. The steps are in my window." if wanted == "connect" else
+                "I can, sir, once you give me your calendar's private link. It takes a minute, and the steps are in my window.")
+    return my_calendar.answer(wanted)
 
 
 def quick_suggestions(cmd: str):
@@ -668,6 +694,9 @@ def main():
         safety.start_command("" if passage else cmd, last_question if time.time() < answer_until else "")
         last_question = ""
         asked_back, answer_until, ears.short_ok = False, 0.0, False
+        if my_calendar.gives_link(cmd):  # before anything else, because the AI mustn't see the link
+            mouth.say(my_calendar.connect(cmd))
+            return True
         if passage:
             return answer(cmd + PASSAGE_NOTE)
         if is_goodbye(cmd):
@@ -704,7 +733,7 @@ def main():
             mouth.say(delete_history() if about_history == "delete" else show_history(about_history == "last"))
             return True
         cmd = picture_hint(KRILLION.sub(r"\1Krillion", cmd))
-        return answer(cmd, quick_timer(cmd) or quick_suggestions(cmd) or quick_ding(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_game(cmd) or quick_question(cmd) or quick_button(cmd)
+        return answer(cmd, quick_timer(cmd) or quick_schedule(cmd) or quick_suggestions(cmd) or quick_ding(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_game(cmd) or quick_question(cmd) or quick_button(cmd)
                       or quick_open(cmd))
 
     def show_history(last=False) -> str:
@@ -741,7 +770,7 @@ def main():
         if reply is None:
             print("[brain] Thinking...")
             try:
-                reply = brain.think(cmd)
+                reply = brain.think(my_calendar.hide_links(cmd))
                 if needless_question(reply) and not reader.waiting and not safety.PANIC.is_set():
                     # The command was the permission. Tell him to get on with it (once).
                     # The safety checks still ask before anything risky.
