@@ -293,8 +293,8 @@ const asks=[
 document.getElementById('asks').innerHTML=asks.map(a=>`<li><b>${a[0]}</b><span>${a[1]}</span></li>`).join('')+'<li><b>Only a clear yes</b><span>Anything other than a plain “yes” counts as no.</span></li>';
 
 const privacy=[
-['On your computer','Your chat history, your name and your keys are saved in his folder. You can delete your chats whenever you like.'],
-['Your favourites and habits','He saves what you ask him to remember, and notices the apps and well-known sites he opens for you, the food you look for nearby and who you’re listening to when you ask. The list stays on your computer, but what he knows goes to his AI along with your questions, so he can use it. Say “what do you know about me?” to see it, “stop learning my habits” or “forget everything about me”.'],
+['On your computer','Your chat history, your name and your keys are saved in his folder. You can delete one chat, or all of them, whenever you like.'],
+['Your favourites and habits','He picks up your likes from what you say to him and from your saved chats, and notices the apps and well-known sites he opens for you, the food you look for nearby and who you’re listening to when you ask. The list stays on your computer, but what he knows goes to his AI along with your questions, so he can use it. Say “what do you know about me?” to see it, “stop learning my habits” or “forget everything about me”. When you delete a chat, he also forgets what he learned in it.'],
 ['Your microphone','He listens while he’s open, until you press Stop. With a Groq key, the sounds he picks up go to Groq to become text. Without one, that happens on your computer.'],
 ['Your questions','They go to the AIs you gave him a key for: Groq, Gemini or Claude. If a job needs your screen or a file, that goes too. Each company has its own privacy rules, and Google may use what’s sent on Gemini’s free tier to improve its products.'],
 ['His voice','The words he says go to Microsoft, which turns them into speech.'],

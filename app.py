@@ -223,6 +223,11 @@ class Behind(threading.Thread):
         except (AttributeError, OSError, ValueError):
             pass  # he isn't running
 
+    def awake(self) -> bool:
+        """Is Steward himself running (not just his installer)?"""
+        proc = self.proc
+        return bool(proc and proc.stdin and proc.poll() is None)
+
     def stop(self):
         with self.lock:
             self.closing = True
@@ -826,7 +831,7 @@ def make_window_class():
             Pill(top, self, "Back", self.leave_history, fill=CREAM, ink=DEEP, small=True).pack(side="right")
             self.delete_button = Pill(top, self, "Delete all", self.delete_history, small=True)
             self.delete_button.pack(side="right", padx=s(8))
-            self.label(history, "Click a chat to read it. They're saved only on this computer. You can also ask about them, like "
+            self.label(history, "Click a chat to read or delete it. They're saved only on this computer. You can also ask about them, like "
                                 "\"what did I ask you yesterday?\"",
                        13, SOFT, wraplength=s(360), justify="left").pack(anchor="w", padx=s(16))
             box = tk.Frame(history, bg=DEEP)
@@ -906,12 +911,14 @@ def make_window_class():
                            "Saving chats is switched off: SAVE_CHATS in config.py.")
             box.configure(state="disabled")
             box.yview_moveto(0)
+            self.reading_chat = None
             self.delete_button.set("Delete all", enabled=bool(chats))
 
         def read_chat(self, chat, back="list"):
             """Show one old chat. back: where the Back button goes, "list" or "talk"."""
             box, day = self.history_box, ""
-            self.reading = back
+            self.reading, self.reading_chat = back, chat_history.key(chat)
+            self.delete_button.set("Delete this chat")
             self.history_title.configure(text="Old chat" if chat[0]["chat"] != chat_history.CHAT else "This chat")
             box.configure(state="normal", cursor="arrow")
             box.delete("1.0", "end")
@@ -937,15 +944,22 @@ def make_window_class():
                 self.page("talk")
 
         def delete_history(self):
-            if not messagebox.askyesno("Steward", "Delete all saved chats? They can't be brought back.",
+            """The Delete button: the chat you're reading, or in the list all of them."""
+            keys = [self.reading_chat] if self.reading_chat else None
+            if not messagebox.askyesno("Steward", ("Delete this chat? I'll also forget what I learned about you in it. It can't be brought back."
+                                                   if keys else "Delete all saved chats? I'll also forget everything I've learned about you. "
+                                                                "They can't be brought back."),
                                        icon="warning", default="no", parent=self):
                 return
+            if self.behind.awake():  # he does it, so it can't clash with something he's just saving
+                self.behind.send("delete_chats", keys=keys)
+                return  # on_history_deleted() comes next
             try:
-                chat_history.delete()
+                chat_history.delete(keys)
             except OSError as e:
                 messagebox.showerror("Steward", f"I couldn't delete the saved chats ({e}).", parent=self)
                 return
-            self.on_history_deleted()
+            self.on_history_deleted(current=keys is None or chat_history.CHAT in keys)
 
         def fill_log(self, new=None):
             self.log_box.configure(state="normal")
@@ -1380,9 +1394,14 @@ def make_window_class():
                 self.page("history")
             self.show_yourself()
 
-        def on_history_deleted(self):
-            self.chat.clear()
-            self.last_you = None
+        def on_history_deleted(self, current=True, problem=""):
+            """Chats are gone. current: the one that's going on now too."""
+            if problem:
+                messagebox.showerror("Steward", f"I couldn't delete that ({problem}).", parent=self)
+                return
+            if current:
+                self.chat.clear()
+                self.last_you = None
             self.fill_history()
 
         def on_no_microphone(self):

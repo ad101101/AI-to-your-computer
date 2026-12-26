@@ -2,8 +2,12 @@
 What Steward knows about you: your favourites and habits.
 
 - What you tell him: "remember I like pepperoni", "my favourite colour is blue".
+- What you mention while talking to him: "what should I eat? I love spicy food". The first time, he also looks through the chats
+  that were already saved. Both happen here on your computer (see mentions()), without asking the AI.
 - What he notices: the apps and well-known websites he opens for you, the food you look for nearby, and who you're
   listening to when you ask him what's playing. Something counts as a habit after HABIT_DAYS different days.
+
+He keeps with everything which chats it came from, so deleting a chat makes him forget what he learned in it.
 
 It's all in about_you.json (next to this file, only on your computer). What fits in ROOM letters goes to the AI with
 your questions, so it can use it. That limit is there because the free AIs count every word.
@@ -19,6 +23,7 @@ import time
 from collections import deque
 from pathlib import Path
 
+import chat_history
 import config
 import safety
 
@@ -29,6 +34,7 @@ LONGEST = 200        # letters in one fact
 HABIT_DAYS = 3       # on this many different days before it's a habit
 FADES = 60           # a habit not seen for this many days isn't used any more
 MOST_NAMES = 30      # of each kind he keeps count of
+MOST_DAYS = 30       # days he remembers for each name
 UNDO_SECONDS = 120   # how long "forget that" means what he just saved
 
 # kind: how to say it to the user, with the names filled in
@@ -42,6 +48,7 @@ _user_words = deque(maxlen=6)  # the user's last commands: the AI may only save 
 # ----------------------------------------------------------- the saved file ---
 
 def _load() -> dict:
+    """{"facts": [{"text", "chats"}], "seen": {kind: {name: {day: [chats]}}}, "learn": True, False or None, "read_old": bool}"""
     data = {}
     try:
         data = json.loads(FILE.read_text(encoding="utf-8"))
@@ -55,18 +62,29 @@ def _load() -> dict:
             pass
     if not isinstance(data, dict):
         data = {}
+    good = {"facts": [], "seen": {kind: {} for kind in KINDS}, "learn": data.get("learn"), "read_old": data.get("read_old") is True}
     facts, seen = data.get("facts"), data.get("seen")
-    good = {"facts": [f for f in facts if isinstance(f, str)] if isinstance(facts, list) else [],
-            "seen": {kind: {} for kind in KINDS}, "learn": data.get("learn")}
+    for fact in facts if isinstance(facts, list) else ():
+        if isinstance(fact, str):  # the first version didn't write down the chat
+            fact = {"text": fact}
+        if isinstance(fact, dict) and isinstance(fact.get("text"), str):
+            good["facts"].append({"text": fact["text"], "chats": _strings(fact.get("chats"))})
     for kind in KINDS:
         names = seen.get(kind) if isinstance(seen, dict) else None
-        for name, count in (names.items() if isinstance(names, dict) else ()):
-            try:
-                datetime.date.fromisoformat(count["last"])
-                good["seen"][kind][name] = {"days": int(count["days"]), "last": count["last"]}
-            except (KeyError, TypeError, ValueError):
-                continue
+        for name, days in (names.items() if isinstance(names, dict) else ()):
+            if isinstance(days, dict) and "last" in days:  # the first version again
+                days = {days["last"]: []}
+            for day, chats in (days.items() if isinstance(days, dict) else ()):
+                try:
+                    datetime.date.fromisoformat(day)
+                except (TypeError, ValueError):
+                    continue
+                good["seen"][kind].setdefault(name, {})[day] = _strings(chats)
     return good
+
+
+def _strings(value) -> list:
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
 
 
 def _save(data: dict):
@@ -83,26 +101,31 @@ def learning(data=None) -> bool:
 
 # ------------------------------------------------------------------ habits ---
 
-def notice(kind: str, name: str):
-    """Count that the user used this today. Never raises: the job itself matters more."""
+def _count(data: dict, kind: str, name: str, day: str, chat: str) -> bool:
+    """Write down that the user used this on some day. Once a day is enough, or one busy evening would look like a
+    habit. Returns False if that was already known."""
     name = re.sub(r"\s+", " ", name or "").strip()
     if not name or len(name) > 40:
-        return
-    today = datetime.date.today().isoformat()
+        return False
+    names = data["seen"][kind]
+    days = names.setdefault(next((n for n in names if n.lower() == name.lower()), name), {})
+    if chat in days.get(day, ()):
+        return False
+    days.setdefault(day, []).append(chat)
+    for old in sorted(days)[:-MOST_DAYS]:
+        del days[old]
+    while len(names) > MOST_NAMES:
+        del names[min((n for n in names if names[n] is not days), key=lambda n: (max(names[n]), len(names[n])))]
+    return True
+
+
+def notice(kind: str, name: str):
+    """Count that the user used this today. Never raises: the job itself matters more."""
     try:
         with _lock:
             data = _load()
-            if not learning(data):
-                return
-            names = data["seen"][kind]
-            name = next((n for n in names if n.lower() == name.lower()), name)
-            count = names.setdefault(name, {"days": 0, "last": ""})
-            if count["last"] == today:
-                return  # once a day is enough, or one busy evening would look like a habit
-            count["days"], count["last"] = count["days"] + 1, today
-            while len(names) > MOST_NAMES:
-                del names[min((n for n in names if n != name), key=lambda n: (names[n]["last"], names[n]["days"]))]
-            _save(data)
+            if learning(data) and _count(data, kind, name, datetime.date.today().isoformat(), chat_history.CHAT):
+                _save(data)
     except OSError as e:
         print(f"[about you] Couldn't save a habit: {type(e).__name__}")
 
@@ -129,9 +152,9 @@ def _habits(data: dict) -> dict:
     oldest = (datetime.date.today() - datetime.timedelta(days=FADES)).isoformat()
     found = {}
     for kind, names in data["seen"].items():
-        usual = [n for n, c in names.items() if c["days"] >= HABIT_DAYS and c["last"] >= oldest]
+        usual = [n for n, days in names.items() if len(days) >= HABIT_DAYS and max(days) >= oldest]
         if usual:
-            found[kind] = sorted(usual, key=lambda n: -names[n]["days"])[:3]
+            found[kind] = sorted(usual, key=lambda n: -len(names[n]))[:3]
     return found
 
 
@@ -169,13 +192,25 @@ def _remember(fact: str) -> str:
         return "That's too long for me to remember, sir. Do give me the short version."
     with _lock:
         data = _load()
-        facts = [f for f in data["facts"] if _about(f) != _about(fact)]
-        if len(facts) >= MOST_FACTS:
+        if not _put(data["facts"], fact, chat_history.CHAT):
             return "My list about you is full, sir. Tell me something I can forget first."
-        data["facts"] = facts + [fact]
         _save(data)
         _just_saved = (fact, time.time())
     return ""
+
+
+def _put(facts: list, text: str, chat: str) -> bool:
+    """Add a fact, in place of an older one about the same thing. Returns False if the list is full."""
+    old = next((f for f in facts if _about(f["text"]) == _about(text)), None)
+    if old is None and len(facts) >= MOST_FACTS:
+        return False
+    chats = [chat]
+    if old:
+        facts.remove(old)
+        if old["text"].lower() == text.lower():  # said again: he knows it from both chats
+            chats = [c for c in old["chats"] if c != chat] + chats
+    facts.append({"text": text, "chats": chats})
+    return True
 
 
 _YOU = {"i am": "you are", "i was": "you were", "i'm": "you're", "i've": "you've", "i'd": "you'd", "i'll": "you'll", "i": "you", "me": "you",
@@ -203,7 +238,7 @@ def _matches(what: str, data: dict) -> list:
     wanted = set(_words(what))
     if not wanted:
         return []
-    everything = [(None, f) for f in data["facts"]] + [(kind, n) for kind, names in data["seen"].items() for n in names]
+    everything = [(None, f["text"]) for f in data["facts"]] + [(kind, n) for kind, names in data["seen"].items() for n in names]
     return [(kind, text) for kind, text in everything if wanted <= set(_words(text))]
 
 
@@ -212,7 +247,7 @@ def _forget(items: list):
         data = _load()
         for kind, text in items:
             if kind is None:
-                data["facts"] = [f for f in data["facts"] if f != text]
+                data["facts"] = [f for f in data["facts"] if f["text"] != text]
             else:
                 data["seen"][kind].pop(text, None)
         _save(data)
@@ -226,6 +261,160 @@ def _say(items: list) -> str:
     return _list(["that " + (to_you(text) if kind is None else KINDS[kind].format(text)) for kind, text in items])
 
 
+# ------------------------------------------- what you mention in passing ---
+
+# Words you give him to write, send or look up aren't about you: "write to Bob: I love your car".
+_OTHER_JOB = re.compile(r"(?:(?:hey|ok|okay|so|and|now|then|also|please|can you|could you|will you|would you|i want you to|i'd like you to|go to \w+ and)[, ]+)*"
+                        r"(?:write|type|say|tell|send|message|search|google|play|translate|reply|respond|post|draft|email|e-mail|spell|repeat|read|compose|"
+                        r"fill|answer|enter|put|add|copy|paste|make|create|rewrite|fix|correct|comment|tweet|look up|find|open|pretend|imagine|sing|"
+                        r"what does|what's|what is the|how do (?:you|i) (?:say|spell|write))\b", re.I)
+_QUESTION_FIRST = re.compile(r"[^.!?\n]*\?\s+(?=i\b|i'm\b|my\b)", re.I)  # "What's a good film? I love comedies."
+_CLAUSES = re.compile(r"[.!;,\n]+\s*|\s+(?:but|because|since|although|though)\s+|\s+(?:and|so|then)\s+(?=(?:i|i'm|my|you|can|could|will|would|what|what's|which|where|"
+                      r"how|is|are|do|does|open|play|find|tell|show|give|please|recommend|suggest)\b)", re.I)
+_DOES = "listen to|play|watch|eat|drink|order|cook|wear|use|read"
+_MENTIONED = re.compile(
+    r"(?:(?:well|actually|honestly|oh|yes|yeah|no|also|and|by the way|you know|personally) )*("
+    r"i (?:(?:really|also|absolutely|just|quite|do) )*(?:(?:don't|do not|can't|cannot|never) (?:really )?)?(?:like|love|hate|prefer|enjoy|stand|dislike|adore)(?: to)? (?P<what>.+)"
+    r"|i'm (?:a |an )?(?:vegetarian|vegan|pescatarian|left[- ]handed|colou?r[- ]?blind|(?:gluten|lactose)[- ]intolerant|(?:morning|night) person)"
+    r"|i'm (?:not )?(?:really )?(?:allergic to|(?:a )?(?:big |huge |massive )?fan of|(?:really )?into) (?P<of>.+)"
+    rf"|i (?:usually|always|often|mostly|never) (?:{_DOES}) (?P<do>.+)"
+    r"|my (?:(?:absolute|all[- ]time|new) )*favou?rite (?:[\w'-]+ ){1,4}(?:is|are) (?P<fav>.+)"
+    r")", re.I)
+# Only about this moment or this conversation, not something lasting: "I like it", "I love the second one".
+_POINTS = re.compile(r"^(?:it|its|that|this|these|those|you|your|him|her|his|them|their|how|what|when|where|if|who|to know|to see|to hear|to think|to say|to be|"
+                     r"being|on|playing|not|in|at|down|broken|open|closed|gone|out|over|starting|coming|which|one|both|all|some|something|nothing|everything|anything)\b"
+                     r"|\b(?:you|your|please|this|that|these|those|here)\b"
+                     r"|^(?:the|a) (?:\w+ )*(?:ones?|way|idea|first|second|third|last|other|top|bottom|sound|look|song|video|picture|answer)\b", re.I)
+
+
+def mentions(text: str) -> list:
+    """The lasting likes and favourites in something the user said: "what can I cook? I love pasta" -> ["I love pasta"].
+    Rather too few than wrong ones: the AI can still save something with its own tool."""
+    text = re.sub(r"[ \t]+", " ", text.replace("\u2019", "'")).strip()
+    if _OTHER_JOB.match(text) and not (question := _QUESTION_FIRST.match(text)):
+        return []
+    elif _OTHER_JOB.match(text):
+        # Only a question can come before: in "Tell Bob this? I love it" the rest may still be the message.
+        if not re.match(r"(?:what|how)\b|(?:can|could) you (?:find|play|tell me|recommend)\b|find|play|tell me", text, re.I):
+            return []
+        text = text[question.end():]
+    found = []
+    for sentence in re.findall(r"[^.!?\n]+[.!?\n]*", text):
+        clauses = [c.strip() for c in _CLAUSES.split(sentence.rstrip(" .!?\n")) if c and c.strip()]
+        for number, clause in enumerate(clauses):
+            m = _MENTIONED.fullmatch(clause)
+            if not m or (number == len(clauses) - 1 and sentence.rstrip().endswith("?")):
+                continue  # "I like pizza?"
+            what = m["what"] or m["of"] or m["do"] or m["fav"] or ""
+            if len(what.split()) <= 8 and not _POINTS.search(what) and not _NOT_LASTING.search(clause) and not _SECRET.search(clause):
+                found.append(m[1][0].upper() + m[1][1:])
+    return found
+
+
+def learn_from(cmd: str):
+    """Pick up likes from what the user just said. Never raises."""
+    found = mentions(cmd)
+    if not found:
+        return
+    try:
+        with _lock:
+            data = _load()
+            if not learning(data):
+                return
+            for fact in found:
+                if _put(data["facts"], fact, chat_history.CHAT):
+                    print(f"[about you] Noted: {fact}")
+            _save(data)
+    except OSError as e:
+        print(f"[about you] Couldn't save that: {type(e).__name__}")
+
+
+def read_old_chats():
+    """Once: learn from the chats that were saved before he could do this. Everything after that is learned as it's said."""
+    import places
+    try:
+        with _lock:
+            data = _load()
+            if data["read_old"] or not learning(data):
+                return
+            facts, count = [], 0
+            for chat in chat_history.chats():
+                key = chat_history.key(chat)
+                if key == chat_history.CHAT:
+                    continue
+                for message in chat:
+                    text, day = message["text"], datetime.date.fromtimestamp(message["t"]).isoformat()
+                    if message["who"] == "said":
+                        m = re.fullmatch(r"Opened ([\w' -]+), sir\.", text)
+                        if m and len(m[1].split()) <= 4 and not re.match(r"(?:the|it)\b", m[1]) and " in " not in m[1]:
+                            import sites
+                            site = sites.find(m[1])
+                            count += _count(data, "sites" if site else "apps", site or m[1], day, key)
+                        m = re.fullmatch(r"You're listening to .+ by (.+), sir\.", text)
+                        if m:
+                            count += _count(data, "music", m[1], day, key)
+                        continue
+                    if "\n" in text or len(text.split()) > 40:
+                        continue  # probably pasted, so not their own words
+                    wanted = places.understand(text)
+                    if wanted and wanted[0] == "find":
+                        count += _count(data, "food", places.food(wanted[1]), day, key)
+                    wanted = understand(text)
+                    if wanted and wanted[0] == "remember":
+                        if not _SECRET.search(wanted[1]) and len(wanted[1]) <= LONGEST:
+                            _put(facts, wanted[1], key)
+                    elif wanted and wanted[0] == "forget all":
+                        facts.clear()
+                    elif _FORGET_THAT.fullmatch(_plain(text)):
+                        del facts[-1:]
+                    elif (m := _FORGET.fullmatch(_plain(text))) and _words(m[1]):
+                        facts = [f for f in facts if not set(_words(m[1])) <= set(_words(f["text"]))]
+                    else:
+                        for fact in mentions(text):
+                            _put(facts, fact, key)
+            # What he already knew is newer, so it wins.
+            for fact in data["facts"]:
+                same = next((f for f in facts if _about(f["text"]) == _about(fact["text"])), None)
+                if same:
+                    facts.remove(same)
+                    if same["text"].lower() == fact["text"].lower():
+                        fact["chats"] = same["chats"] + [c for c in fact["chats"] if c not in same["chats"]]
+            data["facts"] = (facts + data["facts"])[-MOST_FACTS:]
+            data["read_old"] = True
+            _save(data)
+            if facts or count:
+                print(f"[about you] Learned from your saved chats: {len(facts)} likes and favourites. Ask me: what do you know about me?")
+    except OSError as e:
+        print(f"[about you] Couldn't learn from the saved chats: {type(e).__name__}")
+
+
+def forget_chats(keys=None):
+    """Chats were deleted: forget what he only knew from those. None = all chats, so everything. Raises OSError."""
+    global _just_saved
+    with _lock:
+        data = _load()
+        if keys is None:
+            data["facts"], data["seen"] = [], {kind: {} for kind in KINDS}
+            data["read_old"] = True
+            FILE.with_suffix(".damaged").unlink(missing_ok=True)
+        else:
+            gone = set(keys)
+
+            def left(chats):  # None if nothing is left of where it came from
+                rest = [c for c in chats if c not in gone]
+                return rest if rest or not chats else None
+
+            data["facts"] = [{**f, "chats": left(f["chats"])} for f in data["facts"] if left(f["chats"]) is not None]
+            for names in data["seen"].values():
+                for name in list(names):
+                    names[name] = {day: left(chats) for day, chats in names[name].items() if left(chats) is not None}
+                    if not names[name]:
+                        del names[name]
+        _just_saved = None
+        _user_words.clear()
+        _save(data)
+
+
 # ------------------------------------------------------------ for the AI ---
 
 def heard(cmd: str):
@@ -236,7 +425,7 @@ def heard(cmd: str):
 def for_persona() -> str:
     """What the AI gets to know with every question."""
     data = _load()
-    facts = data["facts"]
+    facts = [f["text"] for f in data["facts"]]
     if sum(map(len, facts)) > ROOM:
         # Too much for every question: what fits this one first, then the newest.
         asked = set(_words(safety.current_command))
@@ -353,11 +542,11 @@ def for_history(cmd: str) -> str:
 
 def _show() -> str:
     data = _load()
-    facts = [to_you(f) for f in data["facts"]]
+    facts = [to_you(f["text"]) for f in data["facts"]]
     habits = [KINDS[kind].format(_list(names)) for kind, names in _habits(data).items()]
     if not facts and not habits:
         return ("Nothing yet, sir, besides your name. Tell me something, such as: remember I like pepperoni."
-                + (" I'll pick up your habits as we go." if learning(data) else ""))
+                + (" I'll also pick things up as we go." if learning(data) else ""))
     import window_link
     everything = facts[::-1] + habits
     note = "\n".join(["What I know about you:", *(f"- {line[0].upper()}{line[1:]}" for line in everything)])
@@ -385,8 +574,9 @@ def reply_to(cmd: str):
             with _lock:
                 data = _load()
                 data["learn"] = what == "on"
+                data["read_old"] = data["read_old"] or what == "off"  # or he'd go back later to what was said meanwhile
                 _save(data)
-            return ("Very good, sir. I'll learn your habits as we go." if what == "on" else
+            return ("Very good, sir. I'll learn your likes and habits as we go." if what == "on" else
                     "I've stopped learning your habits, sir, and I won't use the ones I have. To delete them, say: forget my habits."), what == "off"
         if what == "forget last":
             items, _just_saved = [(None, _just_saved[0])], None
@@ -404,6 +594,7 @@ def reply_to(cmd: str):
             with _lock:
                 data = _load()
                 data["seen"] = {kind: {} for kind in KINDS}
+                data["read_old"] = True  # don't find it all again in the old chats
                 if not habits_only:
                     data["facts"], _just_saved = [], None
                 _save(data)

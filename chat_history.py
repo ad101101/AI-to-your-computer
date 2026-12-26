@@ -5,7 +5,8 @@ What you ask him and what he answers is saved in chat_history.jsonl (next to thi
 computer), one line per message. Every time he starts, a new chat begins. The History page in his window
 lists the old ones, and the AI looks something up here when you ask about an earlier chat (the past_chats tool).
 
-Say "show me my chat history", "open my last chat" or "delete my chat history". Switch saving off with SAVE_CHATS in config.py.
+Say "show me my chat history", "open my last chat", "delete this chat", "delete the chat about pizza" or "delete all my chats".
+Deleting a chat also makes him forget what he learned about you in it (about_you.py). Switch saving off with SAVE_CHATS in config.py.
 """
 import datetime
 import json
@@ -85,6 +86,11 @@ def chats() -> list:
     return found
 
 
+def key(chat: list) -> str:
+    """What a chat is called in the files. The first version gave them no number, so there it's when the chat began."""
+    return chat[0]["chat"] or f"old-{int(chat[0]['t'])}"
+
+
 def last_chat() -> list:
     """The chat before this one. Empty if there is none."""
     return next((chat for chat in reversed(chats()) if chat[0]["chat"] != CHAT), [])
@@ -110,12 +116,40 @@ def tidy():
             pass  # nothing saved yet, or the window is reading it: next time
 
 
-def delete():
-    """Forget every saved chat. Raises OSError if that doesn't work."""
+def delete(keys=None, and_since: float = None):
+    """Delete the chats with these keys, or every chat, and forget what he learned in them. Raises OSError if that doesn't work.
+    and_since: also drop what was said in this chat from then on, because his question names the chat he's deleting."""
     global _asked
+    import about_you
+    # First what he learned: if the second half fails, the chat is still in the list to try again.
+    about_you.forget_chats(keys)
     with _lock:
-        FILE.unlink(missing_ok=True)
-        _asked = False  # so his "I've deleted it" isn't the first line of the new one
+        if keys is None:
+            FILE.unlink(missing_ok=True)
+        else:
+            keep = [m for chat in chats() if key(chat) not in keys for m in chat
+                    if and_since is None or m["chat"] != CHAT or m["t"] < int(and_since)]
+            shorter = FILE.with_suffix(".new")
+            shorter.write_text("".join(json.dumps(m, ensure_ascii=False) + "\n" for m in keep), encoding="utf-8")
+            os.replace(shorter, FILE)
+        if keys is None or CHAT in keys or and_since is not None:
+            _asked = False  # so his "I've deleted it" isn't saved
+
+
+def find(about: str = "", day: str = "") -> list:
+    """The saved chats about something, or from some day. Not the one going on now, unless it's asked for by day."""
+    if day:
+        wanted = _day(day)
+        return [chat for chat in chats() if wanted and datetime.date.fromtimestamp(chat[0]["t"]) == wanted]
+    starts = _starts(about)
+    return [chat for chat in chats() if starts and key(chat) != CHAT
+            and all(start.search(" ".join(m["text"] for m in chat).lower()) for start in starts)]
+
+
+def _starts(about: str) -> list:
+    """Patterns for the words that matter, without plural s."""
+    words = {w for w in re.findall(r"\w+", about.lower()) if w not in _SMALL_WORDS}
+    return [re.compile(rf"\b{re.escape(w[:-1] if len(w) > 3 and w.endswith('s') else w)}") for w in words]
 
 
 def day_name(t: float) -> str:
@@ -165,9 +199,8 @@ def past_chats(about: str = "", day: str = "") -> str:
         if wanted is None:
             return "Give the day as 'today', 'yesterday', a weekday or YYYY-MM-DD."
         talks = [talk for talk in talks if datetime.date.fromtimestamp(talk[0]["t"]) == wanted]
-    words = {w for w in re.findall(r"\w+", about.lower()) if w not in _SMALL_WORDS}
-    if words:
-        starts = [re.compile(rf"\b{re.escape(w[:-1] if len(w) > 3 and w.endswith('s') else w)}") for w in words]
+    starts = _starts(about)
+    if starts:
         found = []
         for number, talk in enumerate(talks):
             text = " ".join(message["text"] for message in talk).lower()
@@ -210,7 +243,30 @@ _LAST = re.compile(rf"{_START}(?:show|open|see|view|bring up|pull up|go back to)
                    rf"(?:last|previous|most recent) (?:chat|conversation){_END}")
 
 
-def understand(cmd: str):
-    """ "show", "last", "delete", or None if this isn't about the saved chats."""
+_GO = rf"{_START}(?:delete|clear|erase|wipe|remove|forget|get rid of)"
+_CHAT = r"(?:chat|conversation)"
+_DAY = r"(?P<day>today|yesterday|(?:last )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)"
+_DELETE_ALL = re.compile(rf"{_GO} (?:all|every one)(?: of)? (?:(?:my|our|your|the|these|those) )?(?:(?:saved|old|past|previous|earlier) )*(?:{_CHAT}s?|{_CHAT}s? history|history){_END}")
+_DELETE_ONE = [(what, re.compile(rf"{_GO} {pattern}{_END}")) for what, pattern in (
+    ("this", rf"(?:this|our current|the current)(?: whole| entire)? {_CHAT}(?: history)?"),
+    ("last", rf"(?:my|our|the) (?:last|previous|most recent) {_CHAT}"),
+    ("day", rf"(?:all )?(?:(?:my|our|the) )?{_CHAT}s? (?:from|of|on|we had) {_DAY}"),
+    ("day", rf"(?:all )?{_DAY} s {_CHAT}s?"),
+    ("about", rf"(?:all )?(?:(?:my|our|the|that|every|any) )?(?:(?:old|saved|past) )?{_CHAT}s? (?:about|regarding|where (?:we|i|you) (?:talked|spoke|chatted|asked)(?: you)? about) (?P<about>.+?)"),
+    ("pick", rf"(?:a|one|some|an old|a specific|a certain|one of (?:my|our|the))(?: (?:old|saved|past|specific))? {_CHAT}s?"))]
+
+
+def understand_delete(cmd: str):
+    """Which chats to delete, as ("this" or "last" or "day" or "about" or "pick", which day or what about). None if it isn't that."""
     text = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", cmd.lower())).strip()
-    return "last" if _LAST.fullmatch(text) else "show" if _SHOW.fullmatch(text) else "delete" if _DELETE.fullmatch(text) else None
+    for what, pattern in _DELETE_ONE:
+        m = pattern.fullmatch(text)
+        if m:
+            return what, m.groupdict().get("day") or m.groupdict().get("about") or ""
+    return None
+
+
+def understand(cmd: str):
+    """ "show", "last", "delete" (all of them), or None if this isn't about the saved chats. See also understand_delete()."""
+    text = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", cmd.lower())).strip()
+    return "last" if _LAST.fullmatch(text) else "show" if _SHOW.fullmatch(text) else "delete" if _DELETE.fullmatch(text) or _DELETE_ALL.fullmatch(text) else None

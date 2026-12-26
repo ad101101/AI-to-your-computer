@@ -149,7 +149,11 @@ Steward saves your chats, so they're still there after you close him.
 - **All old chats:** press **History**, or say "show me my chat history". Click a chat in the list to read it.
 - **Ask about it:** "what did I ask you yesterday?" or "what was that pizza place you told me about?". He only looks in the
   old chats when you ask, and takes just the few lines that fit, so it uses little of your free limit.
-- **Delete it:** press **History**, then **Delete all**, or say "delete my chat history". He asks first.
+- **Delete one chat:** press **History**, click the chat, then **Delete this chat**. Or say "delete this chat", "delete our last chat",
+  "delete the chat about pizza" or "delete yesterday's chats".
+- **Delete them all:** press **History**, then **Delete all**, or say "delete all my chats". He always asks first.
+- **What he learned goes too:** when you delete a chat, he also forgets what he learned about you in it. If you told him the same
+  thing in another chat, he still knows it from there. Deleting all chats makes him forget all your likes and habits.
 - **Privacy:** the chats are in `chat_history.jsonl` in Steward's app folder, on your computer only. It's an ordinary text file, so
   anyone who uses your computer account can read it. When you ask about an old chat, the lines he finds go to the AI that does his
   thinking. API keys you paste by accident are left out. He keeps about the last 4,000 messages.
@@ -159,15 +163,17 @@ Steward saves your chats, so they're still there after you close him.
 
 Steward gets to know you, so he can use it later ("what should I have for dinner?", "open my favourite app").
 
-- **Tell him:** "remember I like pepperoni" or "my favourite colour is blue". If you mention something like "I'm vegetarian" while
-  talking to him, he may save that by himself.
+- **Just talk to him:** when you say "what should I eat? I love spicy food" or "I'm vegetarian", he picks that up by himself.
+  Clear sentences work best. He doesn't pick up what you paste, or words you want him to write or send.
+- **Or tell him:** "remember I like pepperoni" or "my favourite colour is blue".
+- **Your old chats:** the first time, he also looks through the chats you already have. That happens on your own computer.
 - **Your habits:** he notices the apps and well-known websites he opens for you, the food you look for nearby, and who you're
   listening to when you ask him what's playing. After three different days it counts as a habit. He doesn't see what you open yourself.
 - **See it:** "what do you know about me?" He says a few things and shows the whole list in his window.
 - **Changed your mind?** Just tell him the new thing. Or say "forget that I like pepperoni", or "forget that" right after he saved something.
-- **Start over:** "forget my habits", or "forget everything about me". He asks first. What you said is also in your past chats,
-  which you delete separately.
-- **Don't want it?** Say "stop learning my habits", or set `LEARN_HABITS = False` in `config.py`. He still remembers what you ask him to.
+- **Start over:** "forget my habits", or "forget everything about me". He asks first. Your past chats stay;
+  to delete those too, see [Past chats](#past-chats).
+- **Don't want it?** Say "stop learning my habits", or set `LEARN_HABITS = False` in `config.py`. He still remembers what you ask him to remember.
 - **Privacy:** it's in `about_you.json` in his app folder, on your computer only. It's an ordinary text file, so anyone who uses your
   computer account can read it. What he knows about you goes to the AI along with your questions. If you've told him a
   lot, only the part that fits best goes along, so it uses little of your free limit. He refuses to save passwords and card numbers.

@@ -176,7 +176,8 @@ def sounds_meant_for_me(heard: str) -> bool:
         return False  # a goodbye on the TV mustn't switch Steward off
     text = re.sub(r"^i(?:'d| would)? (?:want|need|like) you to ", "", LEAD_INS.sub("", text))
     if timers.understand(text) or suggestions.understand(text) or reader.understand(text) or turn_sound.understand(text) \
-            or my_calendar.understand(text) or places.understand(text) or about_you.meant_for_him(heard):
+            or my_calendar.understand(text) or places.understand(text) or about_you.meant_for_him(heard) \
+            or chat_history.understand(text) == "delete" or chat_history.understand_delete(text):
         return True  # "cancel the timer", "ten minute timer", "no more break reminders", "carry on reading", "and tomorrow?"
     words = len(text.split())
     if words > 40:
@@ -655,12 +656,26 @@ def main():
     import tools
     from voice import Ears, Mouth, TypedEars
 
+    chats_deleted = threading.Event()  # in the window, so the AI must start afresh
+
+    def delete_from_window(keys):
+        try:
+            chat_history.delete(keys)
+        except OSError as e:
+            print(f"[history] Couldn't delete it: {e}")
+            window_link.send("history_deleted", problem=str(e))
+            return
+        chats_deleted.set()
+        window_link.send("history_deleted", current=keys is None or chat_history.CHAT in keys)
+
     if args.window:
+        window_link.on_delete_chats = delete_from_window
         window_link.start(on_stop=lambda: safety.panic("you pressed Stop"))
     # On Windows the shortcut and the window look after the key that opens him (see app.py).
     safety.start_panic_hotkey(open_window=(lambda: window_link.send("show"))
                               if args.window and sys.platform != "win32" else None)
     chat_history.tidy()
+    about_you.read_old_chats()
     webpages.start()  # the line to the Chrome helper
     quick_click.start()  # finds buttons by name
     mouth = Mouth(silent=args.quiet)
@@ -742,6 +757,10 @@ def main():
         """Deal with one command. Returns False when Steward should shut down.
         passage: it's a long or pasted text (see is_passage), so only the AI looks at it."""
         nonlocal asked_back, last_question, answer_until
+        if chats_deleted.is_set():
+            chats_deleted.clear()
+            brain.reset()
+        began = time.time()
         # A yes to what he just asked counts for the safety checks too, so nothing is asked twice.
         chat_history.add("you", cmd if passage else about_you.for_history(cmd))
         if not passage:
@@ -786,6 +805,10 @@ def main():
             NAME_ONLY_FILE.write_text("Steward only answers when he hears his name. Delete this file to undo.\n")
             mouth.say("Very good, sir. I'll wait until I hear my name.")
             return True
+        which = chat_history.understand_delete(cmd)
+        if which:
+            mouth.say(delete_chats(*which, began))
+            return True
         about_history = chat_history.understand(cmd)
         if about_history:
             mouth.say(delete_history() if about_history == "delete" else show_history(about_history == "last"))
@@ -799,6 +822,7 @@ def main():
                 brain.reset()  # or he'd still know it from this conversation
             mouth.say(reply)
             return True
+        about_you.learn_from(cmd)
         cmd = picture_hint(KRILLION.sub(r"\1Krillion", cmd))
         return answer(cmd, quick_places(cmd) or quick_timer(cmd) or quick_schedule(cmd) or quick_suggestions(cmd) or quick_ding(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_game(cmd) or quick_question(cmd) or quick_button(cmd)
                       or quick_open(cmd))
@@ -819,8 +843,45 @@ def main():
             print(f"{chat_history.clock(message['t'])}  {'You' if message['who'] == 'you' else his_name.current}: {message['text']}")
         return "That was our last chat, sir." if last else "Those are the latest of our past chats, sir."
 
+    def delete_chats(what: str, detail: str, began: float) -> str:
+        """Delete this chat, the last one, or those from a day or about something. began: when the user asked for it."""
+        if what == "pick":
+            if args.window:
+                window_link.send("history")
+                return "Which one, sir? Click it in the list, and then press Delete this chat."
+            return "Which one, sir? Say, for example: delete the chat about pizza, or delete yesterday's chats."
+        if what == "this":
+            found = [chat for chat in chat_history.chats() if chat_history.key(chat) == chat_history.CHAT]
+        elif what == "last":
+            found = [chat for chat in [chat_history.last_chat()] if chat]
+        else:
+            found = chat_history.find(**{what: detail})
+        if not found:
+            return ("There's no saved chat from then, sir." if what == "day" else f"I found no saved chat about {detail}, sir." if what == "about" else
+                    "There's no such chat, sir.")
+        names = [f'"{chat_history.title(chat)}", from {chat_history.day_name(chat[0]["t"])}' for chat in found]
+        if what == "this":
+            question = "Shall I delete this chat"
+        elif len(found) == 1:
+            question = f"Shall I delete the chat {names[0]}"
+        else:
+            print("[history] These fit:\n" + "\n".join(names))
+            question = f"Shall I delete {len(found)} chats, such as {names[-1]}"
+        if not safety.confirm(question + ", and forget what I learned about you in it? It can't be brought back." if len(found) == 1 else
+                              question + ", and forget what I learned about you in them? They can't be brought back.", "delete", "saved chats"):
+            return "Very good, sir. I've kept " + ("it." if len(found) == 1 else "them.")
+        keys = [chat_history.key(chat) for chat in found]
+        try:
+            chat_history.delete(keys, and_since=began)
+        except OSError as e:
+            print(f"[history] Couldn't delete it: {e}")
+            return "I couldn't delete that, sir. The reason is in the details."
+        brain.reset()
+        window_link.send("history_deleted", current=chat_history.CHAT in keys)
+        return ("That chat is" if len(found) == 1 else f"Those {len(found)} chats are") + " gone, sir, and so is what I learned about you there."
+
     def delete_history() -> str:
-        if not safety.confirm("Shall I delete all our saved chats? They can't be brought back.", "delete", "saved chats"):
+        if not safety.confirm("Shall I delete all our saved chats, and forget everything I've learned about you? They can't be brought back.", "delete", "saved chats"):
             return "Very good, sir. I've kept them."
         try:
             chat_history.delete()
@@ -829,7 +890,7 @@ def main():
             return "I couldn't delete the saved chats, sir. The reason is in the details."
         brain.reset()
         window_link.send("history_deleted")
-        return "Our saved chats are gone, sir."
+        return "Our saved chats are gone, sir, and I've forgotten what I learned about you."
 
     def answer(cmd: str, reply=None) -> bool:
         """Say the reply. Without one, ask the AI first."""
