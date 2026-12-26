@@ -43,7 +43,8 @@ MAX_HISTORY_MESSAGES = 40
 # look back at it and ask him about it later. False = save nothing new.
 SAVE_CHATS = True
 
-# Notice your habits, such as the apps you often open (in about_you.json, only on your computer), so he can use them later.
+# Pick up your likes from what you say to him, and habits such as the apps you often open, so he can use them later. The first
+# time he also looks through your saved chats. It's kept in about_you.json, only on your computer.
 # You can also say "stop learning my habits", which wins over what's here. What you ask him to remember is always saved.
 LEARN_HABITS = True
 

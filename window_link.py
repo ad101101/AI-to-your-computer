@@ -3,7 +3,8 @@ The line between Steward and his window.
 
 app.py (the window) starts steward.py in the background and talks to it through this file:
 - Steward -> window: what he says, what he heard, what he's doing (as small JSON messages).
-- window -> Steward: what you typed, the Yes and No buttons, Stop, and the microphone and ding switches.
+- window -> Steward: what you typed, the Yes and No buttons, Stop, and the microphone and ding switches,
+  and which chats to delete.
 
 When Steward runs in a terminal instead, `active` stays False and everything here does nothing.
 """
@@ -32,6 +33,7 @@ _level_sent = 0.0
 _timers_shown = []
 _asked = 0  # number of the last thing ask_window() asked
 _replies = {}
+on_delete_chats = lambda keys: None  # steward.py fills this in: you pressed Delete in History (keys None = all)
 now = ""  # what he's doing, see status()
 
 
@@ -131,6 +133,8 @@ def _read(lines, on_stop):
             called_until = time.time() + 20
         elif kind == "mic":
             muted.clear() if message.get("on") else muted.set()
+        elif kind == "delete_chats":
+            on_delete_chats(message.get("keys"))
         elif kind == "turn_sound":
             import turn_sound
             turn_sound.use(message.get("on") is True)

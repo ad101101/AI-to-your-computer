@@ -309,11 +309,18 @@ def _find(what: str, near: str = ""):
     global _last
     spot = _look_up(near) if near else location()
     found = search(what, spot)
-    if found and re.search("restaurant|cafe", " ".join(_kind(what) or [])):  # only food: a clinic is nobody's business
-        about_you.notice("food", _SHOP_WORDS.sub("", re.sub(r"s$", "", what.lower().strip())))
+    if found:
+        about_you.notice("food", food(what))
     with _lock:
         _last = {"what": what, "near": near, "found": found[:SHOWN], "miles": spot["country"] in MILES, "time": time.time()}
     return found, spot
+
+
+def food(what: str) -> str:
+    """ "pizza restaurants" -> "pizza", for his list of your habits. "" if it isn't food: a clinic is nobody's business."""
+    if not re.search("restaurant|cafe", " ".join(_kind(what) or [])):
+        return ""
+    return _SHOP_WORDS.sub("", re.sub(r"s$", "", what.lower().strip()))
 
 
 def recent():
