@@ -332,8 +332,8 @@ class Ears:
                                            without_timestamps=True,
                                            initial_prompt=hint())
             text = " ".join(_keep_speech(segments, lambda s, k: getattr(s, k))).strip()
-        if text.lower().strip(" .!?,") in HALLUCINATIONS:
-            text = ""
+        if text.lower().strip(" .!?,") in HALLUCINATIONS or safety.PANIC.is_set():
+            text = ""  # just noise, or you pressed Stop while he was working out what you said
         if text:
             print(f"You: {text}")
             if not self.in_background:
