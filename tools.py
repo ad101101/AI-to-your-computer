@@ -24,6 +24,7 @@ import chat_history
 import config
 import cputemp
 import gputemp
+import my_calendar
 import quick_answer
 import reader
 import roblox
@@ -906,6 +907,11 @@ TOOLS = [
     _tool("check_timers", "See which timers are running and how much time is left."),
     _tool("cancel_timer", "Cancel a running timer.",
           {"which": {"type": "string", "description": "Its label or length, or 'all'. Leave out if only one is running."}}),
+    _tool("my_schedule", "Look in the user's own calendar: what they have on some day, when they're free, or when something is. "
+          "You can only look: you can't add, change or delete events. For a reminder use set_timer.",
+          {"day": {"type": "string", "description": "today, tomorrow, a weekday, 'this week', 'next week' or YYYY-MM-DD. Default today."},
+           "days": {"type": "integer", "description": "How many days from there. Default 1."},
+           "about": {"type": "string", "description": "A word from the event's name, e.g. 'dentist', to find when it is."}}),
     _tool("look_at_picture", "Look at a picture file and answer a question about it (what's in it, read its "
           "text, describe it). Leave path empty for the picture the user just gave you; use "
           "'latest screenshot' or 'latest picture' when they ask about their newest one; or give a file path.",
@@ -956,6 +962,7 @@ HANDLERS = {
     "suggestion_settings": suggestions.suggestion_settings, "time_at_computer": suggestions.time_at_computer,
     "now_playing": now_playing, "turn_sound": turn_sound.turn_sound,
     "set_timer": timers.set_timer, "check_timers": timers.check_timers, "cancel_timer": timers.cancel_timer,
+    "my_schedule": my_calendar.my_schedule,
     "work_in_word": word_app.work_in_word,
     "use_screen": screen.use_screen, "look_at_screen": screen.look_at_screen,
     "answer_on_page": quick_answer.answer_on_page,

@@ -54,6 +54,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `roblox.py` | Plays the Roblox game that's open: looks, presses keys, clicks, and stays away from Robux (Windows). |
 | `browser_window.py` | Finds the browser window you're using, so pages open there. |
 | `webpages.py` + `chrome-helper/` | Reads and fills in web pages in Chrome. The folder is the small Chrome extension that does it. |
+| `my_calendar.py` | Reads your calendar through its private link, to tell you what's on your schedule. |
 | `safety.py` | Panic stop and yes/no confirmations. |
 | `turn_sound.py` | Switches the ding for "your turn" on and off. |
 | `chat_history.py` | Saves your chats, and looks things up in them. |
@@ -107,7 +108,7 @@ python steward.py --text     # try this first: you type, he talks back and acts
 python steward.py            # full voice mode: just ask "What time is it?"
 ```
 
-Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "what song am I listening to?", "how busy is my CPU?", "how hot is my CPU?", "how hot is my GPU?", "what's in my latest screenshot?", "search for pizza near me in Google Maps", "open YouTube and play the second video", "what does this error on my screen mean?", "set a timer for 10 minutes", "is my latest download safe?".
+Things to try: "open Notepad", "search the web for weather in London", "set the volume to 30", "what's on my Desktop?", "make a file on my Desktop called shopping.txt with eggs and milk", "type hello world", "what song am I listening to?", "how busy is my CPU?", "how hot is my CPU?", "how hot is my GPU?", "what's in my latest screenshot?", "search for pizza near me in Google Maps", "open YouTube and play the second video", "what does this error on my screen mean?", "set a timer for 10 minutes", "what's on my schedule today?", "is my latest download safe?".
 
 Just ask: "What's 3 plus 3?" or "Open Spotify". You don't have to say "Steward" first. Without his name he only reacts to things that sound like a question or a request.
 
@@ -161,6 +162,27 @@ Steward saves your chats, so they're still there after you close him.
 
 When the time is up, Steward plays a chime and tells you. Timers only run while Steward is open and the computer is awake,
 and the longest is 24 hours. The panic stop silences a timer that's going off, but leaves the others running.
+
+## Your schedule
+
+Ask "what's on my schedule today?", "am I free on Friday?", "what do I have next week?" or "what's my next meeting?".
+Steward reads your calendar through its private link, which is free. You set it up once:
+
+- **Google Calendar** (on a computer): open [calendar.google.com](https://calendar.google.com), click the gear, then **Settings**.
+  On the left, click your calendar's name, then **Integrate calendar**. Copy the link under **Secret address in iCal format**.
+- **Outlook.com:** in the calendar, open **Settings > Calendar > Shared calendars**. Under **Publish a calendar**, pick your
+  calendar and how much it shows, click **Publish**, and copy the **ICS** link.
+- **Others:** iCloud, Canvas and many school sites have a calendar link too. It starts with `webcal://` or ends in `.ics`.
+
+Paste the link into Steward's window and press Enter. Paste another one to add a second calendar.
+
+- **He can only look.** He can't add, change or delete anything in your calendar.
+- **Keep the link to yourself:** anyone who has it can read your calendar. Steward saves it in `calendar_link.txt` in his app
+  folder, and leaves it out of the chat history and what goes to the AI. If it ever leaks, press **Reset** next to it in Google Calendar.
+- **Privacy:** he answers simple questions himself. For trickier ones ("when is my dentist appointment?"), the events he finds go
+  to the AI that does his thinking. His answers are saved in the chat history on your computer.
+- **Can't find the secret address?** With a school or work account, the people who run it may have switched it off.
+- Say "forget my calendar" to disconnect it.
 
 ## Break reminders and warnings
 
@@ -406,6 +428,6 @@ Listening (Whisper) and speaking (edge-tts, no key needed) are free. The brain c
 ## What's next (planned)
 
 1. A proper wake-word detector so Whisper isn't running on every sound.
-2. More tools: media play/pause, window switching, calendar.
+2. More tools: media play/pause, window switching, adding things to your calendar.
 3. Optional ElevenLabs voice for an even more realistic Steward (paid).
 4. Screenshot-based computer use, so he can see the screen and click things.
