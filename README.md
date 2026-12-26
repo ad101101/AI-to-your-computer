@@ -149,7 +149,7 @@ Steward saves your chats, so they're still there after you close him.
 - **All old chats:** press **History**, or say "show me my chat history". Click a chat in the list to read it.
 - **Ask about it:** "what did I ask you yesterday?" or "what was that pizza place you told me about?". He only looks in the
   old chats when you ask, and takes just the few lines that fit, so it uses little of your free limit.
-- **Delete one chat:** press **History**, click the chat, then **Delete this chat**. Or say "delete this chat", "delete our last chat",
+- **Delete one chat:** press **History**, then the trash can next to the chat (or open the chat and press **Delete this chat**). Or say "delete this chat", "delete our last chat",
   "delete the chat about pizza" or "delete yesterday's chats".
 - **Delete them all:** press **History**, then **Delete all**, or say "delete all my chats". He always asks first.
 - **What he learned goes too:** when you delete a chat, he also forgets what he learned about you in it. If you told him the same

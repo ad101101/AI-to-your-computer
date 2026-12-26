@@ -848,7 +848,7 @@ def main():
         if what == "pick":
             if args.window:
                 window_link.send("history")
-                return "Which one, sir? Click it in the list, and then press Delete this chat."
+                return "Which one, sir? Press the trash can next to it in the list."
             return "Which one, sir? Say, for example: delete the chat about pizza, or delete yesterday's chats."
         if what == "this":
             found = [chat for chat in chat_history.chats() if chat_history.key(chat) == chat_history.CHAT]

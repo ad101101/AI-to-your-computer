@@ -328,6 +328,30 @@ def disc(size, colour_at):
     return png(size, size, rows + rows[:size // 2][::-1])
 
 
+def trash_can(size, ink, fill, behind):
+    """A trash can in a round-cornered box, for the list of chats."""
+    ink, fill, behind = rgb(ink), rgb(fill), rgb(behind)
+
+    def near(x, y, x1, y1, x2, y2):  # how far from this line
+        t = max(0, min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2)))
+        return math.hypot(x - x1 - t * (x2 - x1), y - y1 - t * (y2 - y1))
+
+    # On a square of 32: the lid, its handle, the can, and two stripes on it.
+    lines = [(9, 11, 23, 11), (13.5, 10.5, 13.5, 8), (13.5, 8, 18.5, 8), (18.5, 8, 18.5, 10.5),
+             (10.8, 11, 11.8, 24), (11.8, 24, 20.2, 24), (20.2, 24, 21.2, 11), (14.4, 14.5, 14.6, 20.5), (17.6, 14.5, 17.4, 20.5)]
+    k, rows = size / 32, []
+    for py in range(size):
+        row = bytearray()
+        for px in range(size):
+            x, y = (px + 0.5) / k, (py + 0.5) / k
+            edge = 7 - math.hypot(max(0, abs(x - 16) - 9), max(0, abs(y - 16) - 9))  # how far inside the box
+            line = 0.85 - min(near(x, y, *each) for each in lines)
+            colour = mix(behind, fill, max(0, min(1, edge * k + 0.5)))
+            row += bytes(mix(colour, ink, max(0, min(1, line * k + 0.5))))
+        rows.append(bytes(row))
+    return png(size, size, rows)
+
+
 def icon_pictures():
     """The pictures inside steward.ico, biggest last."""
     data = (HERE / "steward.ico").read_bytes()
@@ -831,7 +855,7 @@ def make_window_class():
             Pill(top, self, "Back", self.leave_history, fill=CREAM, ink=DEEP, small=True).pack(side="right")
             self.delete_button = Pill(top, self, "Delete all", self.delete_history, small=True)
             self.delete_button.pack(side="right", padx=s(8))
-            self.label(history, "Click a chat to read or delete it. They're saved only on this computer. You can also ask about them, like "
+            self.label(history, "Click a chat to read it, or its trash can to delete it. They're saved only on this computer. You can also ask about them, like "
                                 "\"what did I ask you yesterday?\"",
                        13, SOFT, wraplength=s(360), justify="left").pack(anchor="w", padx=s(16))
             box = tk.Frame(history, bg=DEEP)
@@ -846,6 +870,12 @@ def make_window_class():
             self.history_box.tag_configure("day", font=self.font(15, "bold"), foreground=CREAM, spacing1=s(12))
             self.history_box.tag_configure("title", foreground=INK, spacing1=s(6), spacing3=0)
             self.history_box.tag_configure("time", font=self.font(12), foreground=SOFT, spacing3=s(6))
+            # The trash cans line up on the right, however wide the window is.
+            self.history_box.bind("<Configure>", lambda e: self.history_box.tag_configure(
+                "time", tabs=(max(1, e.width - 2 * s(12)), "right")))
+            # A trash can: in the list, on the row under the mouse, and under the mouse itself.
+            self.trash = [tk.PhotoImage(data=trash_can(s(30), *look))
+                          for look in ((SOFT, DEEP, DEEP), (INK, PANEL, PANEL), (CREAM, RED, PANEL))]
             self.history_box.tag_configure("who", font=self.font(12, "bold"), foreground=SILVER, spacing1=s(4), spacing3=0)
 
             work = self.pages["work"]  # the small panel while he uses the mouse and keyboard
@@ -887,7 +917,7 @@ def make_window_class():
                 self.fill_history()
 
         def fill_history(self):
-            """The list of chats, the newest first. Click one to read it."""
+            """The list of chats, the newest first. Click one to read it, or its trash can to delete it."""
             box, chats, day = self.history_box, chat_history.chats(), ""
             self.reading = None
             self.history_title.configure(text="History")
@@ -902,10 +932,24 @@ def make_window_class():
                     box.insert("end", day + "\n", "day")
                 tag, now = f"chat{number}", chat[0]["chat"] == chat_history.CHAT
                 box.insert("end", chat_history.title(chat) + "\n", ("title", tag),
-                           f"{chat_history.clock(chat[0]['t'])}{', this chat' if now else ''}\n", ("time", tag))
+                           f"{chat_history.clock(chat[0]['t'])}{', this chat' if now else ''}\t", ("time", tag))
+                trash, can = f"chat-trash{number}", box.image_create("end", image=self.trash[0], align="center")
+                box.tag_add("time", "end-2c")
+                box.tag_add(trash, "end-2c")
+                box.insert("end", "\n", ("time", tag))
+
+                def light(on, over_can=False, tag=tag, trash=trash, can=can):
+                    for each in (tag, trash):
+                        box.tag_configure(each, background=PANEL if on else "")
+                    box.image_configure(can, image=self.trash[2 if over_can else 1 if on else 0])
+                    box.configure(cursor="hand2" if on else "arrow")
+
                 box.tag_bind(tag, "<ButtonRelease-1>", lambda e, c=chat: self.read_chat(c))
-                box.tag_bind(tag, "<Enter>", lambda e, t=tag: (box.tag_configure(t, background=PANEL), box.configure(cursor="hand2")))
-                box.tag_bind(tag, "<Leave>", lambda e, t=tag: (box.tag_configure(t, background=""), box.configure(cursor="arrow")))
+                box.tag_bind(trash, "<ButtonRelease-1>", lambda e, c=chat: self.delete_chat(c))
+                box.tag_bind(tag, "<Enter>", lambda e, light=light: light(True))
+                box.tag_bind(trash, "<Enter>", lambda e, light=light: light(True, over_can=True))
+                for each in (tag, trash):
+                    box.tag_bind(each, "<Leave>", lambda e, light=light: light(False))
             if not chats:
                 box.insert("end", "Nothing saved yet." if config.SAVE_CHATS else
                            "Saving chats is switched off: SAVE_CHATS in config.py.")
@@ -917,7 +961,7 @@ def make_window_class():
         def read_chat(self, chat, back="list"):
             """Show one old chat. back: where the Back button goes, "list" or "talk"."""
             box, day = self.history_box, ""
-            self.reading, self.reading_chat = back, chat_history.key(chat)
+            self.reading, self.reading_chat = back, chat
             self.delete_button.set("Delete this chat")
             self.history_title.configure(text="Old chat" if chat[0]["chat"] != chat_history.CHAT else "This chat")
             box.configure(state="normal", cursor="arrow")
@@ -945,12 +989,22 @@ def make_window_class():
 
         def delete_history(self):
             """The Delete button: the chat you're reading, or in the list all of them."""
-            keys = [self.reading_chat] if self.reading_chat else None
-            if not messagebox.askyesno("Steward", ("Delete this chat? I'll also forget what I learned about you in it. It can't be brought back."
-                                                   if keys else "Delete all saved chats? I'll also forget everything I've learned about you. "
-                                                                "They can't be brought back."),
-                                       icon="warning", default="no", parent=self):
-                return
+            if self.reading_chat:
+                self.delete_chat(self.reading_chat)
+            elif self.really_delete("Do you really want to delete all your saved chats?\n\n"
+                                    "I'll also forget everything I've learned about you. They can't be brought back."):
+                self.delete_chats(None)
+
+        def delete_chat(self, chat):
+            if self.really_delete(f'Do you really want to delete this chat?\n\n"{chat_history.title(chat)}"\n\n'
+                                  "I'll also forget what I learned about you in it. It can't be brought back."):
+                self.delete_chats([chat_history.key(chat)])
+
+        def really_delete(self, question) -> bool:
+            return messagebox.askyesno("Steward", question, icon="warning", default="no", parent=self)
+
+        def delete_chats(self, keys):
+            """keys: which chats (see chat_history.key), or None for all of them."""
             if self.behind.awake():  # he does it, so it can't clash with something he's just saving
                 self.behind.send("delete_chats", keys=keys)
                 return  # on_history_deleted() comes next
@@ -1402,7 +1456,9 @@ def make_window_class():
             if current:
                 self.chat.clear()
                 self.last_you = None
+            place = self.history_box.yview()[0] if self.reading is None else 0  # stay where you were in the list
             self.fill_history()
+            self.history_box.yview_moveto(place)
 
         def on_no_microphone(self):
             self.has_mic = False
