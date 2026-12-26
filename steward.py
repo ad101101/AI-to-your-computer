@@ -692,6 +692,7 @@ def main():
     safety.set_confirm_function(ask_yes_no)
     cputemp.say = mouth.say  # he explains the Windows permission box before it appears
     virus_check.say = mouth.say
+    places.say = mouth.say
 
     timers.announce = lambda text: mouth.announce(text, ears)
     suggestions.announce = timers.announce

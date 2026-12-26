@@ -40,6 +40,8 @@ REMEMBER = 10 * 60                # how long "open it in Google Maps" still mean
 
 QUESTION = "Which town or postcode are you in, sir?"
 
+say = print   # steward.py sets this to his voice
+
 _lock = threading.Lock()
 _waiting = None   # (what to look for, when he asked where the user is)
 _last = None      # the last answer: {"what", "near", "found", "miles", "time"}
@@ -159,7 +161,7 @@ def _filters(what: str) -> list:
 
 # ----------------------------------------------------------- the internet ---
 
-def _fetch(url: str, data=None):
+def _fetch(url: str, data=None, again=True):
     """The answer from one of the map servers. Raises Problem."""
     request = urllib.request.Request(url, headers=HEADERS, data=urllib.parse.urlencode(data).encode() if data else None)
     try:
@@ -167,6 +169,10 @@ def _fetch(url: str, data=None):
             return json.load(reply)
     except urllib.error.HTTPError as e:
         print(f"[places] The map server answered with error {e.code}.")
+        if again and e.code in (429, 502, 503, 504) and not safety.PANIC.is_set():  # often it's only busy for a moment
+            say("One moment, sir. The map is rather busy.")
+            time.sleep(3)
+            return _fetch(url, data, again=False)
         raise Problem("The free map I use is busy just now, sir. Please try again in a minute, or ask me to open Google Maps.") from None
     except Exception as e:
         print(f"[places] Couldn't reach the map server ({type(e).__name__}).")
