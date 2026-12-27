@@ -266,6 +266,14 @@ def ready_picture(size, *file) -> dict:
     return {"problem": "I couldn't get that picture. The reason is in Details.", "log": f"[window] {log}"}
 
 
+def foreground():
+    """Windows' number for the window that has the keyboard."""
+    import ctypes
+    find = ctypes.windll.user32.GetForegroundWindow
+    find.restype = ctypes.c_void_p
+    return find()
+
+
 def watch_hotkey(pressed):
     """Windows only: call pressed() when config.OPEN_HOTKEY is pressed in any program.
     Normally Steward's Start menu shortcut already has that key combo, which also works while he's closed
@@ -736,6 +744,7 @@ def make_window_class():
                                                  width=app.s(3), capstyle="round", state="hidden")  # microphone off
             self.menu = tk.Menu(self, tearoff=0)
             self.pressed = self.dragged = self.at = None  # at: where it was put last
+            self.window = self.before = None  # see look_who
             self.canvas.bind("<Button-1>", self.press)
             self.canvas.bind("<B1-Motion>", self.drag)
             self.canvas.bind("<ButtonRelease-1>", self.release)
@@ -748,13 +757,28 @@ def make_window_class():
             self.tick()
 
         def leave_keyboard(self):
-            """Windows: a click on it mustn't take the keyboard from the program you're in."""
+            """Windows: when another window closes, the keyboard mustn't go to the icon."""
             if WINDOWS:
                 import ctypes
                 self.update_idletasks()
                 user32 = ctypes.windll.user32
-                window = ctypes.c_void_p(user32.GetAncestor(ctypes.c_void_p(self.winfo_id()), 2))
+                user32.GetAncestor.restype = ctypes.c_void_p
+                self.window = user32.GetAncestor(ctypes.c_void_p(self.winfo_id()), 2)
+                window = ctypes.c_void_p(self.window)
                 user32.SetWindowLongW(window, -20, user32.GetWindowLongW(window, -20) | 0x08000000 | 0x80)
+            self.canvas.bind("<Enter>", self.look_who)
+
+        def look_who(self, event=None):
+            """Remember which window has the keyboard: on Windows a click on the icon still takes it for a moment."""
+            if WINDOWS and foreground() != self.window:
+                self.before = foreground()
+
+        def give_back(self):
+            """Give the keyboard back to the program that had it before the icon was clicked."""
+            if WINDOWS and self.before and foreground() == self.window:
+                import ctypes
+                threading.Thread(target=ctypes.windll.user32.SetForegroundWindow, args=(ctypes.c_void_p(self.before),),
+                                 daemon=True).start()  # in a thread, because Windows talks to this window meanwhile
 
         def place(self):
             """Where it belongs: where you dragged it, or the top right, below the buttons of a full-size window."""
@@ -800,8 +824,9 @@ def make_window_class():
             if not pressed:
                 return
             if not self.dragged:
-                self.app.open_or_close()
+                self.app.open_or_close(front=WINDOWS and foreground() == self.window and self.before == self.app.handle())
                 return
+            self.give_back()
             try:
                 ICON_PLACE.write_text("%d %d" % self.dragged)
             except OSError:
@@ -818,6 +843,7 @@ def make_window_class():
             self.menu.add_separator()
             self.menu.add_command(label="Switch Steward off", command=app.close)
             self.menu.tk_popup(event.x_root, event.y_root)
+            self.after(200, self.give_back)
             return "break"
 
         def ring(self, colour):
@@ -840,6 +866,7 @@ def make_window_class():
         def tick(self):
             """Keep it up to date. The ring blinks slowly while he thinks."""
             app = self.app
+            self.look_who()
             off = app.has_mic and not app.mic and app.now != "stopped"
             colour = "#6f5a5c" if app.now == "stopped" else RED if off and app.now == "listening" else app.crest.colour
             if app.crest.busy and int(time.time() * 2) % 2:
@@ -1861,8 +1888,9 @@ def make_window_class():
                 self.open_or_close()
             self.key_used = time.time()
 
-        def open_or_close(self):
-            if self.in_front() and not self.working:
+        def open_or_close(self, front=False):
+            """front: the window was in front until you clicked the icon."""
+            if (front or self.in_front()) and self.is_open() and not self.working:
                 self.close_up()
             else:
                 self.on_show()  # also when it's open but behind something else
@@ -1874,10 +1902,7 @@ def make_window_class():
             if not self.is_open():
                 return False
             if WINDOWS:
-                import ctypes
-                find = ctypes.windll.user32.GetForegroundWindow
-                find.restype = ctypes.c_void_p
-                return find() == self.handle()
+                return foreground() == self.handle()
             return not self.has_keyboard(None)
 
         def close_up(self):
@@ -1888,6 +1913,9 @@ def make_window_class():
                 return
             self.was_full = self.state() == "zoomed"
             self.put_away = True
+            if WINDOWS:
+                self.focus_force()  # then Windows hands the keyboard to the program behind it
+                self.update_idletasks()
             self.withdraw()
             self.place_icon()  # the screen may have changed
             self.behind.send("put_away", on=True)

@@ -80,6 +80,13 @@ if WIN:
     oc=w.open_or_close; w.open_or_close=lambda:(print("toggle fg",U.GetForegroundWindow(),w.in_front(),time.time()),oc())
     real_click(); check("REAL icon click brings him to front",w.in_front())
     real_click(); check("REAL icon click closes",w.state()=="withdrawn",w.state())
+    check("notepad gets the keyboard back (icon)",U.GetForegroundWindow()==fg)
+    hot(); check("key opens over notepad",w.in_front())
+    hot(); check("notepad gets the keyboard back (key)",w.state()=="withdrawn" and U.GetForegroundWindow()==fg)
+    U.SetCursorPos(x,y); wait(.4); U.mouse_event(2,0,0,0,0); wait(.1)
+    for i in range(1,9): U.SetCursorPos(x-i*20,y+i*10); wait(.05)
+    U.mouse_event(4,0,0,0,0); wait(1); check("REAL drag keeps notepad in front",w.state()=="withdrawn" and U.GetForegroundWindow()==fg,w.icon.geometry())
+    x,y=x-160,y+80
     real_click(); check("REAL icon click opens again",w.in_front())
     w.close_up(); wait(); U.SetForegroundWindow(fg); wait(); fg=U.GetForegroundWindow()
     w.on_photo(True); wait(); w.on_photo(False); wait(); check("icon never takes the keyboard",U.GetForegroundWindow()==fg)

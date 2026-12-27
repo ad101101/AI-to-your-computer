@@ -11,7 +11,8 @@ jobs:
         with: {python-version: "3.13"}
       - run: pip install pillow && python -m venv .venv
       - shell: bash
-        run: mkdir shots; python .citest/win.py . "$PWD/shots" 2>&1 | tee out.txt; r=${PIPESTATUS[0]}; for f in notepad closed open; do [ -f shots/$f.png ] && python -c "
-          import sys,base64,io;from PIL import Image
-          i=Image.open('shots/$f.png').convert('RGB');b=io.BytesIO();i.save(b,'JPEG',quality=60);s=base64.b64encode(b.getvalue()).decode()
-          [print('IMG $f',s[k:k+3000]) for k in range(0,len(s),3000)]"; done; exit $r
+        run: |
+          mkdir shots
+          r=0; python .citest/win.py . shots 2>&1 | tee out.txt || true
+          python .citest/img.py
+          grep -q "^bad 0" out.txt
