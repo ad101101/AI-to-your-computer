@@ -475,6 +475,7 @@ def read_file_aloud(path: str = "", page: int = None):
 
 def write_text_file(path: str, content: str):
     p = _safe_path(path)
+    content = dictation.expand(content)
     if p.exists() and not safety.confirm(f"{p.name} already exists. Shall I overwrite it?", "overwrite", p.name):
         return "User declined. File left unchanged."
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -496,7 +497,7 @@ def delete_file(path: str):
 def type_text(text: str):
     if len(text) > 2000:
         return "That is too much to type in one go."
-    text = dictation.tidy(text)
+    text = dictation.tidy(text)  # after the check, because a long dictation may be longer
     if not screen.ready_to_type():
         return "Nothing was typed, because Steward's own window is in front. Ask the user to click where the text should go, then try again."
     in_docs = screen.in_google_docs()
@@ -509,8 +510,9 @@ def type_text(text: str):
         # Answering may have brought Steward's window to the front.
         if not screen.ready_to_type():
             return "Nothing was typed, because Steward's own window is in front. Ask the user to click where the text should go, then try again."
+    window = screen.front_window()
     if not screen._type(_pyautogui(), text, new_line=("enter",),
-                        safe_to_enter=screen.in_google_docs if in_docs else None):
+                        still_there=lambda: screen.front_window() == window and (not in_docs or screen.in_google_docs())):
         return "Stopped part of the way: only some of the text was typed. Tell the user to check it."
     return "Typed the text."
 

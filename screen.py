@@ -227,6 +227,16 @@ def ready_to_type():
     return not _panel_has_keyboard()
 
 
+def front_window():
+    """Windows' number for the window you're in. None on other systems."""
+    if os.name != "nt":
+        return None
+    from ctypes import WinDLL, wintypes
+    user32 = WinDLL("user32")
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    return user32.GetForegroundWindow()
+
+
 def in_google_docs():
     """Windows: is the window you're in a Google Docs document? There, Enter only starts a new line."""
     if os.name != "nt":
@@ -566,18 +576,20 @@ def _point(move, scale, screen, x="x", y="y"):
     return (min(max(round(px * screen[0]), 2), screen[0] - 3), min(max(round(py * screen[1]), 2), screen[1] - 3))
 
 
-def _type(gui, text, new_line=("shift", "enter"), safe_to_enter=None):
+def _type(gui, text, new_line=("shift", "enter"), still_there=None):
     """Type text. A new line is Shift+Enter, because Enter on its own sends the message in most chats.
-    safe_to_enter, if given, is asked before each new line: False stops there (you may have switched to a chat).
+    still_there, if given, is asked now and then: False stops there, because you've switched to another window.
     Stops, and returns False, when you start typing in Steward's panel: the rest would end up there."""
     at_once = 40 if not window_link.active else 1 if os.name == "nt" else 8
     for i, line in enumerate(text.replace("\r\n", "\n").replace("\r", "\n").split("\n")):
         if i:
-            if _panel_has_keyboard() or (safe_to_enter and not safe_to_enter()):
+            if _panel_has_keyboard() or (still_there and not still_there()):
                 return False
             gui.hotkey(*new_line)
         for start in range(0, len(line), at_once):  # in pieces, so a stop works half way
             if safety.PANIC.is_set() or _panel_has_keyboard():
+                return False
+            if still_there and start and start % 40 == 0 and not still_there():
                 return False
             piece = line[start:start + at_once]
             if piece.isascii():
@@ -611,9 +623,10 @@ def _do(gui, move, scale):
             _pause(1)
         return "ok"
     if kind == "type":
-        text = dictation.tidy(str(move.get("text") or ""))
+        text = str(move.get("text") or "")
         if len(text) > 4000:
             return "too much text for one go"
+        text = dictation.tidy(text)
         if not _type(gui, text):
             return "the owner started typing to you, so only a part of the text went in. Check what's there before going on"
         return "ok"
@@ -733,6 +746,7 @@ def use_screen(task: str):
     if not helpers:
         return ("No AI key that can see the screen is set up. A free Gemini key works best: "
                 "aistudio.google.com/apikey.")
+    task = dictation.explain(task)
     gui = _gui()
     _take_told()  # forget anything left from an earlier job
     bring_back = _put_away()
