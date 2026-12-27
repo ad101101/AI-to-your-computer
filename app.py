@@ -1832,7 +1832,12 @@ def make_window_class():
             """He takes a picture of the screen: don't be in it. Newer Windows can leave a window out of
             pictures while you still see it. Elsewhere it's see-through for a moment."""
             wait = 1
-            if on and not self.hidden:
+            if self.hidden == "closed" and (not on or self.is_open()):
+                self.hidden = False
+            if on and not self.hidden and not self.is_open():
+                self.hidden = "closed"  # only the icon has to go. Windows would bring a closed window back half-drawn
+                wait = 150
+            elif on and not self.hidden:
                 self.hidden = "left out" if self.leave_out(True) else "see-through"
                 if self.hidden == "see-through":
                     self.attributes("-alpha", 0.0)

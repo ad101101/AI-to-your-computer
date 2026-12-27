@@ -20,6 +20,7 @@ def wait(s=0.8):
 bad=0
 def check(name,ok,info=""):
     global bad; bad+=not ok; print("PASS" if ok else "FAIL",name,info,flush=True)
+def gone(): return w.state()=="withdrawn" and (not WIN or not ctypes.windll.user32.IsWindowVisible(w.handle()))
 def shot(n):
     try:
         if WIN or sys.platform=="darwin":
@@ -50,11 +51,11 @@ click(); check("icon click closes",w.state()=="withdrawn",w.state())
 key(); check("shortcut opens it",w.state()=="normal")
 w.close_up(); wait()
 w.on_question(1,"Delete it?"); wait(); check("question opens it",w.is_open())
-w.on_question_over(); wait(); check("closed again after",w.state()=="withdrawn" and w.put_away)
+w.on_question_over(); wait(); check("closed again after",gone() and w.put_away)
 w.on_working("Looking"); wait(); check("panel shows, icon away",w.is_open() and w.icon.winfo_x()<-1000,w.icon.geometry())
-w.on_work_over(); wait(); check("closed after the job, icon back",w.state()=="withdrawn" and w.icon.winfo_x()>0,w.icon.geometry())
+w.on_work_over(); wait(); check("closed after the job, icon back",gone() and w.icon.winfo_x()>0,w.icon.geometry())
 w.on_photo(True,1); wait(); check("icon not in his pictures",w.icon.winfo_x()<-1000)
-w.on_photo(False,1); wait(); check("icon back",w.icon.winfo_x()>0)
+w.on_photo(False,1); wait(); check("icon back, window really gone",w.icon.winfo_x()>0 and gone())
 click(dx=-200,dy=150); check("drag moves, does not open",w.state()=="withdrawn" and app.ICON_PLACE.exists(),w.icon.geometry())
 w.mic_switched=0; w.switch_mic(); wait(); shot("micoff")
 w.on_show(); wait(); w.iconify(); wait(); w.on_question(2,"x"); wait(); w.on_question_over(); wait()
