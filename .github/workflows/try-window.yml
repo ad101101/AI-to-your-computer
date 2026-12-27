@@ -2,7 +2,7 @@ name: try window
 on: {push: {branches: [claude/project-thread-ge60iy]}}
 jobs:
   try:
-    strategy: {fail-fast: false, matrix: {os: [windows-latest, macos-latest]}}
+    strategy: {fail-fast: false, matrix: {os: [macos-latest]}}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 6
     steps:

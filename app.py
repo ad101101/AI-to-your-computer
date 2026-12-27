@@ -723,16 +723,10 @@ def make_window_class():
             self.app, self.size, self.pictures = app, app.s(self.SIZE), {}
             self.withdraw()
             self.overrideredirect(True)  # no title bar, and not on the taskbar
-            behind = DEEP
-            try:
-                if WINDOWS:
-                    self.attributes("-transparentcolor", self.SEE_THROUGH)
-                    behind = self.SEE_THROUGH
-                elif MAC:
-                    self.attributes("-transparent", True)
-                    behind = "systemTransparent"
-            except tk.TclError:
-                pass  # then it's a round S on a small dark square
+            behind = DEEP  # a Mac and Linux show a small dark square behind the round S
+            if WINDOWS:
+                self.attributes("-transparentcolor", self.SEE_THROUGH)
+                behind = self.SEE_THROUGH
             self.configure(bg=behind)
             self.canvas = tk.Canvas(self, bg=behind, highlightthickness=0, width=self.size, height=self.size, cursor="hand2")
             self.canvas.pack()
