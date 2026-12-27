@@ -24,6 +24,7 @@ import browser_window
 import chat_history
 import config
 import cputemp
+import dictation
 import gputemp
 import my_calendar
 import quick_answer
@@ -495,11 +496,22 @@ def delete_file(path: str):
 def type_text(text: str):
     if len(text) > 2000:
         return "That is too much to type in one go."
-    if "\n" in text or "\r" in text:
+    text = dictation.tidy(text)
+    if not screen.ready_to_type():
+        return "Nothing was typed, because Steward's own window is in front. Ask the user to click where the text should go, then try again."
+    in_docs = screen.in_google_docs()
+    if in_docs:
+        text = "\n".join(dictation.lines_for_docs(text))
+    elif "\n" in text or "\r" in text:
         # A line break presses Enter, which can send a message: ask first.
         if not safety.confirm("That text has line breaks, which press Enter and might send something. Shall I type it?", "enter"):
             return "User declined. Nothing was typed."
-    _pyautogui().write(text, interval=0.01)
+        # Answering may have brought Steward's window to the front.
+        if not screen.ready_to_type():
+            return "Nothing was typed, because Steward's own window is in front. Ask the user to click where the text should go, then try again."
+    if not screen._type(_pyautogui(), text, new_line=("enter",),
+                        safe_to_enter=screen.in_google_docs if in_docs else None):
+        return "Stopped part of the way: only some of the text was typed. Tell the user to check it."
     return "Typed the text."
 
 
@@ -861,7 +873,7 @@ TOOLS = [
     _tool("check_for_viruses", "Check a file or folder for viruses with the computer's own antivirus, for 'is this file safe?' "
           "or 'scan my Downloads'. It only looks: it never opens or deletes anything. Never call a file safe without it.",
           {"path": {"type": "string", "description": "A path, a file name, or 'latest download'. Leave out for 'this file'."}}),
-    _tool("type_text", "Type text into whatever window is currently focused, as if on the keyboard.",
+    _tool("type_text", "Type text into whatever window is currently focused, as if on the keyboard. Also for writing in Google Docs.",
           {"text": S}, ["text"]),
     _tool("read_web_page", "See which boxes (text fields, choices, tick boxes) and buttons are on the web page showing "
           "in Chrome, on any website. Always call this before fill_web_page or press_web_button."),
