@@ -785,7 +785,7 @@ def main():
         if new_name and my_name.clean(new_name.group(1)):
             name = my_name.clean(new_name.group(1))
             my_name.use(name)
-            mouth.say(f"Very good. From now on you are {name}.")
+            mouth.say(f"Very good. You are {name} now.")
             return True
         his_new_name = his_name.wanted(cmd)
         if his_new_name is not None:
