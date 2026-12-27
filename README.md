@@ -77,7 +77,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
    Both files stay next to the app and git ignores them. To switch later, delete the file and start again.
 4. The first run also makes a **Steward shortcut on your Desktop** (and in the Start menu on Windows, so you can type "Steward" in Start). After that, just double-click the shortcut. Deleted it by accident? Run `python make_shortcut.py` in the app folder to make it again.
 5. Steward introduces himself and asks **what you'd like to call him**. Say "Steward" to keep his name, or pick another, like "Jarvis". He then answers to the new name (and still to "Steward"). It is saved in `his_name.txt`. To change it later, say "Steward, change your name to ...". His window and shortcut are still called Steward.
-6. He then asks **what you'd like him to call you** (say it, or type it and press Enter). "Bruce", "Master Wayne", "Boss": anything works. He saves it in `my_name.txt` and won't ask again. To change it later, just say "Steward, call me ..." (or delete `my_name.txt` to be asked again).
+6. He then asks **what you'd like him to call you** (say it, or type it and press Enter). "Bruce", "Master Wayne", "Boss": anything works. He saves it in `my_name.txt` and won't ask again. To change it later, just say "Steward, call me ..." (or delete `my_name.txt` to be asked again). He also asks whether to say **sir**, **ma'am** or just your name, and then mixes the two. Change that with "change sir to ma'am and call me Sarah", "call me sir" or "don't call me sir" (saved in `my_title.txt`).
 
 The website has one download per system: `Steward-Windows.zip`, `Steward-Mac.zip` and `Steward-Linux.zip` in `docs/download/`. Each shows only its own start file, a READ ME and the `app` folder. (`Steward.zip` has all of them, and is only there so older copies can update themselves.) After changing the app, run `python build_download.py` to rebuild them.
 
@@ -125,7 +125,7 @@ Say "goodbye Steward" to quit.
 
 **Rather type?** Type in the box at the bottom of the window and press Enter (no need to say "Steward"). Typing while he talks makes him stop talking and answer that next.
 
-**The buttons:** **Mic on / Mic off** switches the microphone. **Ding on / Ding off** switches the sound that tells you it's your turn. **Stop** stops whatever he's doing and switches the microphone off. It then becomes **Start**, which switches the microphone on again. Esc stops him too, but leaves the microphone on. **Yes** and **No** appear when he asks before something risky; you can also just say it. **History** shows your past chats. **Brain** changes the AI or its key. **Details** shows everything he does behind the scenes, for when something goes wrong. Closing the window switches Steward off.
+**The buttons:** **Mic on / Mic off** switches the microphone, and he tells you so. Switching it off also stops whatever he's doing. **Ding on / Ding off** switches the sound that tells you it's your turn. **Esc** stops whatever he's doing and leaves the microphone as it is. **Yes** and **No** appear when he asks before something risky; you can also just say it. **History** shows your past chats. **Brain** changes the AI or its key. **Details** shows everything he does behind the scenes, for when something goes wrong. Closing the window switches Steward off.
 
 **Prefer the terminal?** Start him with `python steward.py`, or put `--text` after the name of the start file to type without a window.
 
@@ -281,7 +281,7 @@ in your home folder, and reads it out loud from start to end, however long it is
 (txt, md, csv).
 
 - **Start somewhere else:** "read me my history essay from page 5".
-- **Stop:** press **Stop** in his window or Ctrl+Shift+X at any moment. He can't hear you while he's talking, so about once a
+- **Stop:** press Esc in his window or Ctrl+Shift+X at any moment. He can't hear you while he's talking, so about once a
   minute he pauses for a couple of seconds: say "stop" then, or ask him something, like "Steward, what's an archduke?"
 - **Go on later:** say "carry on reading". He remembers the place until you close him.
 - **Ask about a file:** "what is my history essay about?" He looks through a few pages at a time, so with a very long file
@@ -464,7 +464,7 @@ Linux works without any setup. Macs don't share the temperature; a free app like
 
 ## Safety
 
-- **Panic stop:** press **Ctrl+Shift+X** at any time. Steward stops talking, stops acting, and forgets the current task. The **Stop** button in his window does the same, and also switches the microphone off until you press **Start**.
+- **Panic stop:** press **Ctrl+Shift+X** at any time. Steward stops talking, stops acting, and forgets the current task. **Esc** in his window does the same, and so does switching the microphone off with the **Mic** button.
 - While he is moving the mouse or typing, slamming the mouse into a screen corner aborts too.
 - He **just does** harmless things: opening apps, links, files and the top search result, searching, changing the volume.
 - He **asks first** before deleting (files go to the Recycle Bin, not gone forever), overwriting a file, pressing Enter (unless you told him to press it), pressing a website button that might send something, or sending, posting, or buying anything. Only a clear "yes" counts; anything else is a no.

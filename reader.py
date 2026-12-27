@@ -273,7 +273,7 @@ def intro(can_listen: bool) -> str:
     doc = current
     page, pages = doc.pieces[doc.at][0], len(doc.pages)
     where = "" if pages == 1 else f"from page {page} of {pages}" if doc.at else f"all {pages} pages"
-    how = "Press Stop to end it, or say stop when I pause." if can_listen else "Press Stop to end it."
+    how = "Press Escape to end it, or say stop when I pause." if can_listen else "Press Escape to end it."
     return f"Reading {doc.path.stem}{', ' + where if where else ''}, sir. {how}"
 
 

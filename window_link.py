@@ -20,6 +20,9 @@ MARK = "\x1e"  # starts a message for the window; every other line is just the l
 
 active = False
 muted = threading.Event()  # the microphone is switched off in the window
+mic_stop = threading.Event()  # switching the microphone off stopped what he was doing, and he says so himself
+on_mic = None  # steward.py sets this: says that the microphone is on or off
+_mic_switched = 0  # how many times, see _switch_mic()
 hush = threading.Event()  # you typed or pressed something while he was talking: stop talking
 
 called_until = 0.0  # see just_called()
@@ -86,7 +89,7 @@ def level(value: float):
 # ---------------------------------------------------- what comes from the window ---
 
 def start(on_stop):
-    """Start listening to the window. on_stop is called when Stop is pressed."""
+    """Start listening to the window. on_stop is called, with the reason, when you stop him."""
     global active
     active = True
     # Keep the line to the window to ourselves. Otherwise programs Steward starts share it, and
@@ -128,11 +131,11 @@ def _read(lines, on_stop):
                 _replies[message.get("number")] = message
                 _cond.notify_all()
         elif kind == "stop":
-            on_stop()
+            on_stop("you pressed Stop")
         elif kind == "called":
             called_until = time.time() + 20
         elif kind == "mic":
-            muted.clear() if message.get("on") else muted.set()
+            _switch_mic(message.get("on") is True, on_stop)
         elif kind == "delete_chats":
             on_delete_chats(message.get("keys"))
         elif kind == "turn_sound":
@@ -141,6 +144,22 @@ def _read(lines, on_stop):
         elif kind == "quit":
             break
     os._exit(0)  # the window is gone, so there's nobody to talk to
+
+
+def _switch_mic(on, on_stop):
+    """The microphone button. Off also stops what he's doing. Either way he says so, in the background."""
+    global _mic_switched
+    _mic_switched += 1
+    number = _mic_switched
+    if on:
+        muted.clear()
+    else:
+        muted.set()  # first, so he can't start listening again in between
+        mic_stop.set()
+        on_stop("you switched the microphone off")
+    if on_mic:
+        # Pressed again before he got round to it? Then only the last one is worth saying.
+        threading.Thread(target=on_mic, args=(on, lambda: number == _mic_switched), daemon=True).start()
 
 
 def _add(text):

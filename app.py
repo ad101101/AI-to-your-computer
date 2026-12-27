@@ -727,7 +727,7 @@ def make_window_class():
             self.fetching, self.send_after = False, False  # a picture is being read; you already pressed Enter
             self.early, self.watching_hotkey = [], False
             self.working, self.hidden = None, False  # see "while he uses the mouse"
-            self.stopping, self.stopped_at = False, 0.0  # see stop_or_start
+            self.stopping, self.mic_switched = False, 0.0  # see switch_mic
             self.build()
             width, height = self.s(460), min(self.s(740), self.winfo_screenheight() - self.s(120))
             self.geometry(f"{width}x{height}+{self.winfo_screenwidth() - width - self.s(40)}"
@@ -815,13 +815,11 @@ def make_window_class():
                 self.label(under, f"Press {keys} in any program to open me", 13, SOFT).pack(side="bottom", pady=(s(10), 0))
             buttons = tk.Frame(under, bg=BG)
             buttons.pack(side="bottom", fill="x", pady=(s(10), 0))
-            self.mic_button = Pill(buttons, self, "Mic on", self.switch_mic, small=True)
-            self.mic_button.pack(side="left")
             self.picture_button = Pill(buttons, self, "Add picture", self.add_picture, small=True)
-            self.picture_button.pack(side="left", padx=s(8))
+            self.picture_button.pack(side="left", padx=(0, s(8)))
             self.ding_button = Pill(buttons, self, "Ding on", self.switch_ding, small=True)  # see on_turn_sound
-            self.stop_button = Pill(buttons, self, "Stop", self.stop_or_start, fill=RED, small=True)
-            self.stop_button.pack(side="right")
+            self.mic_button = Pill(buttons, self, "Mic on", self.switch_mic, fill=CREAM, ink=DEEP, small=True)
+            self.mic_button.pack(side="right")
             line = tk.Frame(under, bg=BG)
             line.pack(side="bottom", fill="x")
             self.send_button = Pill(line, self, "Send", self.send_typed, fill=CREAM, ink=DEEP)
@@ -1232,7 +1230,11 @@ def make_window_class():
             self.field.entry.focus_set()
 
         def switch_mic(self):
-            self.mic, self.stopping = not self.mic, False
+            """Off also stops what he's doing. He says that it's off, or that he's glad to hear you again."""
+            if time.time() - self.mic_switched < 0.5:
+                return  # a double click counts as one
+            self.mic, self.mic_switched = not self.mic, time.time()
+            self.stopping = not self.mic
             self.behind.send("mic", on=self.mic)
             self.show_status()
 
@@ -1243,24 +1245,6 @@ def make_window_class():
             """Esc, and Stop on the small panel: end what he's doing. The microphone stays as it is."""
             if self.ready:
                 self.behind.send("stop")
-
-        def stop_or_start(self):
-            """The big button. Stop ends what he's doing and switches the microphone off, then it says Start.
-            Start switches the microphone on again."""
-            if self.shows_start():
-                if time.time() - self.stopped_at > 0.5:  # a double click on Stop mustn't start him again
-                    self.switch_mic()
-                return
-            if self.has_mic:
-                self.mic, self.stopping, self.stopped_at = False, True, time.time()
-                self.behind.send("mic", on=False)  # first, so he can't start listening again in between
-            self.stop()
-            self.show_status()
-
-        def shows_start(self):
-            """Does the button say Start? Only with the microphone off and nothing going on that you may want to stop."""
-            idle = self.stopping or (self.now == "listening" and not self.question)
-            return self.ready and self.has_mic and not self.mic and idle
 
         def answer(self, yes):
             self.behind.send("answer", question=self.question, yes=yes)
@@ -1305,7 +1289,7 @@ def make_window_class():
         def show_status(self):
             looks = {  # text, colour of the glow, dots going round
                 "starting": ("Starting", SILVER, True),
-                "listening": ("Listening. Just ask." if self.mic else "Microphone off. Press Start, or type to me.",
+                "listening": ("Listening. Just ask." if self.mic else "Microphone off. Click the button to talk, or type.",
                               CREAM if self.mic else "#6f5a5c", False),
                 "thinking": ("Thinking", SILVER, True),
                 "speaking": ("Speaking", "#ff8f8f", False),
@@ -1314,8 +1298,10 @@ def make_window_class():
             text, self.crest.colour, self.crest.busy = looks["question" if self.question and self.now != "speaking" else self.now]
             if self.now == "listening" and not self.has_mic and not self.question:
                 text = "Type to me below."
-            if self.stopping and self.now in ("thinking", "speaking"):
+            if self.stopping and self.now == "thinking":
                 text = "Stopping"
+            elif self.now in ("thinking", "speaking") and not self.question:
+                text += ". Press Esc to stop me."
             if self.now == "starting":
                 text, took = self.step_text, int(time.time() - self.started)
                 if took >= 10 and self.current_page == "talk":  # so you can see he isn't stuck
@@ -1323,13 +1309,10 @@ def make_window_class():
             self.status.configure(text=text)
             self.show_bar(self.step_part if self.now == "starting" else None)
             if self.has_mic:
-                self.mic_button.set("Mic on" if self.mic else "Mic off", enabled=self.ready)
+                self.mic_button.set(*(("Mic on", CREAM, DEEP) if self.mic else ("Mic off", RED, INK)), enabled=self.ready)
             else:
-                self.mic_button.set("No microphone", enabled=False)
-            text, *look = ("Start", CREAM, DEEP) if self.shows_start() else ("Stop", RED, INK)
-            if self.stop_button.text != text:
-                self.stop_button.set(text, *look, enabled=self.ready)
-            for button in (self.stop_button, self.send_button, self.picture_button):
+                self.mic_button.set("No microphone", PANEL, INK, enabled=False)
+            for button in (self.send_button, self.picture_button):
                 if button.enabled != self.ready:
                     button.set(button.text, enabled=self.ready)
             can_change = self.ready or self.now == "stopped"  # not halfway through starting
