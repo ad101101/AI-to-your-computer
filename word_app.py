@@ -24,6 +24,7 @@ import urllib.request
 from pathlib import Path
 
 import config
+import dictation
 import safety
 
 SCRIPT = Path(__file__).resolve().parent / "word_edit.ps1"
@@ -511,7 +512,7 @@ def work_in_word(task: str):
     if platform.system() != "Windows":
         return "I can only work inside Word like this on Windows. Use use_screen instead."
     try:
-        return _work(task)
+        return _work(dictation.explain(task))
     except Problem as e:
         return str(e)
 
@@ -548,7 +549,7 @@ def _work(task):
                 raise
             unread = f" Only the first {n - 1} of {len(parts)} parts of the document were done, because the free AI limit ran out."
             break
-        items += answer["changes"]
+        items += [{**c, "new": dictation.expand(c["new"])} if isinstance(c.get("new"), str) else c for c in answer["changes"]]
         report = str(answer.get("report") or "").strip()
         if report and report not in reports:
             reports.append(report)

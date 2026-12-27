@@ -6,6 +6,7 @@ your system voice as the backup.
 """
 import collections
 import concurrent.futures
+import contextlib
 import io
 import json
 import os
@@ -31,6 +32,10 @@ import turn_sound
 import window_link
 
 SAMPLE_RATE = 16000
+# While you dictate, in seconds:
+REMIND_AFTER = 8  # silent this long: he says, once, that he's waiting for "done"
+GIVE_UP_AFTER = 180  # silent this long: he takes it that you've finished
+LONGEST_DICTATION = 30 * 60
 BLOCK = 480  # 30 ms of audio per block
 MIN_LOUD_BLOCKS = 8  # need ~0.25 s of real sound before we bother transcribing
 MIN_LOUD_BLOCKS_ANSWER = 4  # after Steward asks something, ~0.12 s is enough ("Yes.")
@@ -145,6 +150,8 @@ class Ears:
     in_background = False  # True while Steward is busy on the screen and only half listening
     short_ok = False  # True while waiting for an answer like "Yes.", which is a very short sound
     ding = None  # steward.py sets this to Mouth.ding
+    goes_on = staticmethod(lambda text: False)  # steward.py: is this the start of a dictation? Then the microphone stays on
+    live = None  # (stream, queue) while it stays on
 
     def __init__(self):
         import numpy as np
@@ -226,9 +233,11 @@ class Ears:
         preroll, chunks = [], []
         loud_run, silent_blocks, started, loud_total = 0, 0, False, 0
         KEYBOARD.flush()  # ignore keys pressed while Steward was talking or thinking
+        self.close_live()
         start_time = time.time()
-        with self.sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
-                                 blocksize=BLOCK, callback=callback):
+        with contextlib.ExitStack() as microphone:
+            microphone.enter_context(self.sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
+                                                         blocksize=BLOCK, callback=callback))
             while True:
                 if safety.PANIC.is_set() or self.interrupt.is_set() or window_link.muted.is_set():
                     return None
@@ -297,7 +306,142 @@ class Ears:
                         started, chunks, preroll, loud_run, silent_blocks, loud_total = False, [], [], 0, 0, 0
                         self.hearing = False
                         continue
+                    if not self.in_background:
+                        self.live = microphone.pop_all(), q  # until it's clear whether this is a dictation
                     return np.concatenate(chunks)
+
+    def close_live(self):
+        live, self.live = self.live, None
+        if live:
+            live[0].close()
+
+    def still_talking(self) -> bool:
+        """Has the user gone on talking since the last thing they said?"""
+        blocks = list(self.live[1].queue) if self.live else []
+        return sum(float(self.np.sqrt(self.np.mean(b ** 2))) > self.threshold for b in blocks) >= MIN_LOUD_BLOCKS_ANSWER
+
+    def dictate(self, ending, remind) -> tuple:
+        """Keep listening, however often you pause, until ending(text) says it's finished. Returns (what was said in pieces,
+        how it ended): "done", "cancel", or "stopped" by a panic stop. remind() is called once, when you're silent.
+        One thread records without a gap while another turns it into text."""
+        np = self.np
+        if self.live is None:
+            q = queue.Queue()
+            stream = contextlib.ExitStack()
+            stream.enter_context(self.sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32", blocksize=BLOCK,
+                                                     callback=lambda data, *_: q.put(data[:, 0].copy())))
+            self.live = stream, q
+        q, work = self.live[1], queue.Queue()
+        pieces, how, over = [], [], threading.Event()
+
+        def understand():
+            while (item := work.get()) is not None:
+                try:
+                    if over.is_set() or safety.PANIC.is_set():
+                        continue
+                    text = item if isinstance(item, str) else self._words(item[0])
+                    plain = text.lower().strip(" .!?,")
+                    if not plain or plain in HALLUCINATIONS and (isinstance(item, str) or item[1] < MIN_LOUD_BLOCKS
+                                                                or plain not in ("thank you", "okay", "bye")):
+                        continue
+                    if not isinstance(item, str):
+                        print(f"You: {text}")
+                        window_link.send("you", text=text)
+                    rest, end = ending(text)
+                    if rest:
+                        pieces.append(rest)
+                    if end:
+                        how.append(end)
+                        over.set()
+                except Exception as e:  # one bad piece mustn't end it
+                    print(f"[ears] I missed a piece ({type(e).__name__}: {e}).")
+                finally:
+                    work.task_done()
+
+        worker = threading.Thread(target=understand, daemon=True)
+        worker.start()
+        chunk, before, loud_run, loud_total, silent = [], [], 0, 0, 0
+        began = last_words = time.time()
+        reminded = False
+
+        def hand_over():
+            nonlocal chunk, before, loud_run, loud_total, silent
+            if chunk and loud_total >= MIN_LOUD_BLOCKS_ANSWER:
+                work.put((np.concatenate(chunk), loud_total))
+            chunk, before, loud_run, loud_total, silent = [], [], 0, 0, 0
+            self.hearing = False
+
+        def forget():
+            nonlocal before, loud_run
+            before, loud_run = [], 0
+            while not q.empty():
+                q.get_nowait()
+
+        window_link.status("dictating")
+        try:
+            while not over.is_set():
+                now = time.time()
+                if safety.PANIC.is_set():
+                    break
+                if window_link.muted.is_set():
+                    time.sleep(0.3)  # the Mic button switches the microphone off just before it stops him
+                    hand_over()
+                    break
+                typed = KEYBOARD.enter_pressed()
+                if typed:
+                    hand_over()
+                    work.put(typed)
+                    last_words = now
+                if ANNOUNCING.is_set() or KEYBOARD.buffer:  # his own voice, or key clicks
+                    hand_over()
+                    forget()
+                    time.sleep(0.05)
+                    continue
+                if work.unfinished_tasks:
+                    last_words = now
+                elif not chunk and not reminded and now - last_words > REMIND_AFTER:
+                    reminded = True
+                    remind()
+                    YOUR_TURN.clear()
+                    time.sleep(0.3)  # let the echo die down
+                    forget()
+                    window_link.status("dictating")
+                    last_words = time.time()
+                    continue
+                elif not chunk and now - last_words > GIVE_UP_AFTER or now - began > LONGEST_DICTATION:
+                    hand_over()
+                    print("[ears] You didn't say done, but I stopped listening.")
+                    break
+                try:
+                    block = q.get(timeout=0.1)
+                except queue.Empty:
+                    continue
+                level = float(np.sqrt(np.mean(block ** 2)))
+                window_link.level(level / self.threshold / 6)
+                loud = level > self.threshold
+                if not chunk:
+                    before = (before + [block])[-20:]
+                    loud_run = loud_run + 1 if loud else 0
+                    if loud_run >= 3:
+                        chunk, loud_total, silent, self.hearing = before, loud_run, 0, True
+                    continue
+                chunk.append(block)
+                last_words = now
+                loud_total += loud
+                silent = 0 if loud else silent + 1
+                seconds = len(chunk) * BLOCK / SAMPLE_RATE
+                # In a long stretch without a real pause, cut at a tiny one, so no word is cut in half.
+                if silent > 27 or (seconds > 15 and silent >= 5) or seconds > 28:
+                    hand_over()
+        finally:
+            self.hearing = False
+            self.close_live()
+            work.put(None)
+            window_link.status("thinking")
+        while worker.is_alive() and not safety.PANIC.is_set():
+            worker.join(0.1)  # the last words
+        self.last_typed = False
+        return pieces, "stopped" if safety.PANIC.is_set() else (how or ["done"])[0]
 
     def listen(self, timeout=None) -> str:
         self.last_typed = False
@@ -319,6 +463,19 @@ class Ears:
             return text
         if audio is None:
             return ""
+        text = self._words(audio)
+        if text.lower().strip(" .!?,") in HALLUCINATIONS or safety.PANIC.is_set():
+            text = ""  # just noise, or you pressed Stop while he was working out what you said
+        if not text or not self.goes_on(text):
+            self.close_live()
+        if text:
+            print(f"You: {text}")
+            if not self.in_background:
+                window_link.send("you", text=text)
+        return text
+
+    def _words(self, audio) -> str:
+        """Turn a recording into text."""
         text = self._groq_transcribe(audio)
         if text is None:  # no Groq key, or Groq couldn't answer: use the local Whisper
             try:
@@ -333,14 +490,7 @@ class Ears:
                                            without_timestamps=True,
                                            initial_prompt=hint())
             text = " ".join(_keep_speech(segments, lambda s, k: getattr(s, k))).strip()
-        if text.lower().strip(" .!?,") in HALLUCINATIONS or safety.PANIC.is_set():
-            text = ""  # just noise, or you pressed Stop while he was working out what you said
-        if text:
-            print(f"You: {text}")
-            if not self.in_background:
-                window_link.send("you", text=text)
         return text
-
 
     # ---- Groq's online Whisper (free with a Groq key) ----
     groq_failures = 0

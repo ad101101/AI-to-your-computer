@@ -1291,6 +1291,7 @@ def make_window_class():
                 "starting": ("Starting", SILVER, True),
                 "listening": ("Listening. Just ask." if self.mic else "Microphone off. Click the button to talk, or type.",
                               CREAM if self.mic else "#6f5a5c", False),
+                "dictating": ("Go on. Say \u201cdone\u201d when you've finished.", CREAM, False),
                 "thinking": ("Thinking", SILVER, True),
                 "speaking": ("Speaking", "#ff8f8f", False),
                 "question": ("Waiting for your answer", CREAM, False),

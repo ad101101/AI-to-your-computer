@@ -419,7 +419,11 @@ talk. Steward writes a clean version:
 - If you correct yourself ("on Monday, no, Tuesday"), he writes only the correction.
 - He keeps your own words. To get every "um" as well, say "word for word".
 - What you type or paste is never cleaned up this way.
-- He stops listening after a short silence, or after about 15 seconds, so dictate a few sentences at a time.
+- He keeps listening, however long you pause, until you say **"done"** or **"stop"**. Say it after a short pause, on its own. Then he writes.
+  If you're silent for 8 seconds he reminds you, once. After three minutes of silence he takes it that you've finished.
+- Say "cancel" to throw it away. Switching the microphone off, Esc and Ctrl+Shift+X also stop him without writing anything; what you said is still
+  in his window.
+- Leave the document in front while he types a long text. If you switch to another window, he stops typing.
 
 ## Sending Twitch chat messages
 

@@ -175,6 +175,8 @@ def sounds_meant_for_me(heard: str) -> bool:
         return True  # "change your name to Jarvis"
     if my_name.understand(heard):
         return True  # "stop calling me sir"
+    if dictation.begins(heard):
+        return True  # "write down that ...", however long it is and whatever it says
     if is_goodbye(text):
         return False  # a goodbye on the TV mustn't switch Steward off
     text = re.sub(r"^i(?:'d| would)? (?:want|need|like) you to ", "", LEAD_INS.sub("", text))
@@ -732,6 +734,7 @@ def main():
     screen.say = mouth.say
     if not args.text:
         ears.ding = mouth.ding
+        ears.goes_on = lambda heard: dictation.begins(find_command(heard) or heard)
         if not mouth.silent:
             turn_sound.tell_window()  # shows the button for it
         screen.hide_window = True  # the terminal mustn't cover what he has to click
@@ -766,6 +769,8 @@ def main():
             chats_deleted.clear()
             brain.reset()
         began = time.time()
+        if not passage and not ears.last_typed and not args.text and dictation.begins(cmd):
+            return write_down(cmd)
         # A yes to what he just asked counts for the safety checks too, so nothing is asked twice.
         chat_history.add("you", cmd if passage else about_you.for_history(cmd))
         if not passage:
@@ -830,6 +835,39 @@ def main():
         cmd = picture_hint(KRILLION.sub(r"\1Krillion", cmd))
         return answer(cmd, quick_places(cmd) or quick_timer(cmd) or quick_schedule(cmd) or quick_suggestions(cmd) or quick_ding(cmd) or quick_reading(cmd) or whats_playing(cmd) or word_app.quick(cmd) or quick_game(cmd) or quick_question(cmd) or quick_button(cmd)
                       or quick_open(cmd))
+
+    def write_down(cmd: str) -> bool:
+        """The user started to dictate: listen until they say "done" or "stop", then write it all down."""
+        nonlocal asked_back, last_question, answer_until
+        window_link.called_until = 0.0
+        reader.waiting = False
+        last_question = ""
+        asked_back, answer_until, ears.short_ok = False, 0.0, False
+        first, how = dictation.ending(cmd)
+        pieces = [first]
+        if not how:
+            if not dictation.has_words(cmd) and not ears.still_talking():
+                ears.close_live()
+                mouth.say("Go on, sir. Say done when you've finished.")
+                ears.ding()
+            more, how = ears.dictate(dictation.ending, lambda: mouth.say("I'm still listening, sir. Say done when you've finished.", save=False))
+            pieces += more
+        ears.close_live()
+        chat_history.add("you", " ".join(pieces))
+        # The text isn't the user's permission for anything, and no quick commands are looked for in it.
+        safety.start_command("")
+        dictation.start_command(cmd, spoken=True)
+        if how == "stopped":
+            return answer(cmd, "Stopped, sir.")
+        if how == "cancel":
+            mouth.say("Very good, sir. I've written nothing.")
+            return True
+        if len(pieces) == 1 and not dictation.has_words(first):
+            mouth.say("There was nothing to write down, sir.")
+            return True
+        if dictation.is_long(pieces):
+            mouth.say("Very good, sir. I'll write that up.", save=False)
+        return answer(dictation.for_brain(pieces))
 
     def show_history(last=False) -> str:
         """last: only the chat before this one."""
