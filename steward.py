@@ -173,6 +173,8 @@ def sounds_meant_for_me(heard: str) -> bool:
         return True
     if his_name.is_clear_request(heard):
         return True  # "change your name to Jarvis"
+    if my_name.understand(heard):
+        return True  # "stop calling me sir"
     if dictation.begins(heard):
         return True  # "write down that ...", however long it is and whatever it says
     if is_goodbye(text):
@@ -673,7 +675,7 @@ def main():
 
     if args.window:
         window_link.on_delete_chats = delete_from_window
-        window_link.start(on_stop=lambda: safety.panic("you pressed Stop"))
+        window_link.start(on_stop=safety.panic)
     # On Windows the shortcut and the window look after the key that opens him (see app.py).
     safety.start_panic_hotkey(open_window=(lambda: window_link.send("show"))
                               if args.window and sys.platform != "win32" else None)
@@ -725,6 +727,8 @@ def main():
 
     timers.announce = lambda text: mouth.announce(text, ears)
     suggestions.announce = calendar_setup.announce = timers.announce
+    window_link.on_mic = lambda on, latest: mouth.announce(
+        "Glad to hear you again, sir." if on else "The microphone is off, sir.", ears, chime=False, save=False, wanted=latest)
     timers.on_tick = window_link.show_timers if args.window else countdown.show_title
 
     screen.say = mouth.say
@@ -788,11 +792,9 @@ def main():
             mouth.say(f"Very good, {config.YOUR_TITLE}. I'll be here if you need me."
                       + (f" Mind you, your timer{'s stop' if left > 1 else ' stops'} when I do." if left else ""))
             return False
-        new_name = my_name.CALL_ME.match(re.sub(r"[^\w\s'-]", " ", cmd.lower()).strip())
-        if new_name and my_name.clean(new_name.group(1)):
-            name = my_name.clean(new_name.group(1))
-            my_name.use(name)
-            mouth.say(f"Very good. You are {name} now.")
+        called = my_name.understand(cmd)
+        if called:
+            mouth.say(my_name.change(*called))
             return True
         his_new_name = his_name.wanted(cmd)
         if his_new_name is not None:
@@ -952,7 +954,8 @@ def main():
             brain.reset()
             safety.PANIC.clear()
             print("[safety] Panic stop handled. Steward is idle again.")
-            mouth.say("Stopped, sir.")
+            if not window_link.mic_stop.is_set():  # then he's saying that the microphone is off
+                mouth.say("Stopped, sir.")
             return True
         if reader.waiting:
             return read_file()
@@ -988,7 +991,8 @@ def main():
         if reader.unfinished():
             mouth.say(reader.where_stopped())
         elif kind == "stop":
-            mouth.say("Very good, sir.")
+            if not window_link.mic_stop.is_set():
+                mouth.say("Very good, sir.")
         else:
             mouth.say("That's the end, sir.")
         return True
@@ -1013,6 +1017,7 @@ def main():
     try:
         while True:
             safety.PANIC.clear()
+            window_link.mic_stop.clear()
             asked_back = False
             if time.time() > answer_until:
                 ears.short_ok = False
@@ -1049,6 +1054,7 @@ def main():
             # Follow-up window: keep listening briefly without needing the wake word.
             while not args.text and config.FOLLOW_UP_SECONDS > 0:
                 safety.PANIC.clear()
+                window_link.mic_stop.clear()
                 follow = listen_for(ears, config.FOLLOW_UP_SECONDS)
                 if not follow:
                     break

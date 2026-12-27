@@ -50,8 +50,8 @@ you like) and what he should call you.
 Just ask him a question out loud, no need to say his name.
 You can also type, or paste text and pictures with Ctrl+V.
 Press Ctrl+Shift+G in any program to bring up his window.
-Press Stop in his window, or Ctrl+Shift+X at any time, to stop him.
-Stop also switches the microphone off. Press Start to switch it on again.
+Press Ctrl+Shift+X at any time to stop him, or Esc in his window.
+The Mic button switches the microphone off and on. Off also stops him.
 Close the window to switch him off.
 
 The "app" folder holds the program itself. You don't need to open it.

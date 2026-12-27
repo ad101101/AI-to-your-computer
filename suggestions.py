@@ -128,7 +128,7 @@ class Watcher:
         ideas = ("Might I suggest a short break? A stretch and a glass of water would do nicely.",
                  "Perhaps a short walk? The computer will still be here when you return.",
                  "Do rest your eyes for a few minutes. I'll mind the computer.")
-        announce(f"You've been at the computer for {self.how_long()}, {config.YOUR_TITLE}. "
+        announce(f"You've been at the computer for {self.how_long()}, sir. "
                  + ideas[self.breaks_said % len(ideas)])
         self.breaks_said += 1
         if self.breaks_said == 1:
@@ -151,7 +151,7 @@ class Watcher:
                 self.next_heat = now + HEAT_AGAIN
             elif now >= self.quiet_until[part]:
                 self.quiet_until[part] = now + HEAT_QUIET
-                announce(f"Your {part} is at {degrees:.0f} degrees Celsius, {config.YOUR_TITLE}, which is too hot. "
+                announce(f"Your {part} is at {degrees:.0f} degrees Celsius, sir, which is too hot. "
                          "I suggest closing any game or heavy program, and checking that the fans and air vents are clear.")
 
     def cpu(self, now):
@@ -187,14 +187,14 @@ class Watcher:
             self.battery_said = False
         elif not self.battery_said:
             self.battery_said = True
-            announce(f"The battery is down to {battery.percent:.0f} percent, {config.YOUR_TITLE}. "
+            announce(f"The battery is down to {battery.percent:.0f} percent, sir. "
                      "Now would be a good time to plug in the charger.")
 
     def disk(self):
         free = shutil.disk_usage(Path.home()).free / 1024 ** 3
         if free < DISK_LOW and not self.disk_said:  # once each time Steward runs
             self.disk_said = True
-            announce(f"Your disk is nearly full, {config.YOUR_TITLE}: about {free:.1f} gigabytes left. "
+            announce(f"Your disk is nearly full, sir: about {free:.1f} gigabytes left. "
                      "Emptying the Recycle Bin or removing old downloads may help.")
 
 
@@ -226,13 +226,13 @@ def set_up_cpu():
 
     try:
         if cputemp.set_up_for_warnings(explain):
-            announce(f"All set, {config.YOUR_TITLE}. I'll tell you if your CPU gets too hot.")
+            announce("All set, sir. I'll tell you if your CPU gets too hot.")
     except cputemp.Declined:
-        announce(f"Very good, {config.YOUR_TITLE}. I'll leave the CPU be, and I won't ask again.")
+        announce("Very good, sir. I'll leave the CPU be, and I won't ask again.")
     except cputemp.TryLater as e:
         _change(cpu_setup_tries=tries + 1)
         print(f"[suggestions] {e}")
-        announce(f"I couldn't set up the CPU temperature reader, {config.YOUR_TITLE}."
+        announce("I couldn't set up the CPU temperature reader, sir."
                  + (" I'll try again the next time I start." if tries + 1 < CPU_SETUP_TRIES else ""))
     except cputemp.Problem as e:
         if not safety.PANIC.is_set():
@@ -249,7 +249,7 @@ def tell_watching():
     if not settings["watching_said"] and (temps or can_check):
         said = [f"I'm keeping an eye on how hot your {' and '.join(temps)} "
                 f"{'get' if len(temps) > 1 else 'gets'}, and I'll tell you if it's too hot."] if temps else []
-        announce(f"By the way, {config.YOUR_TITLE}. " + " ".join(said + [ask] * can_check))
+        announce("By the way, sir. " + " ".join(said + [ask] * can_check))
         _change(watching_said=True)
         return
     notes = ["Watching your temperatures: " + ", ".join(f"{part} {degrees:.0f} °C" for part, degrees in temps.items())

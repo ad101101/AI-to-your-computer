@@ -345,12 +345,12 @@ def read_old_chats():
                 for message in chat:
                     text, day = message["text"], datetime.date.fromtimestamp(message["t"]).isoformat()
                     if message["who"] == "said":
-                        m = re.fullmatch(r"Opened ([\w' -]+), sir\.", text)
+                        m = re.fullmatch(r"Opened ([\w' -]+), [\w' -]+\.", text)
                         if m and len(m[1].split()) <= 4 and not re.match(r"(?:the|it)\b", m[1]) and " in " not in m[1]:
                             import sites
                             site = sites.find(m[1])
                             count += _count(data, "sites" if site else "apps", site or m[1], day, key)
-                        m = re.fullmatch(r"You're listening to .+ by (.+), sir\.", text)
+                        m = re.fullmatch(r"You're listening to .+ by (.+), [\w' -]+\.", text)
                         if m:
                             count += _count(data, "music", m[1], day, key)
                         continue

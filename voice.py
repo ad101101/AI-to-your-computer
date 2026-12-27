@@ -26,6 +26,7 @@ import chat_history
 import config
 import countdown
 import his_name
+import my_name
 import safety
 import turn_sound
 import window_link
@@ -383,7 +384,7 @@ class Ears:
                 if safety.PANIC.is_set():
                     break
                 if window_link.muted.is_set():
-                    time.sleep(0.3)  # the Stop button switches the microphone off just before it stops him
+                    time.sleep(0.3)  # the Mic button switches the microphone off just before it stops him
                     hand_over()
                     break
                 typed = KEYBOARD.enter_pressed()
@@ -758,16 +759,21 @@ class Mouth:
             self.lock.release()
         return True
 
-    def announce(self, text: str, ears):
-        """Say something nobody asked for just now: a timer that's done. Runs in the background."""
+    def announce(self, text: str, ears, chime=True, save=True, wanted=lambda: True):
+        """Say something nobody asked for just now: a timer that's done. Runs in the background.
+        wanted: is it still worth saying, once it's his turn to speak?"""
+        text = my_name.mix(text)
         panics = safety.panic_count
         give_up = time.time() + 20
         while ears.hearing and time.time() < give_up:
             time.sleep(0.05)  # let you finish your sentence
+        if not wanted():
+            return
         ANNOUNCING.set()
         countdown.hide_line()
         window_link.send("said", text=text, name=his_name.current)
-        chat_history.add("said", text)
+        if save:
+            chat_history.add("said", text)
         print(f"\n{his_name.current}: {text}" + ("\a" if self.silent else ""))  # \a = the window's own beep
         ears.after_announcement()
         try:
@@ -775,24 +781,29 @@ class Mouth:
                 return
             ANNOUNCING.clear()  # keep listening while waiting for a turn to speak
             with self.lock:
+                if not wanted():
+                    return
                 ANNOUNCING.set()
                 self.panics = panics
                 before = window_link.now
                 window_link.hush.clear()
                 window_link.status("speaking")
                 try:
-                    self._chime()
+                    if chime:
+                        self._chime()
                     if not self._stopped():
                         self._speak(text)
                     time.sleep(0.3)  # let the echo die down
                 finally:
                     self.panics = None
-                    window_link.status(before)
+                    if window_link.now == "speaking":  # else he has gone on with something else meanwhile
+                        window_link.status(before)
         finally:
             ANNOUNCING.clear()
 
     def say(self, text: str, save=True):
         """save=False: not worth keeping in the chat history."""
+        text = my_name.mix(text)
         with self.lock:
             window_link.hush.clear()
             window_link.send("said", text=text, name=his_name.current)
