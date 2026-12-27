@@ -744,7 +744,7 @@ def make_window_class():
                                                  width=app.s(3), capstyle="round", state="hidden")  # microphone off
             self.menu = tk.Menu(self, tearoff=0)
             self.pressed = self.dragged = self.at = None  # at: where it was put last
-            self.window = self.before = None  # see look_who
+            self.window = self.before = self.other = None  # see look_who
             self.canvas.bind("<Button-1>", self.press)
             self.canvas.bind("<B1-Motion>", self.drag)
             self.canvas.bind("<ButtonRelease-1>", self.release)
@@ -770,15 +770,22 @@ def make_window_class():
 
         def look_who(self, event=None):
             """Remember which window has the keyboard: on Windows a click on the icon still takes it for a moment."""
-            if WINDOWS and foreground() != self.window:
-                self.before = foreground()
+            now = foreground() if WINDOWS else None
+            if now and now != self.window:
+                self.before = now
+                if now != self.app.handle():
+                    self.other = now
 
         def give_back(self):
-            """Give the keyboard back to the program that had it before the icon was clicked."""
-            if WINDOWS and self.before and foreground() == self.window:
+            """Windows gives the keyboard to the icon when it's clicked, or when Steward's window closes.
+            Pass it on to the program you were in, so you can just go on typing there."""
+            if WINDOWS and foreground() in (None, self.window):
                 import ctypes
-                threading.Thread(target=ctypes.windll.user32.SetForegroundWindow, args=(ctypes.c_void_p(self.before),),
-                                 daemon=True).start()  # in a thread, because Windows talks to this window meanwhile
+                user32 = ctypes.windll.user32
+                to = ctypes.c_void_p(self.before if self.app.is_open() else self.other)
+                if to and user32.IsWindowVisible(to) and not user32.IsIconic(to):
+                    # In a thread, because Windows talks to this window meanwhile.
+                    threading.Thread(target=user32.SetForegroundWindow, args=(to,), daemon=True).start()
 
         def place(self):
             """Where it belongs: where you dragged it, or the top right, below the buttons of a full-size window."""
@@ -1918,10 +1925,8 @@ def make_window_class():
                 return
             self.was_full = self.state() == "zoomed"
             self.put_away = True
-            if WINDOWS:
-                self.focus_force()  # then Windows hands the keyboard to the program behind it
-                self.update_idletasks()
             self.withdraw()
+            self.icon.after(30, self.icon.give_back)
             self.place_icon()  # the screen may have changed
             self.behind.send("put_away", on=True)
 
