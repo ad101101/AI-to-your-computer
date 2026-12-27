@@ -43,6 +43,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `tools.py` | Everything Steward can do on your computer. Add new abilities here. |
 | `reader.py` | Gets the words out of PDFs and text files, and reads them out loud. |
 | `screen.py` | Looks at your screen and works the mouse and keyboard, step by step. |
+| `dictation.py` | Takes "um" and "uh" out of what you dictate. |
 | `word_app.py` + `word_edit.ps1` | Reads and edits the open Word document in the background. The second file is the part that talks to Word. |
 | `virus_check.py` | Checks a file or folder for viruses with the computer's own antivirus. |
 | `cputemp.py` + `cpu_setup.ps1` | Reads the CPU temperature on Windows. The second file sets that up, once. |
@@ -407,6 +408,18 @@ Say "send it" and he reads back who it's to and asks once before pressing the bu
 - The page's title and the names of its boxes and buttons go to your AI (Groq, Gemini or Claude) so it knows what to fill in.
   The rest of the page, and what's already written in the boxes, doesn't.
 - It can't work in Google Docs or on Chrome's own settings pages. In Google Docs, click the page and say "type ...".
+
+## Dictating
+
+Say "write down that..." in Google Docs (click in the document first), or "write an email to Sam saying..." in Gmail, and just
+talk. Steward writes a clean version:
+
+- He leaves out "um", "uh", false starts and repeats, and "like" or "you know" when they add nothing.
+- He fixes punctuation and capitals, starts new paragraphs, and makes a list when you list things.
+- If you correct yourself ("on Monday, no, Tuesday"), he writes only the correction.
+- He keeps your own words. To get every "um" as well, say "word for word".
+- What you type or paste is never cleaned up this way.
+- He stops listening after a short silence, or after about 15 seconds, so dictate a few sentences at a time.
 
 ## Sending Twitch chat messages
 

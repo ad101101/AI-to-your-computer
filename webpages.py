@@ -18,6 +18,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import dictation
 import safety
 import window_link
 
@@ -295,6 +296,8 @@ def fill_web_page(boxes: list, replace: bool = False):
         if field is None:
             done.append(f"box {n}: there is no such box")
             continue
+        if field["kind"] == "long text":
+            value = dictation.tidy(value)
         name = field["label"] or field["group"] or f"box {n}"
         r = _line.ask("fill", tab=page["tab"], doc=field["doc"], args=[field["ref"], value, bool(replace)])
         if r.get("gone"):

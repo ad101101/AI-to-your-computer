@@ -23,6 +23,7 @@ import calendar_setup
 import chat_history
 import config
 import countdown
+import dictation
 import cputemp
 import his_name
 import my_calendar
@@ -769,6 +770,7 @@ def main():
         reader.waiting = False
         # Words in a pasted text aren't the user's permission for anything.
         safety.start_command("" if passage else cmd, last_question if time.time() < answer_until else "")
+        dictation.start_command(cmd, spoken=not ears.last_typed)
         last_question = ""
         asked_back, answer_until, ears.short_ok = False, 0.0, False
         if my_calendar.gives_link(cmd):  # before anything else, because the AI mustn't see the link

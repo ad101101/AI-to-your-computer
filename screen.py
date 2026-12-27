@@ -22,6 +22,7 @@ import urllib.error
 import urllib.request
 
 import config
+import dictation
 import safety
 import window_link
 
@@ -214,6 +215,29 @@ def _panel_has_keyboard():
     user32 = WinDLL("user32")
     user32.GetForegroundWindow.restype = wintypes.HWND
     return _panel is not None and user32.GetForegroundWindow() == _panel
+
+
+def ready_to_type():
+    """Make sure key presses go to the app the user is in, not to Steward's own window. False if they can't."""
+    if not window_link.active:
+        return True
+    window = (_ask_panel("busy") or {}).get("window")
+    if os.name == "nt":
+        return _hand_over_keyboard(window)
+    return not _panel_has_keyboard()
+
+
+def in_google_docs():
+    """Windows: is the window you're in a Google Docs document? There, Enter only starts a new line."""
+    if os.name != "nt":
+        return False
+    from ctypes import WinDLL, create_unicode_buffer, wintypes
+    user32 = WinDLL("user32")
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    title = create_unicode_buffer(512)
+    user32.GetWindowTextW(wintypes.HWND(user32.GetForegroundWindow()), title, 512)
+    # "My essay - Google Docs - Google Chrome"
+    return bool(re.search(r" - Google Docs(?: (?:- |\u2014 |and \d+ more ).*)?$", title.value))
 
 
 def _hand_over_keyboard(window):
@@ -542,15 +566,16 @@ def _point(move, scale, screen, x="x", y="y"):
     return (min(max(round(px * screen[0]), 2), screen[0] - 3), min(max(round(py * screen[1]), 2), screen[1] - 3))
 
 
-def _type(gui, text):
+def _type(gui, text, new_line=("shift", "enter"), safe_to_enter=None):
     """Type text. A new line is Shift+Enter, because Enter on its own sends the message in most chats.
+    safe_to_enter, if given, is asked before each new line: False stops there (you may have switched to a chat).
     Stops, and returns False, when you start typing in Steward's panel: the rest would end up there."""
     at_once = 40 if not window_link.active else 1 if os.name == "nt" else 8
     for i, line in enumerate(text.replace("\r\n", "\n").replace("\r", "\n").split("\n")):
         if i:
-            if _panel_has_keyboard():
+            if _panel_has_keyboard() or (safe_to_enter and not safe_to_enter()):
                 return False
-            gui.hotkey("shift", "enter")
+            gui.hotkey(*new_line)
         for start in range(0, len(line), at_once):  # in pieces, so a stop works half way
             if safety.PANIC.is_set() or _panel_has_keyboard():
                 return False
@@ -586,7 +611,7 @@ def _do(gui, move, scale):
             _pause(1)
         return "ok"
     if kind == "type":
-        text = str(move.get("text") or "")
+        text = dictation.tidy(str(move.get("text") or ""))
         if len(text) > 4000:
             return "too much text for one go"
         if not _type(gui, text):
