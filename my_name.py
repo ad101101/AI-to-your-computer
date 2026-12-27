@@ -13,25 +13,26 @@ import config
 NAME_FILE = Path(__file__).resolve().parent / "my_name.txt"
 
 # "call me Bruce", "from now on call me Master Wayne", "please call me Boss"
-CALL_ME = re.compile(r"^(?:please |could you |can you |from now on |just )*call me (?!(?:a|an|back|later|tomorrow|when|if|at|on|in)\b)(.+?)(?: from now on| please| instead)*$")
+CALL_ME = re.compile(r"^(?:please |could you |can you |from now on |just )*call me (?!(?:a|an|back|later|tomorrow|when|if|at|on|in|now|right now)\b)(.+?)(?: from now on| please| instead)*$")
 
 # Words people put in front of or after their name when answering "what should I call you?"
 _LEAD = re.compile(r"^(?:(?:you can|you could|please|just|i'd like you to|i would like you to|i want you to|"
                    r"call me|my name is|my name's|the name is|the name's|it's|it is|i'm|i am|name)\s+)+")
-_TRAIL = re.compile(r"(?:\s+(?:please|thanks|thank you|thankyou|i guess|i think|from now on))+$")
+_TRAIL = re.compile(r"(?:\s+(?:please|thanks|thank you|thankyou|i guess|i think|instead|from now on|(?:right |for |from )?now))+$", re.I)
 
 
 def load() -> str:
     """The saved name, or '' if Steward hasn't been told yet."""
     try:
-        return NAME_FILE.read_text(encoding="utf-8").strip()
+        # "call me Batman now" used to be saved as "Batman Now", so those words are taken off here as well
+        return _TRAIL.sub("", NAME_FILE.read_text(encoding="utf-8").strip())
     except OSError:
         return ""
 
 
 def clean(answer: str) -> str:
     """Turn a spoken or typed answer into the name to use.
-    "You can call me Bruce, please." -> "Bruce"; "master wayne" -> "Master Wayne"."""
+    "You can call me Bruce, please." -> "Bruce"; "Batman now" -> "Batman"; "master wayne" -> "Master Wayne"."""
     text = re.sub(r"[^\w\s'-]", " ", answer or "").lower()
     text = re.sub(r"\s+", " ", text).strip()
     text = _TRAIL.sub("", _LEAD.sub("", text)).strip(" '-")
