@@ -125,17 +125,29 @@ Say "goodbye Steward" to quit.
 
 **Rather type?** Type in the box at the bottom of the window and press Enter (no need to say "Steward"). Typing while he talks makes him stop talking and answer that next.
 
-**The buttons:** **Mic on / Mic off** switches the microphone, and he tells you so. Switching it off also stops whatever he's doing. **Ding on / Ding off** switches the sound that tells you it's your turn. **Esc** stops whatever he's doing and leaves the microphone as it is. **Yes** and **No** appear when he asks before something risky; you can also just say it. **History** shows your past chats. **Brain** changes the AI or its key. **Details** shows everything he does behind the scenes, for when something goes wrong. Closing the window switches Steward off.
+**The buttons:** **Mic on / Mic off** switches the microphone, and he tells you so. Switching it off also stops whatever he's doing. **Ding on / Ding off** switches the sound that tells you it's your turn. **Esc** stops whatever he's doing and leaves the microphone as it is. **Yes** and **No** appear when he asks before something risky; you can also just say it. **History** shows your past chats. **Brain** changes the AI or its key. **Details** shows everything he does behind the scenes, for when something goes wrong. Closing the window with the **X** switches Steward off; **Ctrl+Shift+G** closes it but keeps him listening.
 
 **Prefer the terminal?** Start him with `python steward.py`, or put `--text` after the name of the start file to type without a window.
 
-## Open him with Ctrl+Shift+G
+## Open and close him with Ctrl+Shift+G
 
 Press **Ctrl+Shift+G** in any program and Steward's window comes to the front. Then just ask out loud, or type and press
 Enter. What you say right after pressing it is always for him, so it doesn't have to sound like a question.
 
+Press it **again** and the window closes, but Steward stays. Only his small round icon is left, and he goes on listening for
+his name: say "Steward, what's the time?" and he answers without opening the window.
+
+- **The icon:** it stays at the top right of your screen, on top of everything. Click it to open or close the window, drag it
+  to put it somewhere else, or right-click it for the microphone and to switch Steward off. Don't want it? Set
+  `SCREEN_ICON = False` in `config.py`; Ctrl+Shift+G then minimizes the window instead.
+- **What the ring means:** cream is listening, blinking is thinking, pink is speaking, and red with a line through it means the
+  microphone is off. With the microphone off he can't hear his name either.
+- **Only his name:** while the window is closed he only answers when he hears his name, so he doesn't join in with every talk in
+  the room. To have him answer any question then too, set `CLOSED_NEEDS_NAME = False` in `config.py`.
+- **To switch him off for real:** press the X on his window, right-click the icon, or say "goodbye Steward".
+
 - **Windows:** it also starts him when he's closed. He needs a few seconds to wake up then, but you can type your question
-  straight away and he answers it once he's awake. To have him ready instantly, minimize his window instead of closing it.
+  straight away and he answers it once he's awake. To have him ready instantly, close his window with Ctrl+Shift+G instead of the X.
 - **Mac and Linux:** it works while Steward is running.
 - **Why not Shift+G?** Then he'd pop up every time you type a capital G.
 - **Another key combo:** change `OPEN_HOTKEY` in `config.py`, then start Steward again. While he has a key combo, other

@@ -130,8 +130,13 @@ CPU_TOO_HOT = 90        # degrees Celsius
 GPU_TOO_HOT = 85        # degrees Celsius
 OTHER_WARNINGS = True   # laptop battery nearly empty, or disk nearly full
 
-# --- Opening his window -------------------------------------------------------
-# Press this key combo anywhere to bring up Steward's window, ready for a question.
+# --- His window and icon -------------------------------------------------------
+# A small round icon that stays at the top right of your screen, on top of everything. False = no icon.
+SCREEN_ICON = True
+# While his window is closed to just the icon, he only answers when he hears his name, so he doesn't join in
+# with every talk in the room. False = he answers the same as when his window is open.
+CLOSED_NEEDS_NAME = True
+# Press this key combo anywhere to open Steward's window, ready for a question. Press it again to close it.
 # On Windows it also starts him when he's closed. On a Mac or Linux he has to be running.
 # "" = no key combo. Keep <ctrl> or <alt> in it: with only Shift, typing a capital letter would open him.
 OPEN_HOTKEY = "<ctrl>+<shift>+g"

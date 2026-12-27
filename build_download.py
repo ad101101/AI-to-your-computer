@@ -49,10 +49,11 @@ The first time, he asks what you'd like to call him (Steward, or any name
 you like) and what he should call you.
 Just ask him a question out loud, no need to say his name.
 You can also type, or paste text and pictures with Ctrl+V.
-Press Ctrl+Shift+G in any program to bring up his window.
+Press Ctrl+Shift+G in any program to open his window, and again to close it.
+His small icon stays at the top right, and he still listens for his name.
 Press Ctrl+Shift+X at any time to stop him, or Esc in his window.
 The Mic button switches the microphone off and on. Off also stops him.
-Close the window to switch him off.
+Close the window with the X to switch him off.
 
 The "app" folder holds the program itself. You don't need to open it.
 """

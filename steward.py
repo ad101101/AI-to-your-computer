@@ -166,6 +166,11 @@ def name_needed() -> bool:
     return config.NEED_NAME or NAME_ONLY_FILE.exists()
 
 
+def only_name() -> bool:
+    """Must he hear his name right now? Also while his window is closed to just the icon."""
+    return name_needed() or (window_link.put_away and config.CLOSED_NEEDS_NAME)
+
+
 def sounds_meant_for_me(heard: str) -> bool:
     """Without his name: does this sound like a question or a request, not background talk?"""
     text = re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", heard.lower())).strip()
@@ -677,7 +682,7 @@ def main():
         window_link.on_delete_chats = delete_from_window
         window_link.start(on_stop=safety.panic)
     # On Windows the shortcut and the window look after the key that opens him (see app.py).
-    safety.start_panic_hotkey(open_window=(lambda: window_link.send("show"))
+    safety.start_panic_hotkey(open_window=(lambda: window_link.send("key"))
                               if args.window and sys.platform != "win32" else None)
     chat_history.tidy()
     about_you.read_old_chats()
@@ -1032,8 +1037,8 @@ def main():
             else:
                 cmd = find_command(heard)
                 if cmd is None and (is_answer(heard) or window_link.just_called()):
-                    cmd, unnamed = heard, not name_needed()
-                if cmd is None and not name_needed():
+                    cmd, unnamed = heard, not only_name()
+                if cmd is None and not only_name():
                     if not sounds_meant_for_me(heard):
                         say_skipped()
                         continue
