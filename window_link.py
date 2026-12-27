@@ -3,8 +3,8 @@ The line between Steward and his window.
 
 app.py (the window) starts steward.py in the background and talks to it through this file:
 - Steward -> window: what he says, what he heard, what he's doing (as small JSON messages).
-- window -> Steward: what you typed, the Yes and No buttons, Stop, and the microphone and ding switches,
-  and which chats to delete.
+- window -> Steward: what you typed, the Yes and No buttons, Stop, the microphone and ding switches,
+  which chats to delete, and whether the window is closed to just the icon.
 
 When Steward runs in a terminal instead, `active` stays False and everything here does nothing.
 """
@@ -26,6 +26,7 @@ _mic_switched = 0  # how many times, see _switch_mic()
 hush = threading.Event()  # you typed or pressed something while he was talking: stop talking
 
 called_until = 0.0  # see just_called()
+put_away = False  # his window is closed and only the icon is left
 
 _cond = threading.Condition()
 _typed = collections.deque()  # typed in the window, not dealt with yet
@@ -111,7 +112,7 @@ def just_called() -> bool:
 
 
 def _read(lines, on_stop):
-    global called_until
+    global called_until, put_away
     for line in lines:
         try:
             message = json.loads(line)
@@ -134,6 +135,10 @@ def _read(lines, on_stop):
             on_stop("you pressed Stop")
         elif kind == "called":
             called_until = time.time() + 20
+        elif kind == "put_away":
+            put_away = message.get("on") is True
+            if put_away:
+                called_until = 0.0
         elif kind == "mic":
             _switch_mic(message.get("on") is True, on_stop)
         elif kind == "delete_chats":

@@ -18,7 +18,7 @@ TOP = HERE.parent if HERE.name == "app" else HERE  # folder with the start files
 ICON = HERE / "steward.ico"
 DONE = HERE / "shortcut_made.txt"  # so we only make it once, and don't bring back one you deleted
 # Bump this when the shortcut itself changes, so everyone's shortcut gets remade once.
-SHORTCUT_VERSION = "v4"  # v4: Windows opens it with Ctrl+Shift+G
+SHORTCUT_VERSION = "v5"  # v5: on Windows, Ctrl+Shift+G also closes his window
 # The key combo as Windows writes it: "Ctrl+Shift+G". It only goes on the Start menu's shortcut,
 # because two shortcuts can't share one.
 HOTKEY = config.OPEN_HOTKEY.replace("<", "").replace(">", "").title()
@@ -34,10 +34,11 @@ foreach ($folder in @([Environment]::GetFolderPath('Desktop'), [Environment]::Ge
   if (-not $folder) { continue }
   $link = $shell.CreateShortcut((Join-Path $folder 'Steward.lnk'))
   $link.TargetPath = $env:STEWARD_PROGRAM
-  $link.Arguments = $env:STEWARD_ARGUMENTS
+  $keys = $folder -eq [Environment]::GetFolderPath('Programs')
+  $link.Arguments = if ($keys) { $env:STEWARD_KEY_ARGUMENTS } else { $env:STEWARD_ARGUMENTS }
   $link.WorkingDirectory = $env:STEWARD_DIR
   if (Test-Path $env:STEWARD_ICON) { $link.IconLocation = $env:STEWARD_ICON + ',0' }
-  $link.Hotkey = if ($folder -eq [Environment]::GetFolderPath('Programs')) { $env:STEWARD_HOTKEY } else { '' }
+  $link.Hotkey = if ($keys) { $env:STEWARD_HOTKEY } else { '' }
   $link.Description = 'Start Steward, your voice assistant'
   $link.Save()
   $made += $folder
@@ -66,14 +67,16 @@ def has_window():
 def windows():
     program = VENV / "Scripts" / "pythonw.exe"  # the Python without a black window
     arguments = f'"{HERE / "app.py"}"'
+    key_arguments = arguments + " --key"  # see app.py
     if not program.exists() or not has_window():
         # Run the start file through cmd.exe, so it works even if .bat files were set to open in Notepad.
         target = TOP / "Start Steward (Windows).bat"
         if not target.exists():
             raise RuntimeError(f"couldn't find {target.name}")
         program = os.environ.get("ComSpec") or r"C:\Windows\System32\cmd.exe"
-        arguments = f'/c ""{target}""'
-    env = dict(os.environ, STEWARD_PROGRAM=str(program), STEWARD_ARGUMENTS=arguments, STEWARD_DIR=str(TOP),
+        arguments = key_arguments = f'/c ""{target}""'
+    env = dict(os.environ, STEWARD_PROGRAM=str(program), STEWARD_ARGUMENTS=arguments, STEWARD_KEY_ARGUMENTS=key_arguments,
+               STEWARD_DIR=str(TOP),
                STEWARD_ICON=str(ICON), STEWARD_HOTKEY=HOTKEY)
     out = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", WINDOWS_SCRIPT],
                          env=env, capture_output=True, text=True, timeout=60)

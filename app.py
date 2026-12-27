@@ -7,6 +7,7 @@ It only uses parts that come with Python, so it can open before anything else is
 
     python app.py             # open the window
     python app.py --launch    # open it on its own and return straight away (the start files use this)
+    python app.py --key       # what Ctrl+Shift+G runs on Windows: also closes the window if it's in front
 """
 import json
 import math
@@ -34,6 +35,7 @@ WINDOWS, MAC = os.name == "nt", platform.system() == "Darwin"
 VENV_PYTHON = HERE / ".venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
 INSTALLED = HERE / ".venv" / "steward-installed.txt"
 GROQ_SKIPPED = HERE / "groq_skip.txt"
+ICON_PLACE = HERE / "icon_place.txt"  # where you dragged the little icon to
 PORT = 47823  # so a second double-click shows the window that's already open
 MARK = "\x1e"  # see window_link.py
 LONGEST = 20_000  # letters in one message: about eight pages. More costs a lot, or doesn't fit the free AIs
@@ -262,6 +264,14 @@ def ready_picture(size, *file) -> dict:
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         log = f"{type(e).__name__}: {e}"
     return {"problem": "I couldn't get that picture. The reason is in Details.", "log": f"[window] {log}"}
+
+
+def foreground():
+    """Windows' number for the window that has the keyboard."""
+    import ctypes
+    find = ctypes.windll.user32.GetForegroundWindow
+    find.restype = ctypes.c_void_p
+    return find()
 
 
 def watch_hotkey(pressed):
@@ -701,6 +711,174 @@ def make_window_class():
                     self.coords(dot, -50, -50)
             self.after(40, self.tick)
 
+    class Icon(tk.Toplevel):
+        """The little round S that stays on top of everything, at the top right of the screen. Click it to open
+        or close the window, drag it to move it, right-click it for more. Its ring shows what he's doing."""
+        SIZE = 52
+        SEE_THROUGH = "#010203"  # Windows leaves out everything in this colour
+        AWAY = -9000  # off the screen. Hiding it properly could take the keyboard away from what you're doing
+
+        def __init__(self, app):
+            super().__init__(app, bg=DEEP)
+            self.app, self.size, self.pictures = app, app.s(self.SIZE), {}
+            self.withdraw()
+            self.overrideredirect(True)  # no title bar, and not on the taskbar
+            behind = DEEP  # a Mac and Linux show a small dark square behind the round S
+            if WINDOWS:
+                self.attributes("-transparentcolor", self.SEE_THROUGH)
+                behind = self.SEE_THROUGH
+            self.configure(bg=behind)
+            self.canvas = tk.Canvas(self, bg=behind, highlightthickness=0, width=self.size, height=self.size, cursor="hand2")
+            self.canvas.pack()
+            half = self.size / 2
+            self.picture = self.canvas.create_image(0, 0, anchor="nw")
+            self.letter = self.canvas.create_text(half, half, fill="#e9edf1", font=app.font(22, "bold", "title"))
+            reach = self.size * 0.2
+            self.slash = self.canvas.create_line(half - reach, half + reach, half + reach, half - reach, fill="#ff8f8f",
+                                                 width=app.s(3), capstyle="round", state="hidden")  # microphone off
+            self.menu = tk.Menu(self, tearoff=0)
+            self.pressed = self.dragged = self.at = None  # at: where it was put last
+            self.window = self.before = self.other = None  # see look_who
+            self.canvas.bind("<Button-1>", self.press)
+            self.canvas.bind("<B1-Motion>", self.drag)
+            self.canvas.bind("<ButtonRelease-1>", self.release)
+            for button in ("<Button-3>", "<Control-Button-1>") + (("<Button-2>",) if MAC else ()):
+                self.canvas.bind(button, self.show_menu)
+            self.place_it()
+            self.deiconify()
+            self.attributes("-topmost", True)
+            self.leave_keyboard()
+            self.tick()
+
+        def leave_keyboard(self):
+            """Windows: when another window closes, the keyboard mustn't go to the icon."""
+            if WINDOWS:
+                import ctypes
+                self.update_idletasks()
+                user32 = ctypes.windll.user32
+                user32.GetAncestor.restype = ctypes.c_void_p
+                self.window = user32.GetAncestor(ctypes.c_void_p(self.winfo_id()), 2)
+                window = ctypes.c_void_p(self.window)
+                user32.SetWindowLongW(window, -20, user32.GetWindowLongW(window, -20) | 0x08000000 | 0x80)
+            self.canvas.bind("<Enter>", self.look_who)
+
+        def look_who(self, event=None):
+            """Remember which window has the keyboard: on Windows a click on the icon still takes it for a moment."""
+            now = foreground() if WINDOWS else None
+            if now and now != self.window:
+                self.before = now
+                if now != self.app.handle():
+                    self.other = now
+
+        def give_back(self):
+            """Windows gives the keyboard to the icon when it's clicked, or when Steward's window closes.
+            Pass it on to the program you were in, so you can just go on typing there."""
+            if WINDOWS and foreground() in (None, self.window):
+                import ctypes
+                user32 = ctypes.windll.user32
+                to = ctypes.c_void_p(self.before if self.app.is_open() else self.other)
+                if to and user32.IsWindowVisible(to) and not user32.IsIconic(to):
+                    # In a thread, because Windows talks to this window meanwhile.
+                    threading.Thread(target=user32.SetForegroundWindow, args=(to,), daemon=True).start()
+
+        def place(self):
+            """Where it belongs: where you dragged it, or the top right, below the buttons of a full-size window."""
+            try:
+                x, y = map(int, ICON_PLACE.read_text().split())
+                if self.on_screen(x + self.size // 2, y + self.size // 2):
+                    return x, y
+            except (OSError, ValueError):
+                pass
+            return self.winfo_screenwidth() - self.size - self.app.s(24), self.app.s(104)
+
+        def on_screen(self, x, y):
+            if WINDOWS:  # there can be more screens
+                import ctypes
+                from ctypes import wintypes
+                find = ctypes.windll.user32.MonitorFromPoint
+                find.argtypes, find.restype = (wintypes.POINT, wintypes.DWORD), ctypes.c_void_p
+                return bool(find(wintypes.POINT(x, y), 0))
+            return 0 <= x < self.winfo_screenwidth() and 0 <= y < self.winfo_screenheight()
+
+        def place_it(self):
+            """It's away while he uses the mouse or takes a picture of the screen, so it can't be in the way."""
+            x, y = (self.AWAY, self.AWAY) if self.app.working or self.app.hidden else self.place()
+            if (x, y) != self.at:  # asking twice in a row can go wrong on Linux
+                self.at = x, y
+                self.geometry(f"{self.size}x{self.size}+{x}+{y}")
+
+        def press(self, event):
+            self.pressed = event.x_root, event.y_root, self.winfo_x(), self.winfo_y()
+            self.dragged = None
+
+        def drag(self, event):
+            if not self.pressed:
+                return
+            across, down = event.x_root - self.pressed[0], event.y_root - self.pressed[1]
+            if self.dragged or math.hypot(across, down) > self.app.s(6):  # a shaky click isn't a drag
+                self.dragged = self.pressed[2] + across, self.pressed[3] + down
+                self.at = self.dragged
+                self.geometry("+%d+%d" % self.at)
+
+        def release(self, event):
+            pressed, self.pressed = self.pressed, None
+            if not pressed:
+                return
+            if not self.dragged:
+                self.app.open_or_close(front=WINDOWS and foreground() == self.window and self.before == self.app.handle())
+                return
+            self.give_back()
+            try:
+                ICON_PLACE.write_text("%d %d" % self.dragged)
+            except OSError:
+                pass  # then it's back in its old place next time
+            self.place_it()
+
+        def show_menu(self, event):
+            app, self.pressed = self.app, None
+            self.menu.delete(0, "end")
+            self.menu.add_command(label="Close the window" if app.is_open() else "Open", command=app.close_up if app.is_open() else app.on_show)
+            if app.has_mic:
+                self.menu.add_command(label="Switch the microphone off" if app.mic else "Switch the microphone on",
+                                      command=app.switch_mic, state="normal" if app.ready else "disabled")
+            self.menu.add_separator()
+            self.menu.add_command(label="Switch Steward off", command=app.close)
+            self.menu.tk_popup(event.x_root, event.y_root)
+            self.after(200, self.give_back)
+            return "break"
+
+        def ring(self, colour):
+            if colour not in self.pictures:
+                edge = self.size / 2
+                back = rgb(self.SEE_THROUGH if WINDOWS else DEEP)
+                middle, dark, line, ring = rgb("#6b1f2c"), rgb("#4f121d"), rgb(DEEP), rgb(colour)
+                thick = self.app.s(4)
+
+                def colour_at(d):
+                    if d >= edge - 0.5:
+                        return back
+                    inside = edge - 1.5 - d  # the ring has a dark line round it, so it shows on white too
+                    c = mix(middle, dark, d / edge)
+                    c = mix(c, ring, min(1, max(0, thick + 0.5 - inside)))
+                    return mix(c, line, min(1, max(0, 0.5 - inside)))
+                self.pictures[colour] = tk.PhotoImage(data=disc(self.size, colour_at))
+            return self.pictures[colour]
+
+        def tick(self):
+            """Keep it up to date. The ring blinks slowly while he thinks."""
+            app = self.app
+            self.look_who()
+            off = app.has_mic and not app.mic and app.now != "stopped"
+            colour = "#6f5a5c" if app.now == "stopped" else RED if off and app.now == "listening" else app.crest.colour
+            if app.crest.busy and int(time.time() * 2) % 2:
+                colour = "#6f5a5c"
+            self.canvas.itemconfigure(self.picture, image=self.ring(colour))
+            self.canvas.itemconfigure(self.letter, text=app.crest.itemcget(app.crest.letter, "text"))
+            self.canvas.itemconfigure(self.slash, state="normal" if off else "hidden")
+            if not (WINDOWS or MAC):
+                self.lift()  # on Linux nothing else keeps it on top
+            self.after(250, self.tick)
+
     class Window(tk.Tk):
         def __init__(self, events):
             super().__init__(className="Steward")
@@ -722,15 +900,16 @@ def make_window_class():
 
             self.events, self.log = events, []
             self.now, self.question, self.question_text = "starting", 0, ""
-            self.mic, self.has_mic, self.ready, self.was_minimized = True, True, False, False
+            self.mic, self.has_mic, self.ready, self.was_minimized = True, True, False, ""  # see on_question
             self.attached, self.last_you, self.brain = None, None, "groq"  # attached: see on_picture
             self.fetching, self.send_after = False, False  # a picture is being read; you already pressed Enter
             self.early, self.watching_hotkey = [], False
             self.working, self.hidden = None, False  # see "while he uses the mouse"
             self.stopping, self.mic_switched = False, 0.0  # see switch_mic
+            self.put_away, self.was_full, self.key_used = False, False, 0.0  # see "opening and closing the window"
             self.build()
             width, height = self.s(460), min(self.s(740), self.winfo_screenheight() - self.s(120))
-            self.geometry(f"{width}x{height}+{self.winfo_screenwidth() - width - self.s(40)}"
+            self.geometry(f"{width}x{height}+{self.winfo_screenwidth() - width - self.s(92 if config.SCREEN_ICON else 40)}"
                           f"+{max(0, (self.winfo_screenheight() - height) // 2 - self.s(40))}")
             self.minsize(self.s(400), self.s(520))
             self.protocol("WM_DELETE_WINDOW", self.close)
@@ -738,6 +917,7 @@ def make_window_class():
             self.bind("<<Paste>>", self.paste_anywhere)
             self.dark_title_bar()
             self.deiconify()
+            self.icon = Icon(self) if config.SCREEN_ICON else None
             self.field.entry.focus_set()  # you can type while he wakes up
             # A new chat every time the window opens. Steward gets its number too (see chat_history.py).
             chat_history.CHAT = os.environ["STEWARD_CHAT"] = str(time.time_ns())
@@ -812,7 +992,7 @@ def make_window_class():
             under.pack(side="bottom", fill="x", padx=s(14), pady=(s(6), s(14)))
             if config.OPEN_HOTKEY:
                 keys = config.OPEN_HOTKEY.replace("<", "").replace(">", "").title()  # "Ctrl+Shift+G"
-                self.label(under, f"Press {keys} in any program to open me", 13, SOFT).pack(side="bottom", pady=(s(10), 0))
+                self.label(under, f"Press {keys} in any program to open or close me", 13, SOFT).pack(side="bottom", pady=(s(10), 0))
             buttons = tk.Frame(under, bg=BG)
             buttons.pack(side="bottom", fill="x", pady=(s(10), 0))
             self.picture_button = Pill(buttons, self, "Add picture", self.add_picture, small=True)
@@ -1360,6 +1540,7 @@ def make_window_class():
 
         def on_ready(self):
             self.ready = True
+            self.behind.send("put_away", on=self.put_away)
             self.show_status()
             if self.current_page == "talk" and not self.field.focused:
                 self.field.entry.focus_set()
@@ -1368,7 +1549,7 @@ def make_window_class():
             self.early = []
             if WINDOWS and not self.watching_hotkey:  # not earlier: the shortcut goes first
                 self.watching_hotkey = True
-                threading.Thread(target=watch_hotkey, args=(lambda: self.events.put(("show", {})),), daemon=True).start()
+                threading.Thread(target=watch_hotkey, args=(lambda: self.events.put(("key", {})),), daemon=True).start()
 
         def on_status(self, now):
             if self.ready and (now != self.now or self.stopping):
@@ -1452,9 +1633,9 @@ def make_window_class():
         def on_question(self, number, text):
             self.question = number
             self.ask_with(("Yes", lambda: self.answer(True)), ("No", lambda: self.answer(False)))
-            self.was_minimized = self.state() == "iconic"
+            self.was_minimized = "" if self.is_open() else self.state()
             if self.was_minimized:
-                self.deiconify()
+                self.open_up()
                 self.lift()
             self.page("talk")
             self.show_status()
@@ -1466,8 +1647,8 @@ def make_window_class():
             self.ask_with()
             if self.working:
                 self.show_work(self.working["step"])
-            if self.was_minimized:
-                self.iconify()
+            self.close_again(self.was_minimized)
+            self.was_minimized = ""
             self.show_status()
 
         def on_log(self, text):
@@ -1503,6 +1684,7 @@ def make_window_class():
                 self.working = {"was": was, "place": self.geometry(), "page": self.current_page, "corner": 0, "tall": 0}
                 self.minsize(1, 1)
                 self.attributes("-topmost", True)
+                self.place_icon()
                 was_typing = self.has_keyboard(self.field.entry) and not self.field.showing_hint
                 self.page("work")
                 self.ask_with()
@@ -1536,9 +1718,12 @@ def make_window_class():
                 self.field.redraw()
             if typing:
                 self.field.entry.focus_set()  # you can just go on typing
-            elif before["was"] == "iconic":
+                if self.put_away:
+                    self.show_yourself()
+            elif before["was"] == "iconic" or self.put_away:
                 self.update_idletasks()  # get its size back first
-                self.iconify()
+                self.close_again(before["was"])
+            self.place_icon()
 
         def has_keyboard(self, widget):
             try:
@@ -1648,7 +1833,12 @@ def make_window_class():
             """He takes a picture of the screen: don't be in it. Newer Windows can leave a window out of
             pictures while you still see it. Elsewhere it's see-through for a moment."""
             wait = 1
-            if on and not self.hidden:
+            if self.hidden == "closed" and (not on or self.is_open()):
+                self.hidden = False
+            if on and not self.hidden and not self.is_open():
+                self.hidden = "closed"  # only the icon has to go. Windows would bring a closed window back half-drawn
+                wait = 150
+            elif on and not self.hidden:
                 self.hidden = "left out" if self.leave_out(True) else "see-through"
                 if self.hidden == "see-through":
                     self.attributes("-alpha", 0.0)
@@ -1659,6 +1849,7 @@ def make_window_class():
             elif not on and self.hidden and not self.working:  # during a job it can stay left out
                 self.leave_out(False)
                 self.hidden = False
+            self.place_icon()
             if number is not None:
                 self.after(wait, lambda: self.behind.send("reply", number=number))
 
@@ -1695,8 +1886,64 @@ def make_window_class():
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             self.close()
 
+        # ---- opening and closing the window ----
+        # Closed with Ctrl+Shift+G or the icon, only the icon is left. He goes on listening, but only for his name.
+        def on_key(self):
+            """You pressed Ctrl+Shift+G."""
+            if time.time() - self.key_used > 0.4:  # holding the keys down counts as once
+                self.open_or_close()
+            self.key_used = time.time()
+
+        def open_or_close(self, front=False):
+            """front: the window was in front until you clicked the icon."""
+            if (front or self.in_front()) and self.is_open() and not self.working:
+                self.close_up()
+            else:
+                self.on_show()  # also when it's open but behind something else
+
+        def is_open(self):
+            return self.state() not in ("withdrawn", "iconic")
+
+        def in_front(self):
+            if not self.is_open():
+                return False
+            if WINDOWS:
+                return foreground() == self.handle()
+            return not self.has_keyboard(None)
+
+        def close_up(self):
+            if self.working:
+                return  # the small panel shows what he's doing with your mouse
+            if not self.icon:
+                self.iconify()  # without the icon he'd be nowhere to be seen
+                return
+            self.was_full = self.state() == "zoomed"
+            self.put_away = True
+            self.withdraw()
+            self.icon.after(30, self.icon.give_back)
+            self.place_icon()  # the screen may have changed
+            self.behind.send("put_away", on=True)
+
+        def open_up(self):
+            self.deiconify()
+            if self.was_full:
+                self.state("zoomed")
+                self.was_full = False
+
+        def close_again(self, was):
+            """was: how the window was before he had to show it himself, "withdrawn", "iconic" or "" for open."""
+            if was == "withdrawn" and self.put_away:
+                self.was_full = self.was_full or self.state() == "zoomed"
+                self.withdraw()
+            elif was == "iconic":
+                self.iconify()
+
+        def place_icon(self):
+            if self.icon:
+                self.icon.place_it()
+
         def on_show(self):
-            """You pressed Ctrl+Shift+G, or opened him again: get ready for a question."""
+            """You opened him with Ctrl+Shift+G, the icon or the shortcut: get ready for a question."""
             if self.working:
                 self.show_yourself()  # he waits while you type in the panel
                 self.work_field.entry.focus_force()
@@ -1711,12 +1958,18 @@ def make_window_class():
 
         def show_yourself(self):
             if self.state() != "zoomed":  # this would make a full-size window small
-                self.deiconify()
+                self.open_up()
+            self.was_minimized = ""
+            if self.put_away:
+                self.put_away = False
+                self.behind.send("put_away", on=False)
             self.lift()
             self.focus_force()
 
         def close(self):
             self.withdraw()
+            if self.icon:
+                self.icon.withdraw()
             self.behind.stop()
             self.destroy()
 
@@ -1727,7 +1980,7 @@ def make_window_class():
 
 def only_one(events):
     """Make sure there's one Steward. Returns the lock to hold on to, or None if he's already open
-    (then his window is brought to the front)."""
+    (then his window is brought to the front, or closed if Ctrl+Shift+G was pressed while it was there)."""
     lock = socket.socket()
     if WINDOWS:
         lock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
@@ -1744,6 +1997,8 @@ def only_one(events):
                     ctypes.windll.user32.AllowSetForegroundWindow(-1)
                 with socket.create_connection(("127.0.0.1", PORT), timeout=1) as other:
                     if other.recv(20) == b"steward":
+                        if "--key" in sys.argv:
+                            other.sendall(b"key")
                         return None
             except OSError:
                 pass
@@ -1763,7 +2018,12 @@ def only_one(events):
                     other.sendall(b"steward")
                 except OSError:
                     continue
-            events["now"]().put(("show", {}))
+                try:
+                    other.settimeout(1)
+                    key = other.recv(20) == b"key"
+                except OSError:
+                    key = False
+            events["now"]().put(("key" if key else "show", {}))
     threading.Thread(target=wait_for_others, daemon=True).start()
     return lock
 
