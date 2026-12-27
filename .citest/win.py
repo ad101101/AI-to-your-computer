@@ -74,10 +74,6 @@ if WIN:
     n=subprocess.Popen(["notepad"]); wait(3); fg=U.GetForegroundWindow(); check("notepad in front",not w.in_front())
     x,y=w.icon.winfo_x()+20,w.icon.winfo_y()+20
     def real_click(): U.SetCursorPos(x,y); wait(.2); U.mouse_event(2,0,0,0,0); wait(.1); U.mouse_event(4,0,0,0,0); wait(1.2)
-    ic=U.GetAncestor(w.icon.winfo_id(),2)
-    print("ids main",w.handle(),"icon",ic,"style",hex(U.GetWindowLongW(ic,-20)),"root frame",w.icon.wm_frame())
-    op=w.icon.press; w.icon.canvas.bind("<Button-1>",lambda e:(print("press fg",U.GetForegroundWindow(),"at",e.x_root,e.y_root,time.time()),op(e)))
-    oc=w.open_or_close; w.open_or_close=lambda:(print("toggle fg",U.GetForegroundWindow(),w.in_front(),time.time()),oc())
     real_click(); check("REAL icon click brings him to front",w.in_front())
     real_click(); check("REAL icon click closes",w.state()=="withdrawn",w.state())
     check("notepad gets the keyboard back (icon)",U.GetForegroundWindow()==fg)
