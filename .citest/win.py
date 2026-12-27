@@ -72,21 +72,24 @@ if WIN:
     w.on_show(); wait(); check("before real key",w.in_front())
     hot(); check("REAL Ctrl+Shift+G closes",w.state()=="withdrawn",w.state())
     hot(); check("REAL Ctrl+Shift+G opens",w.in_front(),w.state())
+    def who(h=None):
+        h=h or U.GetForegroundWindow(); b=ctypes.create_unicode_buffer(99); c=ctypes.create_unicode_buffer(99)
+        U.GetWindowTextW(h,b,99); U.GetClassNameW(h,c,99); return h,b.value,c.value,"icon" if h==w.icon.window else ""
     n=subprocess.Popen(["notepad"]); wait(3); fg=U.GetForegroundWindow(); check("notepad in front",not w.in_front())
     x,y=w.icon.winfo_x()+20,w.icon.winfo_y()+20
     def real_click(): U.SetCursorPos(x,y); wait(.2); U.mouse_event(2,0,0,0,0); wait(.1); U.mouse_event(4,0,0,0,0); wait(1.2)
     real_click(); check("REAL icon click brings him to front",w.in_front())
     real_click(); check("REAL icon click closes",w.state()=="withdrawn",w.state())
-    check("notepad gets the keyboard back (icon)",U.GetForegroundWindow()==fg)
+    check("notepad gets the keyboard back (icon)",U.GetForegroundWindow()==fg,(who(),who(fg)))
     hot(); check("key opens over notepad",w.in_front())
-    hot(); check("notepad gets the keyboard back (key)",w.state()=="withdrawn" and U.GetForegroundWindow()==fg)
+    hot(); check("notepad gets the keyboard back (key)",w.state()=="withdrawn" and U.GetForegroundWindow()==fg,(who(),who(fg)))
     U.SetCursorPos(x,y); wait(.4); U.mouse_event(2,0,0,0,0); wait(.1)
     for i in range(1,9): U.SetCursorPos(x-i*20,y+i*10); wait(.05)
-    U.mouse_event(4,0,0,0,0); wait(1); check("REAL drag keeps notepad in front",w.state()=="withdrawn" and U.GetForegroundWindow()==fg,w.icon.geometry())
+    U.mouse_event(4,0,0,0,0); wait(1); check("REAL drag keeps notepad in front",w.state()=="withdrawn" and U.GetForegroundWindow()==fg,(who(),w.icon.geometry()))
     x,y=x-160,y+80
     real_click(); check("REAL icon click opens again",w.in_front())
     w.close_up(); wait(); U.SetForegroundWindow(fg); wait(); fg=U.GetForegroundWindow()
-    w.on_photo(True); wait(); w.on_photo(False); wait(); check("icon never takes the keyboard",U.GetForegroundWindow()==fg)
+    w.on_photo(True); wait(); w.on_photo(False); wait(); check("icon never takes the keyboard",U.GetForegroundWindow()==fg,(who(),who(fg)))
     shot("notepad"); n.kill(); w.on_show(); wait()
     w.state("zoomed"); wait(); w.close_up(); wait(); w.on_show(); wait(); check("full size comes back",w.state()=="zoomed",w.state())
 app.ICON_PLACE.write_text("99999 5"); w.place_icon(); wait(); check("lost place goes to top right",0<w.icon.winfo_x()<w.winfo_screenwidth())
