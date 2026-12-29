@@ -1949,10 +1949,11 @@ def make_window_class():
                 self.work_field.entry.focus_force()
                 self.panel_used()
                 return
+            back = not self.is_open()  # it was closed, not just behind something else
             self.show_yourself()
             if self.ready:
                 self.page("talk")
-                self.behind.send("called")
+                self.behind.send("called", back=back)
             if self.current_page == "talk":
                 self.field.entry.focus_force()
 

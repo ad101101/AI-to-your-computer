@@ -41,6 +41,7 @@ import timers
 import turn_sound
 import virus_check
 import webpages
+import welcome
 import window_link
 import word_app
 from brain import make_brain
@@ -1005,12 +1006,15 @@ def main():
     window_link.send("ready")
     # First start only: "What would you like to call me?", then "What would you like me to call you?"
     met = his_name.ask_first_time(mouth, ears, listen_once, ask_yes_no)
+    knows_you = bool(my_name.load())
     my_name.ask_first_time(mouth, ears, listen_once, introduced=met)
 
+    # Somebody he has just met doesn't come "back".
+    hello = welcome.at_start() if knows_you else f"A pleasure to meet you, {config.YOUR_TITLE}."
     if args.text:
-        mouth.say(f"Good evening, {config.YOUR_TITLE}. What can I do for you?")
+        mouth.say(f"{hello} What can I do for you?")
     else:
-        mouth.say(f"Good evening, {config.YOUR_TITLE}. " + (
+        mouth.say(f"{hello} " + (
             "Just say my name when you need me." if name_needed() else "Just ask me anything."))
         if not name_needed():
             print(f'[tip] No need to say "{his_name.current}". Too chatty with the TV on? '
@@ -1018,6 +1022,8 @@ def main():
         print(f'[tip] Want to call me something else? Say "{his_name.current}, change your name".')
         print("[tip] Rather type? Just type your question and press Enter. Keys pressed while Steward talks are ignored.")
     suggestions.start()  # break reminders and heat warnings
+    if args.window:
+        window_link.on_opened = welcome.Greeter(mouth, ears).opened
 
     try:
         while True:

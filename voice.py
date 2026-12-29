@@ -599,6 +599,7 @@ class Mouth:
         self.engine = None
         self.edge_ok = config.VOICE_ENGINE == "edge"
         self.edge_failures = 0
+        self.prepared = {}  # text -> its sound, see prepare()
         if silent:
             return
         if self.edge_ok:
@@ -689,7 +690,17 @@ class Mouth:
 
     # ---- first choice: edge-tts ----
     def _edge_say(self, text: str):
-        self._play(*self._edge_sound(text))
+        self._play(*(self.prepared.pop(text, None) or self._edge_sound(text)))
+
+    def prepare(self, text: str):
+        """Make the sound for something he may say soon, so he can say it at once. Runs in the background."""
+        def make():
+            try:
+                self.prepared[text] = self._edge_sound(text)
+            except Exception as e:  # then he makes it when he says it
+                print(f"[mouth] Couldn't get that ready ({type(e).__name__}).")
+        if self.edge_ok and not self.silent and text not in self.prepared:
+            threading.Thread(target=make, daemon=True).start()
 
     @staticmethod
     def _edge_sound(text: str):

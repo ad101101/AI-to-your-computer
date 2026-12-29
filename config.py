@@ -136,6 +136,8 @@ SCREEN_ICON = True
 # While his window is closed to just the icon, he only answers when he hears his name, so he doesn't join in
 # with every talk in the room. False = he answers the same as when his window is open.
 CLOSED_NEEDS_NAME = True
+# Say "Welcome back, sir", or something like it, each time you open his window again. False = open it quietly.
+WELCOME_BACK = True
 # Press this key combo anywhere to open Steward's window, ready for a question. Press it again to close it.
 # On Windows it also starts him when he's closed. On a Mac or Linux he has to be running.
 # "" = no key combo. Keep <ctrl> or <alt> in it: with only Shift, typing a capital letter would open him.
