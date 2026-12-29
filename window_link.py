@@ -21,6 +21,7 @@ MARK = "\x1e"  # starts a message for the window; every other line is just the l
 active = False
 muted = threading.Event()  # the microphone is switched off in the window
 mic_stop = threading.Event()  # switching the microphone off stopped what he was doing, and he says so himself
+on_opened = None  # steward.py sets this: you opened his window again after closing it
 on_mic = None  # steward.py sets this: says that the microphone is on or off
 _mic_switched = 0  # how many times, see _switch_mic()
 hush = threading.Event()  # you typed or pressed something while he was talking: stop talking
@@ -135,6 +136,8 @@ def _read(lines, on_stop):
             on_stop("you pressed Stop")
         elif kind == "called":
             called_until = time.time() + 20
+            if message.get("back") is True and on_opened:
+                on_opened()
         elif kind == "put_away":
             put_away = message.get("on") is True
             if put_away:
@@ -179,6 +182,11 @@ def next_typed():
     """The next thing typed in the window, or None. Never waits."""
     with _cond:
         return _typed.popleft() if _typed else None
+
+
+def asking() -> bool:
+    """Is a yes/no question on the screen?"""
+    return bool(_question)
 
 
 def typed_waiting() -> bool:

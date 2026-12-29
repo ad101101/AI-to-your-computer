@@ -63,6 +63,7 @@ Say "Steward, open Spotify" and he does it, then tells you so in a calm, natural
 | `chat_history.py` | Saves your chats, and looks things up in them. |
 | `config.py` | Settings you can change: model, your title, sensitivity, hotkeys. |
 | `his_name.py` + `my_name.py` | What you call Steward, and what he calls you. Asked once, on the first start. |
+| `welcome.py` | The mixed "Welcome back, sir" greetings. Add your own there. |
 | `make_shortcut.py` | Puts a Steward shortcut (with `steward.ico`) on your Desktop. Runs once on the first start. |
 
 ## Easiest setup: double-click
@@ -133,6 +134,9 @@ Say "goodbye Steward" to quit.
 
 Press **Ctrl+Shift+G** in any program and Steward's window comes to the front. Then just ask out loud, or type and press
 Enter. What you say right after pressing it is always for him, so it doesn't have to sound like a question.
+
+When you open it again after closing it, he greets you: "Welcome back, sir", "Ah, there you are" and so on, with your name, sir
+or ma'am. If you're already talking or typing, he skips it. To open it quietly, set `WELCOME_BACK = False` in `config.py`.
 
 Press it **again** and the window closes, but Steward stays. Only his small round icon is left, and he goes on listening for
 his name: say "Steward, what's the time?" and he answers without opening the window.
